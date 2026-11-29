@@ -63,6 +63,8 @@ class BarangayTenant(models.Model):
     name = models.CharField(max_length=120)
     barangay_classification = models.CharField(max_length=15, choices=BARANGAY_CLASSIFICATIONS, default="RURAL")
     classification_supporting_doc = models.FileField(upload_to="classification_docs/", blank=True, null=True)
+    sync_api_key = models.CharField(max_length=64, blank=True, default="")
+    sync_hmac_secret = models.CharField(max_length=128, blank=True, default="")
     classification_updated_at = models.DateTimeField(blank=True, null=True)
     classification_updated_by = models.CharField(max_length=150, blank=True)
     zip_code = models.CharField(max_length=10, default="3100")
@@ -326,7 +328,12 @@ class BarangayStaffProfile(models.Model):
         ("VAW_OFFICER", "VAW Officer (RA 9262 Desk)"),
         ("BADAC_FOCAL", "BADAC Focal (Anti-Drug Council)"),
         ("BCPC_FOCAL", "BCPC Focal (Child Protection Council)"),
+        ("MAYOR_LGU", "City / Municipal Mayor & LGU Oversight"),
+        ("GOVERNOR_PROVINCE", "Provincial Governor & Provincial Oversight"),
+        ("DILG_OFFICER", "DILG Supervisory Officer (Tier 4)"),
     ]
+    JURISDICTION_CHOICES = [("BARANGAY", "Tier 1: Barangay Level"), ("LGU_CITY", "Tier 2: City / Municipal LGU"), ("PROVINCE", "Tier 3: Provincial Government"), ("DILG", "Tier 4: DILG Supervisory Tier")]
+    DILG_SCOPE_CHOICES = [("NONE", "Not Applicable"), ("CITY_MUNI", "DILG City / Municipal Field Office (CLGOO/MLGOO)"), ("PROVINCE", "DILG Provincial Office"), ("REGION", "DILG Regional Office"), ("NATIONAL", "DILG National Central Office")]
     STATUS_CHOICES = [
         ("PENDING_CAPTAIN", "Pending Captain Approval"),
         ("ACTIVE", "Approved & Active"),
@@ -380,7 +387,12 @@ class BarangayStaffProfile(models.Model):
     }
 
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="staff_profile")
-    barangay = models.ForeignKey(BarangayTenant, on_delete=models.CASCADE, related_name="staff_profiles")
+    barangay = models.ForeignKey(BarangayTenant, on_delete=models.CASCADE, null=True, blank=True, related_name="staff_profiles")
+    jurisdiction_level = models.CharField(max_length=20, choices=JURISDICTION_CHOICES, default="BARANGAY")
+    dilg_scope = models.CharField(max_length=20, choices=DILG_SCOPE_CHOICES, default="NONE")
+    assigned_city = models.ForeignKey(CityMunicipality, on_delete=models.SET_NULL, null=True, blank=True, related_name="supervisory_staff")
+    assigned_province = models.ForeignKey(Province, on_delete=models.SET_NULL, null=True, blank=True, related_name="supervisory_staff")
+    assigned_region = models.CharField(max_length=100, blank=True, default="")
     citizen = models.OneToOneField("citizens.CitizenProfile", on_delete=models.SET_NULL, null=True, blank=True, related_name="staff_account", help_text="Optional link to verified 201 Master Resident record")
     seat_code = models.CharField(max_length=40, blank=True, help_text="Persistent official seat ID (e.g., SEAT-CAPTAIN, SEAT-KAGAWAD-1, SEAT-SK-CHAIR)")
     official_code = models.CharField(max_length=40, unique=True, null=True, blank=True, help_text="Unique Official Code assigned upon appointment/election; deactivated upon term turnover")
@@ -406,7 +418,7 @@ class BarangayStaffProfile(models.Model):
             self.allowed_modules = list(self.ROLE_DEFAULT_MODULES.get(self.role, ["OVERVIEW", "POLICY"]))
         super().save(*args, **kwargs)
         if not self.official_code:
-            b_code = getattr(self.barangay, "code", "BRGY")
+            b_code = (getattr(self.barangay, "tenant_code", None) or getattr(self.barangay, "code", None) or self.jurisdiction_level)
             self.official_code = f"OFF-{b_code}-{timezone.now().year}-{self.id:04d}"
             type(self).objects.filter(pk=self.pk).update(official_code=self.official_code)
 
@@ -663,3 +675,28 @@ class CitizenServiceTicket(models.Model):
 
     def __str__(self):
         return f'{self.ticket_code} — {self.subject}'
+
+
+class HierarchicalAnnouncement(models.Model):
+    SENDER_TIERS = [("DILG", "Tier 4: DILG"), ("PROVINCE", "Tier 3: Provincial Government"), ("LGU_CITY", "Tier 2: City / Municipal LGU"), ("BARANGAY", "Tier 1: Barangay")]
+    TARGET_SCOPES = [("ALL", "All Jurisdictions in Scope"), ("SPECIFIC", "Specific Selected Area")]
+    sender_tier = models.CharField(max_length=20, choices=SENDER_TIERS)
+    dilg_origin_scope = models.CharField(max_length=20, blank=True, default="")
+    target_scope = models.CharField(max_length=20, choices=TARGET_SCOPES, default="ALL")
+    target_region = models.CharField(max_length=100, blank=True, default="")
+    target_province = models.ForeignKey(Province, on_delete=models.CASCADE, null=True, blank=True, related_name="announcements")
+    target_city = models.ForeignKey(CityMunicipality, on_delete=models.CASCADE, null=True, blank=True, related_name="announcements")
+    target_barangay = models.ForeignKey(BarangayTenant, on_delete=models.CASCADE, null=True, blank=True, related_name="hierarchical_announcements")
+    target_purok = models.CharField(max_length=60, default="ALL")
+    title = models.CharField(max_length=200)
+    body = models.TextField()
+    cascade_to_citizens = models.BooleanField(default=False)
+    posted_by_name = models.CharField(max_length=150)
+    posted_by_role = models.CharField(max_length=120)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"[{self.sender_tier}] {self.title}"

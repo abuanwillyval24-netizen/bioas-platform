@@ -42,7 +42,8 @@ def staff_login(request):
     role_type = (request.POST.get('role_type') or request.GET.get('role') or 'OFFICIAL').strip().upper()
     ref_code = (request.POST.get('ref_code') or '').strip().upper()
     username_in = (request.POST.get('username') or '').strip()
-    brgy = BarangayTenant.objects.first()
+    brgy_q = (request.GET.get('brgy') or request.POST.get('brgy') or '').strip()
+    brgy = BarangayTenant.objects.filter(tenant_code__iexact=brgy_q).first() if brgy_q else (BarangayTenant.objects.first() if BarangayTenant.objects.count() == 1 else None)
     showcase = BarangayPortalShowcase.objects.filter(barangay=brgy).first() if brgy else None
     raw_tok = request.COOKIES.get('bioas_dev_tok', '')
     dev_tok = raw_tok or secrets.token_urlsafe(32)
@@ -143,7 +144,8 @@ def staff_login(request):
                     acct_key = f'OFF:{user.id}'
                     tr = TrustedLoginDevice.objects.filter(account_key=acct_key, device_token_hash=dev_hash).first()
                     has_any_ws = TrustedLoginDevice.objects.filter(account_key=acct_key, is_approved_workstation=True).exists()
-                    is_bootstrap_admin = bool(user.is_superuser or (prof and prof.role == 'CAPTAIN'))
+                    is_day1_exec = bool(prof and prof.role in ('CAPTAIN', 'SECRETARY', 'MAYOR_LGU', 'GOVERNOR_PROVINCE', 'DILG_OFFICER') and not has_any_ws)
+                    is_bootstrap_admin = bool(user.is_superuser or (prof and prof.role == 'CAPTAIN') or is_day1_exec)
                     if tr and tr.is_approved_workstation:
                         return _finish_login(acct_key, 'OFFICIAL', user.id, approve_ws=True)
                     if not is_bootstrap_admin:
@@ -157,7 +159,6 @@ def staff_login(request):
                         otp_masked_email = _trigger_2fa(acct_key, 'OFFICIAL', user.id, em, prof.full_name if prof else user.username, approve_ws=True)
                         otp_pending, notice = True, f'Bootstrap Office Workstation detected. A 6-digit verification OTP has been sent to {otp_masked_email} (expires in 5 minutes).'
     bg_css = f'background:linear-gradient(120deg,rgba(15,23,42,.82) 0%,rgba(15,23,42,.52) 55%,rgba(15,23,42,.75) 100%),url({q}{showcase.background_image_url}{q}) center/cover no-repeat fixed;' if (showcase and showcase.background_image_url) else 'background:radial-gradient(circle at 20% 25%,#1d4ed8 0%,#0f172a 55%,#090d16 100%);'
-    tpl_str = (Path(__file__).resolve().parent.parent / 'bioas_core' / 'templates' / 'governance' / 'login.html').read_text(encoding='utf-8')
     resp_get = render(request, "governance/login.html", {"brgy": brgy, "showcase": showcase, "bg_css": bg_css, "error": error, "notice": notice, "role_type": role_type, "ref_code": ref_code, "username_in": username_in, "otp_pending": otp_pending, "otp_masked_email": otp_masked_email})
     if not raw_tok:
         resp_get.set_cookie('bioas_dev_tok', dev_tok, max_age=7776000, httponly=True, samesite='Lax')
@@ -191,12 +192,35 @@ def command_dashboard(request):
     tier = params.get("tier", "BARANGAY").upper()
     module = params.get("module", "OVERVIEW").upper()
 
-    province = Province.objects.first()
-    city = CityMunicipality.objects.filter(province=province).first() if province else None
-    barangays = BarangayTenant.objects.select_related("city_municipality__province").all()
-    active_barangay = barangays.filter(tenant_code=params.get("tenant")).first() or barangays.first()
-
     staff_profile = getattr(request.user, "staff_profile", None)
+    j_level = getattr(staff_profile, "jurisdiction_level", "BARANGAY") if staff_profile else ("DILG" if request.user.is_superuser else "BARANGAY")
+    d_scope = getattr(staff_profile, "dilg_scope", "NATIONAL" if request.user.is_superuser else "NONE") if staff_profile else ("NATIONAL" if request.user.is_superuser else "NONE")
+    all_brgys = BarangayTenant.objects.select_related("city_municipality__province").all()
+    if j_level == "BARANGAY" and not request.user.is_superuser:
+        barangays = all_brgys.filter(id=staff_profile.barangay_id) if (staff_profile and staff_profile.barangay_id) else all_brgys.none()
+        active_barangay = barangays.first()
+        tier = "BARANGAY"
+    elif j_level == "LGU_CITY" and staff_profile and staff_profile.assigned_city_id:
+        barangays = all_brgys.filter(city_municipality_id=staff_profile.assigned_city_id)
+        active_barangay = barangays.filter(tenant_code=params.get("tenant")).first() or barangays.first()
+    elif j_level == "PROVINCE" and staff_profile and staff_profile.assigned_province_id:
+        barangays = all_brgys.filter(city_municipality__province_id=staff_profile.assigned_province_id)
+        active_barangay = barangays.filter(tenant_code=params.get("tenant")).first() or barangays.first()
+    elif j_level == "DILG" and not request.user.is_superuser:
+        if d_scope == "CITY_MUNI" and staff_profile and staff_profile.assigned_city_id:
+            barangays = all_brgys.filter(city_municipality_id=staff_profile.assigned_city_id)
+        elif d_scope == "PROVINCE" and staff_profile and staff_profile.assigned_province_id:
+            barangays = all_brgys.filter(city_municipality__province_id=staff_profile.assigned_province_id)
+        elif d_scope == "REGION" and staff_profile and staff_profile.assigned_region:
+            barangays = all_brgys.filter(city_municipality__province__region__iexact=staff_profile.assigned_region)
+        else:
+            barangays = all_brgys
+        active_barangay = barangays.filter(tenant_code=params.get("tenant")).first() or barangays.first()
+    else:
+        barangays = all_brgys
+        active_barangay = barangays.filter(tenant_code=params.get("tenant")).first() or barangays.first()
+    city = (staff_profile.assigned_city if (staff_profile and staff_profile.assigned_city) else (active_barangay.city_municipality if active_barangay else CityMunicipality.objects.first()))
+    province = (staff_profile.assigned_province if (staff_profile and staff_profile.assigned_province) else (city.province if city else Province.objects.first()))
     all_mod_codes = [code for code, _ in BarangayStaffProfile.ALL_MODULE_CHOICES]
     if request.user.is_superuser or (staff_profile and staff_profile.role == "CAPTAIN"):
         visible_modules = list(all_mod_codes)
@@ -1536,8 +1560,40 @@ def command_dashboard(request):
         ][:50]
     else:
         search_results = []
-    city_barangays = BarangayTenant.objects.filter(city_municipality=city).annotate(subdivision_count=Count("subdivisions", distinct=True), structure_count=Count("structures", distinct=True)) if city else BarangayTenant.objects.none()
+    from .models import HierarchicalAnnouncement
+    from django.db.models import Q
+    if request.method == "POST" and request.POST.get("action") == "DILG_RECLASSIFY_BARANGAY":
+        if j_level != "DILG" and not request.user.is_superuser:
+            request.session["bioas_flash_notice"] = "Access Denied: Only DILG Tier 4 can reclassify Rural/Urban status."
+        else:
+            tb = barangays.filter(id=request.POST.get("target_barangay_id")).first()
+            nc = request.POST.get("new_classification", "").upper()
+            if tb and nc in ("RURAL", "URBAN"):
+                old_c = tb.get_barangay_classification_display()
+                tb.barangay_classification = nc
+                if request.FILES.get("classification_supporting_doc"):
+                    tb.classification_supporting_doc = request.FILES.get("classification_supporting_doc")
+                tb.classification_updated_at = timezone.now()
+                tb.classification_updated_by = actor_name
+                tb.save()
+                SystemAuditLog.objects.create(barangay=tb, action_type="DILG_PSGC_RECLASSIFY", actor_name=actor_name, actor_role=actor_role, reference_code=tb.tenant_code, details=f"DILG Tier 4 upgraded {tb.name} from {old_c} to {tb.get_barangay_classification_display()}.")
+                request.session["bioas_flash_notice"] = f"DILG Tier 4 Updated: {tb.name} is now {tb.get_barangay_classification_display()}."
+        return redirect(request.get_full_path())
+    if request.method == "POST" and request.POST.get("action") == "POST_HIERARCHICAL_ANNOUNCEMENT":
+        a_title = request.POST.get("ann_title", "").strip()
+        a_body = request.POST.get("ann_body", "").strip()
+        if a_title and a_body:
+            t_scope = request.POST.get("target_scope", "ALL").upper()
+            t_prov_id = request.POST.get("target_province_id") or None
+            t_city_id = request.POST.get("target_city_id") or None
+            t_brgy_id = request.POST.get("target_barangay_id") or None
+            HierarchicalAnnouncement.objects.create(sender_tier=j_level, dilg_origin_scope=d_scope, target_scope=t_scope, target_region=(staff_profile.assigned_region if staff_profile else ""), target_province_id=t_prov_id if t_scope=="SPECIFIC" else (province.id if j_level=="PROVINCE" and province else None), target_city_id=t_city_id if t_scope=="SPECIFIC" else (city.id if j_level=="LGU_CITY" and city else None), target_barangay_id=t_brgy_id if t_scope=="SPECIFIC" else (active_barangay.id if j_level=="BARANGAY" and active_barangay else None), target_purok=request.POST.get("target_purok", "ALL") or "ALL", title=a_title, body=a_body, cascade_to_citizens=(request.POST.get("cascade_to_citizens") == "1" or j_level == "BARANGAY"), posted_by_name=actor_name, posted_by_role=actor_role)
+            request.session["bioas_flash_notice"] = f"Official Announcement Published: {a_title}"
+        return redirect(request.get_full_path())
+    city_barangays = barangays.filter(city_municipality=city).annotate(subdivision_count=Count("subdivisions", distinct=True), structure_count=Count("structures", distinct=True)) if city else BarangayTenant.objects.none()
     province_cities = CityMunicipality.objects.filter(province=province).annotate(barangay_count=Count("barangays", distinct=True)) if province else CityMunicipality.objects.none()
+    all_provinces = Province.objects.all() if (j_level == "DILG" or request.user.is_superuser) else (Province.objects.filter(id=province.id) if province else Province.objects.none())
+    visible_hierarchical_announcements = HierarchicalAnnouncement.objects.select_related("target_province", "target_city", "target_barangay").filter(Q(target_scope="ALL") | Q(target_barangay=active_barangay) | Q(target_city=city) | Q(target_province=province))[:25]
 
     if active_barangay:
         from .models import OfficialFormTemplate
@@ -1574,7 +1630,7 @@ def command_dashboard(request):
     html_path = Path(__file__).resolve().parent.parent / "bioas_core" / "templates" / "governance" / "dashboard.html"
     template = engines["django"].from_string(html_path.read_text(encoding="utf-8"))
     return HttpResponse(template.render({
-        "tier": tier, "module": module, "province": province, "city": city, "barangays": barangays, "active_barangay": active_barangay,
+        "tier": tier, "module": module, "j_level": j_level, "d_scope": d_scope, "all_provinces": all_provinces, "visible_hierarchical_announcements": visible_hierarchical_announcements, "province": province, "city": city, "barangays": barangays, "active_barangay": active_barangay,
         "theme": theme, "citizens": citizens, "all_repo_docs": all_repo_docs, "unified_citizen_vaults": unified_citizen_vaults, "pending_photo_citizens": pending_photo_citizens, "households": households, "citizen_reports": citizen_reports, "barangay_staff_list": (list(BarangayStaffProfile.objects.filter(barangay=active_barangay).order_by("role", "full_name")) if active_barangay else []), "all_module_choices": BarangayStaffProfile.ALL_MODULE_CHOICES, "barangay_staff_list": (list(BarangayStaffProfile.objects.filter(barangay=active_barangay).order_by("role", "full_name")) if active_barangay else []), "all_module_choices": BarangayStaffProfile.ALL_MODULE_CHOICES, "councilor_staff_list": councilor_staff_list, "it_last_report": request.session.pop("bioas_it_report", None), "official_workstations": [{ "id": d.id, "account_key": d.account_key, "device_label": d.device_label, "ip_prefix": d.ip_prefix, "is_approved": d.is_approved_workstation, "verified_at": d.verified_at, "staff_name": (BarangayStaffProfile.objects.filter(user_id=int(d.account_key.split(":")[1])).values_list("full_name", flat=True).first() or d.account_key) } for d in __import__("governance.models", fromlist=["TrustedLoginDevice"]).TrustedLoginDevice.objects.filter(account_key__startswith="OFF:").order_by("is_approved_workstation", "-verified_at")[:40]], "trusted_device_count": __import__("governance.models", fromlist=["TrustedLoginDevice"]).TrustedLoginDevice.objects.count(), "citizen_service_tickets": list(__import__("governance.models", fromlist=["CitizenServiceTicket"]).CitizenServiceTicket.objects.select_related("citizen").filter(barangay=active_barangay)[:60]) if active_barangay else [],
         "certificates": certificates, "cert_type_choices": __import__("documents.models", fromlist=["CertificateRequest"]).CertificateRequest.CERT_TYPES, "pending_or_certs": pending_or_certs, "blotter_cases": blotter_cases,
         "committee_entries": list(__import__("governance.models", fromlist=["CommitteeModuleEntry"]).CommitteeModuleEntry.objects.filter(barangay=active_barangay, module_code__in=visible_modules)[:60]) if active_barangay else [],
