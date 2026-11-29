@@ -1760,11 +1760,12 @@ def command_dashboard(request):
 def theme_settings(request):
     from .models import BarangayStaffProfile
 
-    barangay = BarangayTenant.objects.first()
-    showcase, _ = BarangayPortalShowcase.objects.get_or_create(barangay=barangay) if barangay else (None, False)
-    User = get_user_model()
     u = request.user
     current_prof = getattr(u, "staff_profile", None)
+    t_code = (request.GET.get("tenant") or request.POST.get("tenant") or "").strip()
+    barangay = BarangayTenant.objects.filter(tenant_code__iexact=t_code).first() if (u.is_superuser and t_code) else (current_prof.barangay if current_prof else None)
+    showcase, _ = BarangayPortalShowcase.objects.get_or_create(barangay=barangay) if barangay else (None, False)
+    User = get_user_model()
     can_manage_officers = u.is_superuser or (current_prof and current_prof.role in ("CAPTAIN", "SECRETARY"))
     actor_name = current_prof.full_name if current_prof else (u.get_full_name() or u.username)
     actor_role = current_prof.get_role_display() if current_prof else "System Administrator"
