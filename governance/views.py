@@ -1,3 +1,4 @@
+﻿from django.views.decorators.clickjacking import xframe_options_sameorigin
 from django.shortcuts import render
 from django.utils import timezone
 import json
@@ -2132,3 +2133,4 @@ def public_anonymous_report(request):
         "barangays": barangays, "active_brgy": active_brgy, "event_label": event_label,
         "created_code": created_code, "lookup_rep": lookup_rep, "fb_notice": fb_notice, "error": error,
     })
+
