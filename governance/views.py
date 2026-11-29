@@ -1581,6 +1581,12 @@ def command_dashboard(request):
             inv_role = request.POST.get("inv_role", "DILG_OFFICER").strip()
             inv_j = request.POST.get("inv_jurisdiction", "DILG").strip()
             inv_dscope = request.POST.get("inv_dilg_scope", "NONE").strip()
+            r_map = {"BARANGAY": 1, "LGU_CITY": 2, "PROVINCE": 3, "DILG": 4}
+            my_r = 5 if request.user.is_superuser else r_map.get(j_level, 1)
+            tgt_r = r_map.get(inv_j, 4)
+            if tgt_r > my_r or (my_r < 5 and tgt_r == my_r and j_level != "DILG"):
+                request.session["bioas_flash_notice"] = f"Access Denied: {j_level} cannot issue activation invites for equal or higher tier ({inv_j})."
+                return redirect(request.get_full_path())
             if inv_name and inv_email:
                 tok = secrets.token_urlsafe(32)
                 inv = OfficialInviteToken.objects.create(

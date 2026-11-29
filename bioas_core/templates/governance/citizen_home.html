@@ -170,7 +170,7 @@
               <button type="button" class="fpill" onclick="filterFeed('HEALTH_MISSION',this)">Events &amp; Health</button>
               <button type="button" class="fpill" onclick="filterFeed('WEATHER_DRRM',this)">DRRM &amp; Alerts</button>
             </div>
-            {% for adv in blast_advisories %}
+            {% for dir in cascaded_directives %}<div style="background:#eff6ff;border:1px solid #bfdbfe;border-left:4px solid #1d4ed8;border-radius:10px;padding:10px 12px;margin-bottom:8px;font-size:.82rem;"><strong style="color:#1e3a8a;">??? [{{ dir.get_sender_tier_display }}] {{ dir.title }}</strong><div style="color:#334155;margin-top:3px;">{{ dir.body }}</div></div>{% endfor %}{% for adv in blast_advisories %}
               <div class="feed-post" data-cat="{{ adv.category }}" style="border-top:4px solid {% if adv.is_urgent %}#dc2626{% else %}#1e3a8a{% endif %};">
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
                   <div style="display:flex;align-items:center;gap:8px;"><span style="width:30px;height:30px;border-radius:50%;background:#1e3a8a;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-weight:900;font-size:.78rem;">i</span><div><strong style="font-size:.86rem;color:#0f172a;">{{ citizen.barangay.name }} Office</strong> &bull; <small style="color:#64748b;">{{ adv.created_at|timesince }} ago</small><div style="font-size:.71rem;color:#64748b;">{{ adv.get_category_display }} &bull; Audience: {{ adv.target_purok }}</div></div></div>

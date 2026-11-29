@@ -1,3 +1,4 @@
+import pathlib
 import hashlib, random, secrets, time
 from django.conf import settings as dj_settings
 from django.contrib.auth import authenticate, login, get_user_model
@@ -141,3 +142,36 @@ def activate_official_invite(request, token):
     if not raw_tok:
         resp.set_cookie("bioas_dev_tok", dev_tok, max_age=7776000, httponly=True, samesite="Lax")
     return resp
+
+
+def download_inter_tier_vault(request, dreq_id):
+    from django.http import FileResponse, Http404, HttpResponseForbidden
+    from django.contrib.auth import logout as auth_logout
+    from .models import InterTierDataRequest
+    from audit_analytics.models import SystemAuditLog
+    if not request.user.is_authenticated:
+        return HttpResponseForbidden("Authentication required to access RA 10173 Inter-Tier Vault.")
+    dreq = InterTierDataRequest.objects.select_related("target_barangay__city_municipality__province").filter(id=dreq_id).first()
+    if not dreq or not dreq.response_attachment:
+        raise Http404("Verified attachment not found.")
+    sp = getattr(request.user, "staff_profile", None)
+    j_lvl = getattr(sp, "jurisdiction_level", "BARANGAY") if sp else ("DILG" if request.user.is_superuser else "BARANGAY")
+    allowed = bool(request.user.is_superuser or j_lvl == "DILG")
+    if not allowed and sp:
+        if j_lvl == "BARANGAY" and sp.barangay_id == dreq.target_barangay_id:
+            allowed = True
+        elif j_lvl == "LGU_CITY" and sp.assigned_city_id == dreq.target_barangay.city_municipality_id:
+            allowed = True
+        elif j_lvl == "PROVINCE" and sp.assigned_province_id == dreq.target_barangay.city_municipality.province_id:
+            allowed = True
+    if not allowed:
+        return HttpResponseForbidden("Access Denied: Outside your RA 10173 jurisdiction scope.")
+    SystemAuditLog.objects.create(
+        barangay=dreq.target_barangay,
+        action_type="INTER_TIER_VAULT_DOWNLOADED",
+        actor_name=(sp.full_name if sp else request.user.username),
+        actor_role=(sp.get_role_display() if sp else "System Admin"),
+        reference_code=dreq.request_code,
+        details=f"Downloaded RA 10173 compliance attachment for {dreq.request_code}."
+    )
+    return FileResponse(dreq.response_attachment.open("rb"), as_attachment=True, filename=pathlib.Path(dreq.response_attachment.name).name)
