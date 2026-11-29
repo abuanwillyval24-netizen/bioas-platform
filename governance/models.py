@@ -65,6 +65,14 @@ class BarangayTenant(models.Model):
     classification_supporting_doc = models.FileField(upload_to="classification_docs/", blank=True, null=True)
     sync_api_key = models.CharField(max_length=64, blank=True, default="")
     sync_hmac_secret = models.CharField(max_length=128, blank=True, default="")
+
+    def save(self, *args, **kwargs):
+        import secrets
+        if not self.sync_api_key:
+            self.sync_api_key = secrets.token_hex(24)
+        if not self.sync_hmac_secret:
+            self.sync_hmac_secret = secrets.token_hex(32)
+        super().save(*args, **kwargs)
     classification_updated_at = models.DateTimeField(blank=True, null=True)
     classification_updated_by = models.CharField(max_length=150, blank=True)
     zip_code = models.CharField(max_length=10, default="3100")
@@ -414,6 +422,9 @@ class BarangayStaffProfile(models.Model):
         return mods
 
     def save(self, *args, **kwargs):
+        role_j_map = {"MAYOR_LGU": "LGU_CITY", "GOVERNOR_PROVINCE": "PROVINCE", "DILG_OFFICER": "DILG"}
+        if self.role in role_j_map and self.jurisdiction_level == "BARANGAY":
+            self.jurisdiction_level = role_j_map[self.role]
         if not self.allowed_modules:
             self.allowed_modules = list(self.ROLE_DEFAULT_MODULES.get(self.role, ["OVERVIEW", "POLICY"]))
         super().save(*args, **kwargs)

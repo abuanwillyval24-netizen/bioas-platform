@@ -1587,13 +1587,16 @@ def command_dashboard(request):
             t_prov_id = request.POST.get("target_province_id") or None
             t_city_id = request.POST.get("target_city_id") or None
             t_brgy_id = request.POST.get("target_barangay_id") or None
-            HierarchicalAnnouncement.objects.create(sender_tier=j_level, dilg_origin_scope=d_scope, target_scope=t_scope, target_region=(staff_profile.assigned_region if staff_profile else ""), target_province_id=t_prov_id if t_scope=="SPECIFIC" else (province.id if j_level=="PROVINCE" and province else None), target_city_id=t_city_id if t_scope=="SPECIFIC" else (city.id if j_level=="LGU_CITY" and city else None), target_barangay_id=t_brgy_id if t_scope=="SPECIFIC" else (active_barangay.id if j_level=="BARANGAY" and active_barangay else None), target_purok=request.POST.get("target_purok", "ALL") or "ALL", title=a_title, body=a_body, cascade_to_citizens=(request.POST.get("cascade_to_citizens") == "1" or j_level == "BARANGAY"), posted_by_name=actor_name, posted_by_role=actor_role)
+            sp_brgy = t_brgy_id if t_scope=="SPECIFIC" else (active_barangay.id if j_level=="BARANGAY" and active_barangay else None)
+            sp_city = (t_city_id if not t_brgy_id else None) if t_scope=="SPECIFIC" else (city.id if j_level=="LGU_CITY" and city else None)
+            sp_prov = (t_prov_id if (not t_brgy_id and not t_city_id) else None) if t_scope=="SPECIFIC" else (province.id if j_level=="PROVINCE" and province else None)
+            HierarchicalAnnouncement.objects.create(sender_tier=j_level, dilg_origin_scope=d_scope, target_scope=t_scope, target_region=(staff_profile.assigned_region if staff_profile else ""), target_province_id=sp_prov, target_city_id=sp_city, target_barangay_id=sp_brgy, target_purok=request.POST.get("target_purok", "ALL") or "ALL", title=a_title, body=a_body, cascade_to_citizens=(request.POST.get("cascade_to_citizens") == "1" or j_level == "BARANGAY"), posted_by_name=actor_name, posted_by_role=actor_role)
             request.session["bioas_flash_notice"] = f"Official Announcement Published: {a_title}"
         return redirect(request.get_full_path())
     city_barangays = barangays.filter(city_municipality=city).annotate(subdivision_count=Count("subdivisions", distinct=True), structure_count=Count("structures", distinct=True)) if city else BarangayTenant.objects.none()
     province_cities = CityMunicipality.objects.filter(province=province).annotate(barangay_count=Count("barangays", distinct=True)) if province else CityMunicipality.objects.none()
     all_provinces = Province.objects.all() if (j_level == "DILG" or request.user.is_superuser) else (Province.objects.filter(id=province.id) if province else Province.objects.none())
-    visible_hierarchical_announcements = HierarchicalAnnouncement.objects.select_related("target_province", "target_city", "target_barangay").filter(Q(target_scope="ALL") | Q(target_barangay=active_barangay) | Q(target_city=city) | Q(target_province=province))[:25]
+    visible_hierarchical_announcements = HierarchicalAnnouncement.objects.select_related("target_province", "target_city", "target_barangay").filter((Q(target_scope="ALL") & (Q(target_barangay__isnull=True, target_city__isnull=True, target_province__isnull=True) | Q(target_barangay=active_barangay) | Q(target_city=city) | Q(target_province=province))) | (Q(target_scope="SPECIFIC") & (Q(target_barangay=active_barangay) | Q(target_city=city, target_barangay__isnull=True) | Q(target_province=province, target_city__isnull=True, target_barangay__isnull=True))))[:25]
 
     if active_barangay:
         from .models import OfficialFormTemplate
@@ -1823,7 +1826,7 @@ def theme_settings(request):
                 )
                 notice = f"Live Barangay '{brgy_nm}' registered as {new_b.get_barangay_classification_display()} (Tenant Code: {t_code})!"
         elif act == "RECLASSIFY_BARANGAY":
-            if not u.is_superuser:
+            if getattr(getattr(u, "staff_profile", None), "jurisdiction_level", "") != "DILG":
                 error = "Access Denied: Only an Administrator account can process Rural-to-Urban or Urban-to-Rural Barangay reclassification."
             elif not barangay:
                 error = "No active Barangay selected."
