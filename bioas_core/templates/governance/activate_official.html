@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BIOAS Official Account Activation</title>
+<style>
+body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 20% 20%,#0f766e 0%,#0f172a 60%,#090d16 100%);font-family:system-ui,-apple-system,sans-serif;color:#0f172a;padding:18px;}
+.box{width:100%;max-width:480px;background:#fff;border-radius:16px;padding:28px;box-shadow:0 24px 48px rgba(0,0,0,.35);border-top:5px solid #16a34a;}
+h1{margin:0 0 6px;font-size:1.2rem;color:#0f172a;}
+.meta{background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:12px;font-size:.82rem;margin-bottom:14px;line-height:1.55;}
+label{display:block;font-size:.76rem;font-weight:800;color:#334155;margin:10px 0 4px;}
+input{width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #cbd5e1;border-radius:8px;font-size:.9rem;}
+button{width:100%;margin-top:16px;padding:11px;background:#16a34a;color:#fff;border:0;border-radius:8px;font-weight:800;font-size:.92rem;cursor:pointer;}
+.err{background:#fee2e2;color:#991b1b;padding:10px 12px;border-radius:8px;font-size:.82rem;font-weight:700;margin-bottom:12px;}
+.ok{background:#dcfce7;color:#166534;padding:14px;border-radius:10px;font-size:.85rem;line-height:1.6;}
+</style>
+</head>
+<body>
+<div class="box">
+  <h1>? BIOAS Official Credential Activation</h1>
+  {% if done_prof %}
+  <div class="ok">
+    <strong>Account Activated Successfully!</strong><br>
+    <strong>Official Name:</strong> {{ done_prof.full_name }}<br>
+    <strong>Assigned Username:</strong> <code>{{ done_prof.user.username }}</code><br>
+    <strong>Official Unique Code (Save This):</strong> <code>{{ done_prof.official_code }}</code><br><br>
+    <a href="{% if done_prof.jurisdiction_level == 'BARANGAY' %}/login/{% else %}/supervisory-login/{% endif %}" style="display:inline-block;background:#1d4ed8;color:#fff;padding:10px 16px;border-radius:8px;text-decoration:none;font-weight:800;">Proceed to Sign-In Portal &rarr;</a>
+  </div>
+  {% elif error and not inv or inv.is_used %}
+  <div class="err">{{ error }}</div>
+  {% else %}
+  {% if error %}<div class="err">{{ error }}</div>{% endif %}
+  <div class="meta">
+    <strong>Invited Official:</strong> {{ inv.full_name }} ({{ inv.email }})<br>
+    <strong>Assigned Role &amp; Tier:</strong> {{ inv.get_role_display }} &bull; {{ inv.get_jurisdiction_level_display }}
+    {% if inv.dilg_scope != 'NONE' %}<br><strong>DILG Scope:</strong> {{ inv.get_dilg_scope_display }}{% endif %}
+  </div>
+  <form method="post">{% csrf_token %}
+    <label>Choose Your Username (Auto-Prefixed by Jurisdiction) *</label>
+    <input name="username" required minlength="4" placeholder="e.g., jdelacruz">
+    <label>Create Strong Password (Min 8 Characters) *</label>
+    <input type="password" name="password1" required minlength="8">
+    <label>Confirm Password *</label>
+    <input type="password" name="password2" required minlength="8">
+    <button type="submit">Activate Official Account &amp; Register Desktop &rarr;</button>
+  </form>
+  {% endif %}
+</div>
+</body>
+</html>

@@ -711,3 +711,65 @@ class HierarchicalAnnouncement(models.Model):
 
     def __str__(self):
         return f"[{self.sender_tier}] {self.title}"
+
+
+class OfficialInviteToken(models.Model):
+    token = models.CharField(max_length=64, unique=True)
+    full_name = models.CharField(max_length=150)
+    email = models.EmailField()
+    role = models.CharField(max_length=25, choices=BarangayStaffProfile.ROLE_CHOICES)
+    jurisdiction_level = models.CharField(max_length=20, choices=BarangayStaffProfile.JURISDICTION_CHOICES, default="BARANGAY")
+    dilg_scope = models.CharField(max_length=20, choices=BarangayStaffProfile.DILG_SCOPE_CHOICES, default="NONE")
+    barangay = models.ForeignKey(BarangayTenant, on_delete=models.CASCADE, null=True, blank=True)
+    assigned_city = models.ForeignKey(CityMunicipality, on_delete=models.SET_NULL, null=True, blank=True)
+    assigned_province = models.ForeignKey(Province, on_delete=models.SET_NULL, null=True, blank=True)
+    assigned_region = models.CharField(max_length=100, blank=True, default="")
+    invited_by = models.CharField(max_length=150)
+    is_used = models.BooleanField(default=False)
+    expires_at = models.DateTimeField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"{self.full_name} ({self.role})"
+
+
+class InterTierDataRequest(models.Model):
+    STATUS_CHOICES = [
+        ("PENDING_BRGY_REVIEW", "Pending Barangay Review & RA 10173 Assessment"),
+        ("PROCESSING", "Accepted & Processing (DILG Monitored)"),
+        ("FULFILLED", "Fulfilled & Verified Attachment Uploaded"),
+        ("REJECTED", "Rejected With Legal / Privacy Explanation"),
+    ]
+    DELIVERY_CHOICES = [
+        ("PORTAL_ATTACHMENT", "Upload Verified File to BIOAS Vault"),
+        ("ENCRYPTED_EMAIL_NOTICE", "Encrypted File + Email Release Notice"),
+        ("CERTIFIED_HARDCOPY", "Certified Hard Copy Transmittal"),
+    ]
+    request_code = models.CharField(max_length=32, unique=True, blank=True)
+    requesting_tier = models.CharField(max_length=20, choices=BarangayStaffProfile.JURISDICTION_CHOICES)
+    requesting_office = models.CharField(max_length=150)
+    requested_by_name = models.CharField(max_length=150)
+    target_barangay = models.ForeignKey(BarangayTenant, on_delete=models.CASCADE, related_name="inter_tier_requests")
+    report_title = models.CharField(max_length=200)
+    requested_fields_scope = models.TextField(help_text="RA 10173 Data Minimization: specify exact fields/list required")
+    legal_basis_memo = models.CharField(max_length=200, help_text="DILG Memo Circular / Executive Order / Statutory Mandate")
+    delivery_instruction = models.CharField(max_length=30, choices=DELIVERY_CHOICES, default="PORTAL_ATTACHMENT")
+    status = models.CharField(max_length=25, choices=STATUS_CHOICES, default="PENDING_BRGY_REVIEW")
+    brgy_decision_notes = models.TextField(blank=True, default="")
+    reviewed_by = models.CharField(max_length=150, blank=True, default="")
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    response_attachment = models.FileField(upload_to="inter_tier_vault/", null=True, blank=True)
+    fulfilled_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def save(self, *args, **kwargs):
+        super().save(*args, **kwargs)
+        if not self.request_code:
+            self.request_code = f"DREQ-{timezone.now().year}-{self.id:04d}"
+            type(self).objects.filter(pk=self.pk).update(request_code=self.request_code)
+
+    def __str__(self):
+        return f"{self.request_code} -> {self.target_barangay.name}"

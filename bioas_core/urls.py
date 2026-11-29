@@ -6,6 +6,7 @@ from governance.views import public_anonymous_report
 from django.conf import settings
 from django.views.static import serve
 from governance.views import command_dashboard, theme_settings, staff_login, staff_logout
+from governance.supervisory_auth import supervisory_login, activate_official_invite
 from governance.portal_info import portal_info
 from governance.staff_turnover import staff_roster_and_turnover, approve_staff_account, download_term_archive
 from citizens.views import citizen_portal, citizen_home, approve_citizen, review_citizen_photo, update_report_status, citizen_docs_repository, citizen_201_inspect, citizen_proof_pdf, citizen_live_sync_api
@@ -15,6 +16,8 @@ from treasury.views import export_treasury_excel, issue_or_and_unlock
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("login/", staff_login, name="staff_login"),
+    path("supervisory-login/", supervisory_login, name="supervisory_login"),
+    path("activate-official/<str:token>/", activate_official_invite, name="activate_official_invite"),
     path("logout/", staff_logout, name="staff_logout"),
     path("portal-info/", portal_info, name="portal_info"),
     path("", command_dashboard, name="command_dashboard"),

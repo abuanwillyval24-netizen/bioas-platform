@@ -130,7 +130,9 @@ def staff_login(request):
             else:
                 prof = getattr(user, 'staff_profile', None)
                 if not user.is_superuser:
-                    if not prof or not ref_code or (prof.official_code or '').upper() != ref_code:
+                    if prof and prof.jurisdiction_level in ('LGU_CITY', 'PROVINCE', 'DILG'):
+                        error = 'Supervisory Tier 2-4 accounts must sign in at /supervisory-login/.'
+                    elif not prof or not ref_code or (prof.official_code or '').upper() != ref_code:
                         _rec_fail()
                         error = GENERIC_OFF_ERR
                     elif not prof.is_term_active:
@@ -239,7 +241,11 @@ def command_dashboard(request):
     actor_name = staff_profile.full_name if staff_profile else (request.user.get_full_name() or request.user.username)
     actor_role = staff_profile.get_role_display() if staff_profile else "System Administrator"
 
+    is_supervisory_readonly = bool(tier == "BARANGAY" and j_level != "BARANGAY" and not request.user.is_superuser)
     action_notice = request.session.pop("bioas_flash_notice", "")
+    if request.method == "POST" and is_supervisory_readonly and request.POST.get("action") not in ("SEND_OFFICIAL_INVITE", "CREATE_INTER_TIER_REQUEST"):
+        request.session["bioas_flash_notice"] = "Read-Only Supervisory Mode: Upper-tier accounts cannot modify Barangay Tier 1 operational records."
+        return redirect(request.get_full_path())
     if request.method == "POST" and active_barangay:
         act = request.POST.get("action")
         if act == "APPROVE_CITIZEN":
@@ -1560,8 +1566,86 @@ def command_dashboard(request):
         ][:50]
     else:
         search_results = []
-    from .models import HierarchicalAnnouncement
+    from .models import HierarchicalAnnouncement, OfficialInviteToken, InterTierDataRequest
     from django.db.models import Q
+    from django.core.mail import send_mail
+    from django.conf import settings as dj_settings
+    from datetime import timedelta
+    import secrets
+    if request.method == "POST" and request.POST.get("action") == "SEND_OFFICIAL_INVITE":
+        if j_level not in ("DILG", "PROVINCE", "LGU_CITY") and not request.user.is_superuser:
+            request.session["bioas_flash_notice"] = "Access Denied: Only DILG, Provincial, or City LGU admins can send official invites."
+        else:
+            inv_name = request.POST.get("inv_full_name", "").strip()
+            inv_email = request.POST.get("inv_email", "").strip()
+            inv_role = request.POST.get("inv_role", "DILG_OFFICER").strip()
+            inv_j = request.POST.get("inv_jurisdiction", "DILG").strip()
+            inv_dscope = request.POST.get("inv_dilg_scope", "NONE").strip()
+            if inv_name and inv_email:
+                tok = secrets.token_urlsafe(32)
+                inv = OfficialInviteToken.objects.create(
+                    token=tok, full_name=inv_name, email=inv_email, role=inv_role,
+                    jurisdiction_level=inv_j, dilg_scope=inv_dscope,
+                    barangay_id=request.POST.get("inv_barangay_id") or None,
+                    assigned_city_id=request.POST.get("inv_city_id") or (city.id if city else None),
+                    assigned_province_id=request.POST.get("inv_province_id") or (province.id if province else None),
+                    assigned_region=(staff_profile.assigned_region if staff_profile else "Region III (Central Luzon)"),
+                    invited_by=actor_name, expires_at=timezone.now() + timedelta(hours=48)
+                )
+                act_url = request.build_absolute_uri(f"/activate-official/{tok}/")
+                try:
+                    send_mail("[BIOAS] Official Account Activation Link (48h)", f"Good day {inv_name},\n\nYou have been invited to activate your BIOAS Official Account ({inv.get_role_display()}).\nClick this private link on your office desktop to set your username and password:\n{act_url}\n\nThis link expires in 48 hours.", getattr(dj_settings, "DEFAULT_FROM_EMAIL", None), [inv_email], fail_silently=False)
+                except Exception as mail_e:
+                    print("BIOAS_INVITE_MAIL_ERR:", repr(mail_e))
+                SystemAuditLog.objects.create(barangay=active_barangay, action_type="OFFICIAL_INVITE_SENT", actor_name=actor_name, actor_role=actor_role, reference_code=tok[:12], details=f"Sent activation invite to {inv_name} ({inv_email}) as {inv_role} [{inv_j}]. Link: {act_url}")
+                request.session["bioas_flash_notice"] = f"Activation Invite Sent to {inv_email} (Link: {act_url})"
+        return redirect(request.get_full_path())
+    if request.method == "POST" and request.POST.get("action") == "CREATE_INTER_TIER_REQUEST":
+        tb_id = request.POST.get("req_barangay_id")
+        r_title = request.POST.get("req_title", "").strip()
+        r_scope = request.POST.get("req_scope", "").strip()
+        r_memo = request.POST.get("req_memo", "").strip()
+        if tb_id and r_title and r_scope and r_memo:
+            dreq = InterTierDataRequest.objects.create(
+                requesting_tier=j_level, requesting_office=actor_role, requested_by_name=actor_name,
+                target_barangay_id=tb_id, report_title=r_title, requested_fields_scope=r_scope,
+                legal_basis_memo=r_memo, delivery_instruction=request.POST.get("req_delivery", "PORTAL_ATTACHMENT")
+            )
+            SystemAuditLog.objects.create(barangay_id=tb_id, action_type="INTER_TIER_DATA_REQUESTED", actor_name=actor_name, actor_role=actor_role, reference_code=dreq.request_code, details=f"Requested '{r_title}' under {r_memo} (RA 10173 Scope: {r_scope[:80]}).")
+            request.session["bioas_flash_notice"] = f"RA 10173 Data Request {dreq.request_code} sent to Barangay."
+        return redirect(request.get_full_path())
+    if request.method == "POST" and request.POST.get("action") == "RESPOND_INTER_TIER_REQUEST" and not is_supervisory_readonly:
+        dreq = InterTierDataRequest.objects.filter(id=request.POST.get("dreq_id"), target_barangay=active_barangay).first()
+        dec = request.POST.get("dreq_decision", "").upper()
+        notes = request.POST.get("dreq_notes", "").strip()
+        if dreq:
+            if dec == "REJECT":
+                dreq.status = "REJECTED"
+                dreq.brgy_decision_notes = notes or "Rejected under RA 10173 Data Minimization / Privacy Review."
+                dreq.reviewed_by = actor_name
+                dreq.reviewed_at = timezone.now()
+                dreq.save()
+                SystemAuditLog.objects.create(barangay=active_barangay, action_type="INTER_TIER_REQUEST_REJECTED", actor_name=actor_name, actor_role=actor_role, reference_code=dreq.request_code, details=f"Rejected {dreq.request_code}: {dreq.brgy_decision_notes}")
+                request.session["bioas_flash_notice"] = f"Request {dreq.request_code} Rejected with explanation."
+            elif dec == "APPROVE_PROCESSING":
+                dreq.status = "PROCESSING"
+                dreq.brgy_decision_notes = notes or "Accepted by Barangay; preparing verified compliance attachment."
+                dreq.reviewed_by = actor_name
+                dreq.reviewed_at = timezone.now()
+                dreq.save()
+                SystemAuditLog.objects.create(barangay=active_barangay, action_type="INTER_TIER_REQUEST_ACCEPTED", actor_name=actor_name, actor_role=actor_role, reference_code=dreq.request_code, details=f"Accepted {dreq.request_code} -> PROCESSING (Visible to DILG Tier 4).")
+                request.session["bioas_flash_notice"] = f"Request {dreq.request_code} Accepted (Status: PROCESSING ? reflected on DILG)."
+            elif dec == "FULFILL_UPLOAD":
+                if request.FILES.get("dreq_file"):
+                    dreq.response_attachment = request.FILES.get("dreq_file")
+                dreq.status = "FULFILLED"
+                if notes:
+                    dreq.brgy_decision_notes = notes
+                dreq.fulfilled_at = timezone.now()
+                dreq.save()
+                SystemAuditLog.objects.create(barangay=active_barangay, action_type="INTER_TIER_REQUEST_FULFILLED", actor_name=actor_name, actor_role=actor_role, reference_code=dreq.request_code, details=f"Fulfilled {dreq.request_code} with verified attachment.")
+                request.session["bioas_flash_notice"] = f"Request {dreq.request_code} Fulfilled & Logged!"
+        return redirect(request.get_full_path())
     if request.method == "POST" and request.POST.get("action") == "DILG_RECLASSIFY_BARANGAY":
         if j_level != "DILG" and not request.user.is_superuser:
             request.session["bioas_flash_notice"] = "Access Denied: Only DILG Tier 4 can reclassify Rural/Urban status."
@@ -1633,7 +1717,7 @@ def command_dashboard(request):
     html_path = Path(__file__).resolve().parent.parent / "bioas_core" / "templates" / "governance" / "dashboard.html"
     template = engines["django"].from_string(html_path.read_text(encoding="utf-8"))
     return HttpResponse(template.render({
-        "tier": tier, "module": module, "j_level": j_level, "d_scope": d_scope, "all_provinces": all_provinces, "visible_hierarchical_announcements": visible_hierarchical_announcements, "province": province, "city": city, "barangays": barangays, "active_barangay": active_barangay,
+        "tier": tier, "module": module, "j_level": j_level, "d_scope": d_scope, "all_provinces": all_provinces, "visible_hierarchical_announcements": visible_hierarchical_announcements, "is_supervisory_readonly": is_supervisory_readonly, "inter_tier_requests": list(InterTierDataRequest.objects.select_related("target_barangay").filter(target_barangay__in=barangays)[:30]), "province": province, "city": city, "barangays": barangays, "active_barangay": active_barangay,
         "theme": theme, "citizens": citizens, "all_repo_docs": all_repo_docs, "unified_citizen_vaults": unified_citizen_vaults, "pending_photo_citizens": pending_photo_citizens, "households": households, "citizen_reports": citizen_reports, "barangay_staff_list": (list(BarangayStaffProfile.objects.filter(barangay=active_barangay).order_by("role", "full_name")) if active_barangay else []), "all_module_choices": BarangayStaffProfile.ALL_MODULE_CHOICES, "barangay_staff_list": (list(BarangayStaffProfile.objects.filter(barangay=active_barangay).order_by("role", "full_name")) if active_barangay else []), "all_module_choices": BarangayStaffProfile.ALL_MODULE_CHOICES, "councilor_staff_list": councilor_staff_list, "it_last_report": request.session.pop("bioas_it_report", None), "official_workstations": [{ "id": d.id, "account_key": d.account_key, "device_label": d.device_label, "ip_prefix": d.ip_prefix, "is_approved": d.is_approved_workstation, "verified_at": d.verified_at, "staff_name": (BarangayStaffProfile.objects.filter(user_id=int(d.account_key.split(":")[1])).values_list("full_name", flat=True).first() or d.account_key) } for d in __import__("governance.models", fromlist=["TrustedLoginDevice"]).TrustedLoginDevice.objects.filter(account_key__startswith="OFF:").order_by("is_approved_workstation", "-verified_at")[:40]], "trusted_device_count": __import__("governance.models", fromlist=["TrustedLoginDevice"]).TrustedLoginDevice.objects.count(), "citizen_service_tickets": list(__import__("governance.models", fromlist=["CitizenServiceTicket"]).CitizenServiceTicket.objects.select_related("citizen").filter(barangay=active_barangay)[:60]) if active_barangay else [],
         "certificates": certificates, "cert_type_choices": __import__("documents.models", fromlist=["CertificateRequest"]).CertificateRequest.CERT_TYPES, "pending_or_certs": pending_or_certs, "blotter_cases": blotter_cases,
         "committee_entries": list(__import__("governance.models", fromlist=["CommitteeModuleEntry"]).CommitteeModuleEntry.objects.filter(barangay=active_barangay, module_code__in=visible_modules)[:60]) if active_barangay else [],

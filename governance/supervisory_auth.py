@@ -1,0 +1,143 @@
+import hashlib, random, secrets, time
+from django.conf import settings as dj_settings
+from django.contrib.auth import authenticate, login, get_user_model
+from django.core.cache import cache
+from django.core.mail import send_mail
+from django.shortcuts import render, redirect
+from django.utils import timezone
+from django.views.decorators.cache import never_cache
+from .models import BarangayStaffProfile, TrustedLoginDevice, OfficialInviteToken
+
+def _dev_ctx(request):
+    raw_tok = request.COOKIES.get('bioas_dev_tok', '')
+    dev_tok = raw_tok or secrets.token_urlsafe(32)
+    ua_str = request.META.get('HTTP_USER_AGENT', '')[:160]
+    xff = request.META.get('HTTP_X_FORWARDED_FOR', '')
+    client_ip = (xff.split(',')[0].strip() if xff else request.META.get('REMOTE_ADDR', '')) or '0.0.0.0'
+    ip_prefix = '.'.join(client_ip.split('.')[:2]) if '.' in client_ip else client_ip[:24]
+    dev_hash = hashlib.sha256((dev_tok + '|' + ua_str[:80]).encode('utf-8')).hexdigest()
+    is_mobile = any(m in ua_str.lower() for m in ('mobile', 'android', 'iphone', 'ipad', 'ipod', 'windows phone'))
+    return raw_tok, dev_tok, ua_str, client_ip, ip_prefix, dev_hash, is_mobile
+
+@never_cache
+def supervisory_login(request):
+    if request.user.is_authenticated:
+        sp = getattr(request.user, "staff_profile", None)
+        if sp and sp.jurisdiction_level in ("LGU_CITY", "PROVINCE", "DILG"):
+            t_map = {"LGU_CITY": "CITY", "PROVINCE": "PROVINCE", "DILG": "DILG"}
+            return redirect(f"/?tier={t_map.get(sp.jurisdiction_level, 'DILG')}")
+        return redirect("/")
+    error, notice, otp_pending, otp_masked_email = "", "", False, ""
+    ref_code = (request.POST.get("ref_code") or "").strip().upper()
+    username_in = (request.POST.get("username") or "").strip()
+    raw_tok, dev_tok, ua_str, client_ip, ip_prefix, dev_hash, is_mobile = _dev_ctx(request)
+    bf_ip = f"bioas_sup_ip:{client_ip}"
+    if request.method == "POST":
+        if request.POST.get("login_step") == "VERIFY_LOGIN_OTP":
+            pend = request.session.get("bioas_sup_2fa")
+            if not pend or time.time() > pend.get("expires_at", 0):
+                request.session.pop("bioas_sup_2fa", None)
+                error = "Your 6-digit OTP has expired. Please sign in again."
+            elif request.POST.get("login_otp_code", "").strip() != pend.get("code"):
+                pend["attempts"] = pend.get("attempts", 0) + 1
+                if pend["attempts"] >= 3:
+                    request.session.pop("bioas_sup_2fa", None)
+                    error = "Maximum 3 OTP attempts exceeded."
+                else:
+                    request.session["bioas_sup_2fa"] = pend
+                    otp_pending, otp_masked_email = True, pend.get("masked_email", "")
+                    error = f"Invalid 6-digit OTP ({3 - pend['attempts']} attempt(s) left)."
+            else:
+                request.session.pop("bioas_sup_2fa", None)
+                TrustedLoginDevice.objects.update_or_create(account_key=pend["acct_key"], device_token_hash=dev_hash, defaults={"device_label": ua_str, "ip_prefix": ip_prefix, "is_approved_workstation": True})
+                u_obj = get_user_model().objects.filter(id=pend["obj_id"]).first()
+                if u_obj:
+                    login(request, u_obj)
+                resp = redirect(pend.get("next_url", "/?tier=DILG"))
+                resp.set_cookie("bioas_dev_tok", dev_tok, max_age=7776000, httponly=True, samesite="Lax")
+                return resp
+        elif cache.get(bf_ip, 0) >= 5:
+            error = "Security Lockout: Too many failed attempts. Wait 15 minutes."
+        elif is_mobile:
+            error = "Security Policy: Upper-tier Supervisory sign-in is restricted to official desktop workstations."
+        else:
+            user = authenticate(request, username=username_in, password=request.POST.get("password", ""))
+            prof = getattr(user, "staff_profile", None) if user else None
+            if not user or not prof or prof.jurisdiction_level not in ("LGU_CITY", "PROVINCE", "DILG"):
+                cache.set(bf_ip, cache.get(bf_ip, 0) + 1, 900)
+                error = "Invalid Supervisory Official Code, Username, or Password (Tier 2-4 accounts only)."
+            elif not ref_code or (prof.official_code or "").upper() != ref_code:
+                cache.set(bf_ip, cache.get(bf_ip, 0) + 1, 900)
+                error = "Invalid Supervisory Official Code, Username, or Password."
+            elif not prof.is_term_active or prof.approval_status != "ACTIVE":
+                error = "This supervisory seat term has ended or is inactive."
+            else:
+                cache.delete(bf_ip)
+                t_map = {"LGU_CITY": "CITY", "PROVINCE": "PROVINCE", "DILG": "DILG"}
+                next_url = f"/?tier={t_map.get(prof.jurisdiction_level, 'DILG')}"
+                acct_key = f"OFF:{user.id}"
+                tr = TrustedLoginDevice.objects.filter(account_key=acct_key, device_token_hash=dev_hash, is_approved_workstation=True).first()
+                em = (user.email or "").strip()
+                has_smtp = bool(getattr(dj_settings, "EMAIL_HOST_USER", "").strip()) and bool(em)
+                if tr or not has_smtp:
+                    TrustedLoginDevice.objects.update_or_create(account_key=acct_key, device_token_hash=dev_hash, defaults={"device_label": ua_str, "ip_prefix": ip_prefix, "is_approved_workstation": True})
+                    login(request, user)
+                    resp = redirect(next_url)
+                    resp.set_cookie("bioas_dev_tok", dev_tok, max_age=7776000, httponly=True, samesite="Lax")
+                    return resp
+                code = f"{random.SystemRandom().randint(100000, 999999)}"
+                masked = (em[:2] + "***" + em[em.find("@"):]) if "@" in em else "your official email"
+                request.session["bioas_sup_2fa"] = {"code": code, "acct_key": acct_key, "obj_id": user.id, "masked_email": masked, "attempts": 0, "expires_at": int(time.time()) + 300, "next_url": next_url}
+                try:
+                    send_mail("[BIOAS Supervisory Portal] Security OTP", f"Good day {prof.full_name}, new workstation ({client_ip}). Your 6-digit OTP is: {code} (valid 5 mins).", getattr(dj_settings, "DEFAULT_FROM_EMAIL", None), [em], fail_silently=False)
+                except Exception as err:
+                    print("BIOAS_SUP_OTP_ERR:", repr(err))
+                otp_pending, otp_masked_email, notice = True, masked, f"Workstation verification OTP sent to {masked}."
+    resp = render(request, "governance/supervisory_login.html", {"error": error, "notice": notice, "ref_code": ref_code, "username_in": username_in, "otp_pending": otp_pending, "otp_masked_email": otp_masked_email})
+    if not raw_tok:
+        resp.set_cookie("bioas_dev_tok", dev_tok, max_age=7776000, httponly=True, samesite="Lax")
+    return resp
+
+
+@never_cache
+def activate_official_invite(request, token):
+    inv = OfficialInviteToken.objects.select_related("barangay", "assigned_city", "assigned_province").filter(token=token).first()
+    error, done_prof = "", None
+    raw_tok, dev_tok, ua_str, client_ip, ip_prefix, dev_hash, is_mobile = _dev_ctx(request)
+    if not inv or inv.is_used or inv.expires_at < timezone.now():
+        error = "This activation link is invalid, already used, or has expired (48-hour limit)."
+    elif is_mobile:
+        error = "Security Policy: Official account activation must be completed on an office desktop computer."
+    elif request.method == "POST":
+        raw_user = (request.POST.get("username") or "").strip().lower()
+        pwd1 = request.POST.get("password1") or ""
+        pwd2 = request.POST.get("password2") or ""
+        prefix = (inv.barangay.tenant_code if inv.barangay else (inv.assigned_city.code if inv.assigned_city else (inv.assigned_province.code if inv.assigned_province else inv.jurisdiction_level))).lower().replace(" ", "_")
+        final_user = raw_user if raw_user.startswith(prefix + "_") else f"{prefix}_{raw_user}"
+        User = get_user_model()
+        if len(raw_user) < 4:
+            error = "Username must be at least 4 characters."
+        elif len(pwd1) < 8 or pwd1 != pwd2:
+            error = "Passwords must match and be at least 8 characters long."
+        elif User.objects.filter(username__iexact=final_user).exists():
+            error = f"Username '{final_user}' is already taken. Choose another."
+        else:
+            parts = inv.full_name.split()
+            u = User.objects.create_user(username=final_user, email=inv.email, password=pwd1, first_name=parts[0] if parts else "", last_name=" ".join(parts[1:]))
+            done_prof = BarangayStaffProfile.objects.create(
+                user=u, barangay=inv.barangay, jurisdiction_level=inv.jurisdiction_level, dilg_scope=inv.dilg_scope,
+                assigned_city=inv.assigned_city, assigned_province=inv.assigned_province, assigned_region=inv.assigned_region,
+                full_name=inv.full_name, role=inv.role, approval_status="ACTIVE", is_term_active=True
+            )
+            inv.is_used = True
+            inv.save(update_fields=["is_used"])
+            TrustedLoginDevice.objects.update_or_create(account_key=f"OFF:{u.id}", device_token_hash=dev_hash, defaults={"device_label": ua_str, "ip_prefix": ip_prefix, "is_approved_workstation": True})
+            try:
+                portal_url = request.build_absolute_uri("/supervisory-login/" if inv.jurisdiction_level != "BARANGAY" else "/login/")
+                send_mail("[BIOAS] Official Account Activated", f"Good day {done_prof.full_name},\n\nYour BIOAS Official Account is active.\nUsername: {u.username}\nOfficial Unique Code: {done_prof.official_code}\nSign-In Portal: {portal_url}", getattr(dj_settings, "DEFAULT_FROM_EMAIL", None), [inv.email], fail_silently=True)
+            except Exception:
+                pass
+    resp = render(request, "governance/activate_official.html", {"inv": inv, "error": error, "done_prof": done_prof})
+    if not raw_tok:
+        resp.set_cookie("bioas_dev_tok", dev_tok, max_age=7776000, httponly=True, samesite="Lax")
+    return resp
