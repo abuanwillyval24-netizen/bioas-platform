@@ -713,7 +713,12 @@
             </div>
             <form id="tplEditorForm" method="post" enctype="multipart/form-data" onsubmit="const isPol=this.querySelector('[name=category]').value==='DATA_PRIVACY_POLICY';return confirm(isPol?'LEGAL COMPLIANCE WARNING: Modifying the Barangay Data Privacy Policy & Terms of Use (RA 10173) requires Punong Barangay (Captain) approval before taking effect on Citizen Sign-Up. Submit revision for Captain approval?':'WARNING: Are you sure you want to save / replace this Official Form Template? Please confirm before proceeding.')" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;">
               {% csrf_token %}<input type="hidden" name="action" value="SAVE_FORM_TEMPLATE"><input type="hidden" name="template_id" id="tplEditId" value="">
+              <select id="tplQuickSelect" onchange="if(!this.value){resetTplEditor();}else{const b=document.querySelector('button[data-id="'+this.value+'"]');if(b)loadTplForReplace(b);}" style="padding:8px;border:1.5px solid #1d4ed8;border-radius:7px;background:#eff6ff;color:#1e3a8a;font-weight:800;">
+                <option value="">+ Create New Custom Template (Or Pick Existing to Update)...</option>
+                {% for ft in form_templates %}<option value="{{ ft.id }}">[{{ ft.form_code|default:ft.category }}] {{ ft.title }}</option>{% endfor %}
+              </select>
               <select name="category" style="padding:8px;border:1px solid #cbd5e1;border-radius:7px;">
+                <option value="CERTIFICATE_TEMPLATE">Barangay Certificate / Clearance Template</option>
                 <option value="COMPLETION_REPORT">Completion Report</option>
                 <option value="ACCEPTANCE_REPORT">Acceptance Report</option>
                 <option value="INSPECTION_REPORT">Inspection Report</option>
@@ -740,7 +745,7 @@
             {% for ft in form_templates %}
             <div class="card" style="border-top:4px solid #1e3a8a;display:flex;flex-direction:column;justify-content:space-between;gap:10px;">
               <div>
-                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
                   <span class="badge">{{ ft.get_category_display }}</span>{% if ft.has_pending_approval %}<span class="badge" style="background:#fef3c7;color:#92400e;">&#9203; Pending Captain Approval</span>{% endif %}
                   <strong style="font-size:.74rem;color:#64748b;">{{ ft.form_code }}</strong>
                 </div>
@@ -759,7 +764,7 @@
           <script>
             function loadTplForReplace(btn){
               const f=document.getElementById('tplEditorForm');
-              document.getElementById('tplEditId').value=btn.dataset.id||'';
+              document.getElementById('tplEditId').value=btn.dataset.id||'';const qs=document.getElementById('tplQuickSelect');if(qs)qs.value=btn.dataset.id||'';
               f.querySelector('[name=category]').value=btn.dataset.cat||'OTHER';
               f.querySelector('[name=form_code]').value=btn.dataset.code||'';
               f.querySelector('[name=title]').value=btn.dataset.title||'';
@@ -777,7 +782,7 @@
             function resetTplEditor(){
               const f=document.getElementById('tplEditorForm');
               f.reset();
-              document.getElementById('tplEditId').value='';
+              document.getElementById('tplEditId').value='';const qs=document.getElementById('tplQuickSelect');if(qs)qs.value='';
               document.getElementById('tplEditorHeading').textContent='+ Add or Replace Official Form Template';
               document.getElementById('tplResetBtn').style.display='none';
               clearTplFile();
