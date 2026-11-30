@@ -838,7 +838,7 @@ def citizen_home(request):
         notice = request.session.pop("bioas_cit_notice", "")
     citizen_qr_uri = make_citizen_qr_uri(request.build_absolute_uri(f"/citizen-home/?qr_id={citizen.citizen_qr_id}")) if citizen else ""
     family_members = citizen.household.members.all() if (citizen and citizen.household) else []
-    recent_certs = CertificateRequest.objects.filter(citizen=citizen)[:5] if citizen else []
+    recent_certs = CertificateRequest.objects.filter(citizen=citizen) if citizen else []
     recent_reports = CitizenCommunityReport.objects.filter(citizen=citizen)[:5] if citizen else []
 
     html_path = Path(__file__).resolve().parent.parent / "bioas_core" / "templates" / "governance" / "citizen_home.html"
