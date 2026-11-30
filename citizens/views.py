@@ -730,7 +730,8 @@ def citizen_home(request):
             if c_obj and d_note:
                 c_obj.citizen_dispute_note = d_note
                 c_obj.dispute_status = "DISPUTE_OPEN"
-                c_obj.save(update_fields=["citizen_dispute_note", "dispute_status"])
+                c_obj.last_moved_at = timezone.now()
+                c_obj.save(update_fields=["citizen_dispute_note", "dispute_status", "last_moved_at"])
                 notice = f"Dispute / Hold inquiry logged for {c_obj.control_number}. The Barangay Secretary has been notified."
         elif act == "BOOK_FACILITY_EQUIPMENT":
             import secrets

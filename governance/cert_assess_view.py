@@ -38,6 +38,7 @@ def certificate_assess_page(request, cert_id):
     past_certs = list(CertificateRequest.objects.filter(barangay=brgy, citizen=cit).exclude(id=cert.id).order_by("-id")[:20])
     past_ors = list(OfficialReceipt.objects.filter(barangay=brgy, payor_name__icontains=cit.last_name).order_by("-id")[:15])
     hh_members = list(cit.household.members.all()[:15]) if getattr(cit, "household", None) else []
+    resubmission_docs = list(cit.repository_docs.filter(document_title__icontains=cert.control_number).order_by("-id")[:10]) if hasattr(cit, "repository_docs") else []
     councilors = list(BarangayStaffProfile.objects.filter(barangay=brgy, role="COUNCILOR", is_term_active=True, approval_status="ACTIVE"))
 
     if request.method == "POST":
@@ -84,5 +85,5 @@ def certificate_assess_page(request, cert_id):
     return render(request, "governance/certificate_assess.html", {
         "cert": cert, "cit": cit, "brgy": brgy, "actor_name": actor_name, "actor_role": actor_role,
         "notice": notice, "blotters": blotters, "blocking_blotters": blocking_blotters,
-        "past_certs": past_certs, "past_ors": past_ors, "hh_members": hh_members, "councilors": councilors,
+        "past_certs": past_certs, "past_ors": past_ors, "hh_members": hh_members, "councilors": councilors, "resubmission_docs": resubmission_docs,
     })
