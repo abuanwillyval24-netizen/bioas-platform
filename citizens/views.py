@@ -1092,6 +1092,7 @@ button{background:{{ p_col }};color:#fff;border:0;padding:9px 16px;border-radius
         "citizen": citizen, "repo_docs": repo_docs, "cert_docs": cert_docs,
         "p_col": p_col, "s_col": s_col, "notice": notice, "error": error,
     }, request))
+@xframe_options_sameorigin
 @never_cache
 def citizen_201_inspect(request, citizen_id):
     from django.shortcuts import redirect
