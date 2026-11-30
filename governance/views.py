@@ -383,6 +383,36 @@ def command_dashboard(request):
                 rv.save()
                 SystemAuditLog.objects.create(barangay=active_barangay, action_type="PORTAL_SYNC_APPROVED", actor_name=actor_name, actor_role=actor_role, reference_code=rv.booking_code, details=f"Reservation {rv.booking_code} marked {st}.")
                 action_notice = f"Reservation {rv.booking_code} updated to {rv.get_status_display()}."
+        elif act == "LOG_BLOTTER_CASE" and active_barangay:
+            import secrets
+            cat = request.POST.get("category", "KP_CIVIL_DISPUTE").strip()
+            prefix = "ICN" if cat == "POLICE_BLOTTER" else ("VAWC" if cat in ("VAWC_RA9262", "CHILD_PROTECTION") else "KP")
+            c_no = f"{prefix}-{timezone.now().year}-{secrets.randbelow(9000)+1000}-{secrets.token_hex(2).upper()}"
+            comp_qr = request.POST.get("complainant_qr", "").strip().upper()
+            resp_qr = request.POST.get("respondent_qr", "").strip().upper()
+            comp_cit = CitizenProfile.objects.filter(barangay=active_barangay, citizen_qr_id=comp_qr, is_archived=False).first() if comp_qr else None
+            resp_cit = CitizenProfile.objects.filter(barangay=active_barangay, citizen_qr_id=resp_qr, is_archived=False).first() if resp_qr else None
+            comp_name = (comp_cit.full_name if comp_cit else request.POST.get("complainant_name", "").strip()) or "Walk-In Complainant"
+            resp_name = (resp_cit.full_name if resp_cit else request.POST.get("respondent_name", "").strip()) or "Named Respondent"
+            loc = request.POST.get("incident_location", "").strip() or active_barangay.name
+            narr = request.POST.get("narrative_summary", "").strip()
+            if not narr: action_notice = "Blocked: Incident narrative summary is required."
+            else:
+                bc_new = BlotterCase.objects.create(barangay=active_barangay, case_number=c_no, category=cat, complainant_citizen=comp_cit, complainant_name=comp_name, respondent_citizen=resp_cit, respondent_name=resp_name, incident_location=loc, narrative_summary=narr, presiding_officer=actor_name)
+                SystemAuditLog.objects.create(barangay=active_barangay, action_type="BLOTTER_CASE_LOGGED", actor_name=actor_name, actor_role=actor_role, reference_code=c_no, details=f"Logged {bc_new.get_category_display()} ({c_no}): {comp_name} vs. {resp_name}.")
+                action_notice = f"Logged Blotter / Incident Case {c_no} ({comp_name} vs. {resp_name})."
+        elif act == "UPDATE_BLOTTER_STAGE" and active_barangay:
+            bc_u = BlotterCase.objects.filter(barangay=active_barangay, id=request.POST.get("blotter_id")).first()
+            new_stg = request.POST.get("new_stage", "").strip()
+            if bc_u and new_stg in {k for k, _ in BlotterCase.STAGE_CHOICES if k != "REOPENED_REVIEW"}:
+                bc_u.stage = new_stg; bc_u.presiding_officer = actor_name; bc_u.save()
+                clr_txt = "CLEARED" if not bc_u.blocks_clearance else "BLOCKED"
+                SystemAuditLog.objects.create(barangay=active_barangay, action_type="BLOTTER_STAGE_UPDATED", actor_name=actor_name, actor_role=actor_role, reference_code=bc_u.case_number, details=f"Updated {bc_u.case_number} to {bc_u.get_stage_display()} -> {clr_txt}.")
+                action_notice = f"Updated {bc_u.case_number} to {bc_u.get_stage_display()} ({clr_txt})."
+        elif act == "MARK_SUMMON_ATTENDED" and active_barangay:
+            from blotter.models import LuponSummonNotice
+            sm_u = LuponSummonNotice.objects.filter(barangay=active_barangay, id=request.POST.get("summon_id")).first()
+            if sm_u: sm_u.status = "ATTENDED"; sm_u.save(); action_notice = f"Recorded attendance for {sm_u.recipient_citizen.full_name} ({sm_u.summon_code})."
         elif act == "ISSUE_LUPON_ESUMMON" and active_barangay:
             import secrets
             from blotter.models import LuponSummonNotice
