@@ -705,6 +705,22 @@ def citizen_home(request):
             if adv and c_txt:
                 BarangayAdvisoryComment.objects.create(advisory=adv, citizen=citizen, comment_text=c_txt)
                 notice = "Your question / comment has been posted to the Barangay Office!"
+        elif act == "RESUBMIT_CERT_CORRECTION":
+            c_obj = CertificateRequest.objects.filter(id=request.POST.get("cert_id"), citizen=citizen).first()
+            new_purp = (request.POST.get("updated_purpose") or "").strip()
+            res_note = (request.POST.get("resubmit_note") or "").strip()
+            if c_obj and c_obj.status in ("RETURNED_FOR_CORRECTION", "REJECTED_HOLD"):
+                if new_purp:
+                    c_obj.purpose = new_purp
+                up_f = request.FILES.get("resubmit_doc")
+                if up_f:
+                    from citizens.models import CitizenSupportingDocument
+                    CitizenSupportingDocument.objects.create(citizen=citizen, document_label=f"Resubmission - {c_obj.control_number}", file=up_f, uploaded_by=citizen.full_name)
+                c_obj.status = "PENDING_REVIEW"
+                c_obj.hold_or_delay_reason = ""
+                c_obj.assessment_remarks = f"Citizen Resubmitted: {res_note or 'Updated and resubmitted via Citizen Portal'}"
+                c_obj.save(update_fields=["purpose", "status", "hold_or_delay_reason", "assessment_remarks"])
+                notice = f"Resubmitted {c_obj.control_number} to Barangay Office for re-assessment!"
         elif act == "SUBMIT_CERT_DISPUTE":
             c_obj = CertificateRequest.objects.filter(id=request.POST.get("cert_id"), citizen=citizen).first()
             d_note = request.POST.get("dispute_note", "").strip()
