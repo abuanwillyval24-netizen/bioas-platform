@@ -42,9 +42,10 @@ def certificate_assess_page(request, cert_id):
 
     if request.method == "POST":
         dec = request.POST.get("assess_decision", "VERIFY_FORWARD")
-        tags = ", ".join(request.POST.getlist("check_tags"))
-        extra_tag = request.POST.get("custom_tags", "").strip()
-        cert.assessment_tags = ", ".join([x for x in (tags, extra_tag) if x])[:245]
+        cert.assessment_tags = CertificateRequest.merge_dedup_tags(
+            request.POST.getlist("check_tags"),
+            request.POST.get("custom_tags", "")
+        )
         cert.assessment_remarks = request.POST.get("assessment_remarks", "").strip()
         cert.assessed_by = actor_name
         if dec == "RETURN_CORRECTION":

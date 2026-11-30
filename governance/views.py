@@ -540,9 +540,10 @@ def command_dashboard(request):
             c_obj = CertificateRequest.objects.filter(barangay=active_barangay, id=request.POST.get('cert_id')).first()
             if c_obj:
                 dec = request.POST.get('assess_decision', 'VERIFY_FORWARD')
-                tags = ', '.join(request.POST.getlist('check_tags'))
-                extra_tag = request.POST.get('custom_tags', '').strip()
-                c_obj.assessment_tags = ', '.join([x for x in (tags, extra_tag) if x])[:245]
+                c_obj.assessment_tags = CertificateRequest.merge_dedup_tags(
+                    request.POST.getlist('check_tags'),
+                    request.POST.get('custom_tags', '')
+                )
                 c_obj.assessment_remarks = request.POST.get('assessment_remarks', '').strip()
                 c_obj.assessed_by = actor_name
                 if dec == 'RETURN_CORRECTION':

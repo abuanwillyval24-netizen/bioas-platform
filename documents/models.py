@@ -24,7 +24,7 @@ class CertificateRequest(models.Model):
         ("PENDING_COUNCILOR", "Pending Purok Councilor Endorsement"),
         ("PENDING_CAPTAIN", "Pending Punong Barangay Final Approval"),
         ("READY_TO_PRINT", "Captain Approved — Ready to Print & Dry Seal"),
-        ("ISSUED_PRINTED", "Issued, Sealed & Released"), ("RELEASED", "Issued, Sealed & Released"),
+        ("ISSUED_PRINTED", "Issued & Dry-Sealed (Ready for Pickup)"), ("RELEASED", "Released to Citizen"),
         ("REJECTED_HOLD", "Blocked / Rejected"),
         ("RETURNED_FOR_CORRECTION", "Returned to Citizen — Missing / Incomplete Docs"),
     ]
@@ -62,9 +62,24 @@ class CertificateRequest(models.Model):
     assessment_remarks = models.TextField(blank=True)
     assessed_by = models.CharField(max_length=150, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+    last_moved_at = models.DateTimeField(default=timezone.now)
 
     class Meta:
         ordering = ["-created_at"]
+
+    @staticmethod
+    def merge_dedup_tags(*tag_groups):
+        seen, out = set(), []
+        for grp in tag_groups:
+            if not grp:
+                continue
+            items = grp if isinstance(grp, (list, tuple)) else str(grp).split(",")
+            for raw in items:
+                t = str(raw).strip()
+                if t and t.lower() not in seen:
+                    seen.add(t.lower())
+                    out.append(t)
+        return ", ".join(out)[:245]
 
     def clean(self):
         if self.citizen and not self.citizen.can_issue_clearance():
@@ -74,6 +89,21 @@ class CertificateRequest(models.Model):
         if self.cert_type in ("INDIGENCY", "FIRST_TIME_JOBSEEKER"):
             self.is_fee_exempt = True
             self.fee_amount = 0.00
+
+    def save(self, *args, **kwargs):
+        if self.cert_type in ("INDIGENCY", "FIRST_TIME_JOBSEEKER"):
+            self.is_fee_exempt = True
+            self.fee_amount = 0.00
+        if self.pk:
+            prev_status = CertificateRequest.objects.filter(pk=self.pk).values_list("status", flat=True).first()
+            if prev_status and prev_status != self.status:
+                self.last_moved_at = timezone.now()
+                if isinstance(kwargs.get("update_fields"), (list, tuple, set)):
+                    uf = set(kwargs["update_fields"])
+                    uf.add("last_moved_at")
+                    kwargs["update_fields"] = list(uf)
+        elif not self.last_moved_at:
+            self.last_moved_at = timezone.now()
         super().save(*args, **kwargs)
 
     def get_intake_desk_label(self):
