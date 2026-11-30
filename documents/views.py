@@ -104,19 +104,19 @@ def print_certificate(request, control_number):
   @media print {{ body {{ background: #fff; padding: 0; }} .sheet {{ box-shadow: none; }} .no-print {{ display: none; }} }}
 </style></head><body>
 <div class="no-print" style="max-width:780px;margin:0 auto 12px;display:flex;justify-content:space-between;">
-  <a href="/?tier=BARANGAY&module=CERTIFICATES">← Back to Certificates</a>
+  <a href="/?tier=BARANGAY&module=CERTIFICATES">&larr; Back to Certificates</a>
   <button onclick="window.print()">Print Official Copy</button>
 </div>
 <div class="sheet">
   <div class="header">
     <div>Republic of the Philippines</div>
     <div>Province of {cert.barangay.city_municipality.province.name} | {cert.barangay.city_municipality.name}</div>
-    <h2 style="margin:4px 0;">OFFICE OF THE PUNONG BARANGAY — {cert.barangay.name.upper()}</h2>
+    <h2 style="margin:4px 0;">OFFICE OF THE PUNONG BARANGAY &mdash; {cert.barangay.name.upper()}</h2>
   </div>
   <div class="title">{cert.get_cert_type_display().upper()}</div>
   {rendered_body}
   <div class="footer">
     <div><div>Control No.: <strong>{cert.control_number}</strong></div><div>QR ID: <strong>{cert.citizen.citizen_qr_id}</strong></div><div>Fee / OR: <strong>{fee_label}</strong></div></div>
-    <div class="sign"><div style="font-weight:bold;text-decoration:underline;">{str(signatory).upper()}</div><div>{cert.signatory_title or 'Punong Barangay'}</div></div>
+    <div class="sign"><div style="font-weight:bold;text-decoration:underline;">{str(signatory).upper()}</div><div>{cert.signatory_title or "Punong Barangay"}</div></div>
   </div>
 </div></body></html>""")
