@@ -41,7 +41,7 @@ class OfficialReceipt(models.Model):
             cert.official_receipt_number = self.or_number
             cert.or_date = self.issued_date
             if cert.status == "PENDING_OR":
-                cert.status = "READY_TO_PRINT"
+                cert.status = "PENDING_COUNCILOR"
             cert.save(update_fields=["official_receipt_number", "or_date", "status"])
 
     def __str__(self):

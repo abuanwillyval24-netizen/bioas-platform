@@ -619,7 +619,7 @@ def command_dashboard(request):
                         or_number=or_no,
                         defaults={
                             "payor_name": c_obj.citizen.full_name,
-                            "nature_of_collection": f"{c_obj.get_cert_type_display()} ({c_obj.control_number})",
+                            "payor_citizen": c_obj.citizen, "linked_certificate": c_obj, "payment_type": ("BUSINESS_PERMIT" if c_obj.cert_type == "BUSINESS_CLEARANCE" else "CLEARANCE_FEE"),
                             "amount_paid": c_obj.fee_amount,
                             "collected_by": actor_name,
                             }
