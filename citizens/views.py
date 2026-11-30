@@ -754,6 +754,7 @@ def citizen_home(request):
                 error = str(res_err)
         elif act == "SUBMIT_PORTAL_BLOTTER":
             import secrets
+            from django.utils import timezone
             from blotter.models import BlotterCase
             from audit_analytics.models import SystemAuditLog
             b_cat = request.POST.get("blotter_category", "KP_CIVIL_DISPUTE").strip()
@@ -772,6 +773,7 @@ def citizen_home(request):
                 notice = f"Formal Blotter / KP Case ({c_no}) filed directly into the Barangay Lupon / Confidential Blotter Vault! Track live hearing & mediation stages below."
         elif act == "SUBMIT_ANONYMOUS_CONCERN":
             import secrets
+            from django.utils import timezone
             from governance.models import AnonymousCommunityReport
             acode = f"ACR-{timezone.now().year}-{secrets.randbelow(90000)+10000}"
             AnonymousCommunityReport.objects.create(barangay=citizen.barangay, tracking_code=acode, report_type=request.POST.get("anon_type", "PEACE_ORDER"), location_landmark=request.POST.get("location", "").strip() or "Barangay Area", details=(("[Involved / Witnesses: " + ", ".join([f"{r}: {n.strip()}" for r, n in zip(request.POST.getlist("rep_party_role[]"), request.POST.getlist("rep_party_name[]")) if n.strip()]) + "]\n" if any(n.strip() for n in request.POST.getlist("rep_party_name[]")) else "") + request.POST.get("description", "").strip()))
