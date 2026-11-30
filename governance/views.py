@@ -1599,7 +1599,7 @@ def command_dashboard(request):
             search_index.append({"module_label": "03. Certificates", "title": f"{cert.control_number} — {cert.get_cert_type_display()}", "detail": f"Citizen: {cert.citizen.full_name} ({cert.citizen.citizen_qr_id}) | Purpose: {getattr(cert, 'purpose', '-')} | Fee: P{getattr(cert, 'fee_amount', 0)} | {cert.get_status_display()}", "url": "?tier=BARANGAY&module=CERTIFICATES"})
     if "BLOTTER" in visible_modules:
         for b in blotter_cases:
-            search_index.append({"module_label": "04. Derogatory Record Flag", "title": f"{b.case_number} — {b.complainant_name} vs {b.respondent_name}", "detail": f"{b.get_category_display()} | {b.get_status_display()}", "url": "/?tier=BARANGAY&module=BLOTTER"})
+        search_index.append({"module_label": "04. Derogatory Record Flag", "title": f"{b.case_number} — {b.complainant_name} vs {b.respondent_name}", "detail": f"{b.get_category_display() if hasattr(b, 'get_category_display') else getattr(b, 'category', '-')} | {b.get_status_display() if hasattr(b, 'get_status_display') else getattr(b, 'status', '-')}", "url": "/?tier=BARANGAY&module=BLOTTER"})
     if "TREASURY" in visible_modules:
         for r in receipts:
             dt = getattr(r, "issued_date", None) or getattr(r, "created_at", "")
