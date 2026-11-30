@@ -133,7 +133,7 @@
       {% endif %}
       {% if "CERTIFICATES" in visible_modules %}<a href="?tier=BARANGAY&module=CERTIFICATES" class="{% if module == 'CERTIFICATES' %}active{% endif %}"><span>03. Certificates</span><span class="pill">{{ certificates|length }}</span></a>{% endif %}
       {% if "INBOUND_DOCS" in visible_modules %}<a href="?tier=BARANGAY&module=INBOUND_DOCS" class="{% if module == 'INBOUND_DOCS' %}active{% endif %}"><span>03B. Inbound CTC &amp; Business Docs</span><span class="pill">&bull;</span></a>{% endif %}
-      {% if "BLOTTER" in visible_modules %}<a href="?tier=BARANGAY&module=BLOTTER" class="{% if module == 'BLOTTER' %}active{% endif %}"><span>04. Derogatory Record Flag</span><span class="pill">{{ blotter_cases|length }}</span></a>{% endif %}
+      {% if "BLOTTER" in visible_modules %}<a href="?tier=BARANGAY&module=BLOTTER" class="{% if module == 'BLOTTER' %}active{% endif %}"><span>04. Blotter &amp; Derogatory Flag</span><span class="pill">{{ blotter_cases|length }}</span></a>{% endif %}
       {% if "INBOUND_LUPON" in visible_modules %}<a href="?tier=BARANGAY&module=INBOUND_LUPON" class="{% if module == 'INBOUND_LUPON' %}active{% endif %}"><span>04B. Inbound Conciliation &amp; Case Review</span><span class="pill">&bull;</span></a>{% endif %}
       {% if "REGISTRY_SERVICE" in visible_modules %}<a href="?tier=BARANGAY&module=REGISTRY_SERVICE" class="{% if module == 'REGISTRY_SERVICE' %}active{% endif %}"><span>05. Citizen ID, Move-Out &amp; Account</span><span class="pill">&bull;</span></a>{% endif %}
       </details><details class="side-grp" data-gid="grp_TreasuryampRevenue" style="margin:4px 0;"><summary class="side-group" style="list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;padding:9px 11px;border-radius:8px;background:rgba(255,255,255,.07);border-left:3px solid #fbbf24;font-size:.83rem;font-weight:900;color:#f8fafc;letter-spacing:.09em;text-transform:uppercase;"><span>Treasury &amp; Revenue</span><span>&#9662;</span></summary>
@@ -166,6 +166,23 @@
     {% endif %}
 
     <main class="main">
+      {% if tier == "BARANGAY" and active_barangay %}
+      <div style="background:linear-gradient(135deg,#0f172a 0%,#1e3a8a 100%);color:#fff;border-radius:12px;padding:12px 16px;margin-bottom:16px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;border-bottom:3px solid #f59e0b;box-shadow:0 4px 12px rgba(15,23,42,.12);">
+        <div>
+          <div style="font-size:.7rem;text-transform:uppercase;letter-spacing:.08em;color:#fbbf24;font-weight:800;">Unified Barangay Official Workstation &bull; {{ active_barangay.name }}</div>
+          <div style="font-size:.98rem;font-weight:900;margin-top:2px;">{{ actor_name }} <span style="background:rgba(255,255,255,.16);padding:2px 9px;border-radius:999px;font-size:.74rem;font-weight:800;margin-left:6px;">{{ actor_role }}</span>{% if staff_profile and staff_profile.assigned_purok %}<span style="background:#0f766e;padding:2px 9px;border-radius:999px;font-size:.72rem;font-weight:800;margin-left:6px;">{{ staff_profile.assigned_purok }}</span>{% endif %}</div>
+        </div>
+        <div style="display:flex;gap:7px;flex-wrap:wrap;align-items:center;">
+          {% if "CERTIFICATES" in visible_modules %}<a href="?tier=BARANGAY&module=CERTIFICATES" style="background:rgba(255,255,255,.14);color:#fff;text-decoration:none;padding:5px 10px;border-radius:8px;font-size:.74rem;font-weight:800;">Assess: {{ desk_counts.sec_review }} &bull; Print: {{ desk_counts.ready_print }}</a>{% endif %}
+          {% if "TREASURY" in visible_modules %}<a href="?tier=BARANGAY&module=TREASURY" style="background:#f59e0b;color:#0f172a;text-decoration:none;padding:5px 10px;border-radius:8px;font-size:.74rem;font-weight:900;">Treasury OR Queue: {{ desk_counts.treas_or }}</a>{% endif %}
+          {% if staff_profile and staff_profile.role == "COUNCILOR" %}<a href="?tier=BARANGAY&module=CERTIFICATES" style="background:#10b981;color:#fff;text-decoration:none;padding:5px 10px;border-radius:8px;font-size:.74rem;font-weight:900;">Councilor Endorsements: {{ desk_counts.counc_end }}</a>{% endif %}
+          {% if is_captain_or_admin %}<a href="?tier=BARANGAY&module=CERTIFICATES" style="background:#16a34a;color:#fff;text-decoration:none;padding:5px 10px;border-radius:8px;font-size:.74rem;font-weight:900;">Captain Sign-Off: {{ desk_counts.capt_sign }}</a><a href="?tier=BARANGAY&module=TURNOVER" style="background:rgba(255,255,255,.16);color:#fff;text-decoration:none;padding:5px 10px;border-radius:8px;font-size:.74rem;font-weight:800;">Staff Matrix (13B)</a>{% endif %}
+          {% if "CITIZENS" in visible_modules %}<a href="?tier=BARANGAY&module=CITIZENS_INTAKE" style="background:rgba(255,255,255,.14);color:#fff;text-decoration:none;padding:5px 10px;border-radius:8px;font-size:.74rem;font-weight:800;">201 Pending: {{ desk_counts.pending_201 }}</a>{% endif %}
+          {% if "BLOTTER" in visible_modules %}<a href="?tier=BARANGAY&module=BLOTTER" style="background:rgba(255,255,255,.14);color:#fff;text-decoration:none;padding:5px 10px;border-radius:8px;font-size:.74rem;font-weight:800;">Blotter Active: {{ desk_counts.active_blotter }}</a>{% endif %}
+          {% if "SK" in visible_modules %}<a href="/sk-portal/" style="background:#0284c7;color:#fff;text-decoration:none;padding:5px 10px;border-radius:8px;font-size:.74rem;font-weight:800;">SK Portal &nearr;</a>{% endif %}
+        </div>
+      </div>
+      {% endif %}
       {% if action_notice %}
       <div id="dashAckOverlay" style="position:fixed;inset:0;background:rgba(15,23,42,.55);backdrop-filter:blur(2px);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px;">
         <div style="background:#fff;max-width:440px;width:100%;border-radius:14px;padding:24px;box-shadow:0 22px 48px rgba(15,23,42,.28);border-top:5px solid {% if 'blocked' in action_notice|lower %}#dc2626{% else %}#16a34a{% endif %};text-align:center;">
