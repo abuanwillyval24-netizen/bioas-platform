@@ -4,7 +4,7 @@ from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.template import engines
 from django.utils import timezone
-from governance.models import BarangayTenant
+from governance.models import BarangayTenant, OfficialFormTemplate
 from citizens.models import CitizenProfile
 from .models import CertificateRequest
 
@@ -67,6 +67,30 @@ def print_certificate(request, control_number):
 
     signatory = cert.barangay.get_active_signatory()
     fee_label = "FEE EXEMPT" if cert.is_fee_exempt else (f"OR #{cert.official_receipt_number}" if cert.official_receipt_number else "NO FEE")
+    custom_tpl = OfficialFormTemplate.objects.filter(barangay=cert.barangay, category="CERTIFICATE_TEMPLATE", form_code__iexact=cert.cert_type).first() or OfficialFormTemplate.objects.filter(barangay=cert.barangay, category="CERTIFICATE_TEMPLATE", form_code__iexact="DEFAULT_CERTIFICATE").first()
+    default_body = f'<p class="body-text"><strong>TO WHOM IT MAY CONCERN:</strong></p><p class="body-text">This is to certify that <strong>{cert.citizen.full_name.upper()}</strong>, of legal age, {cert.citizen.get_sex_display().lower()}, and a bona fide resident of <strong>{cert.barangay.name}, {cert.barangay.city_municipality.name}</strong>, is known to be of good moral character and has no derogatory record on file.</p><p class="body-text">Issued upon request for <strong>{cert.purpose}</strong> on <strong>{(cert.issued_date or timezone.localdate()):%B %d, %Y}</strong>.</p>'
+    rendered_body = default_body
+    if custom_tpl and custom_tpl.body_template.strip():
+        ctx_map = {
+            "citizen_name": cert.citizen.full_name.upper(),
+            "purok": cert.citizen.purok or "",
+            "sex": cert.citizen.get_sex_display().lower(),
+            "purpose": cert.purpose,
+            "control_number": cert.control_number,
+            "qr_id": cert.citizen.citizen_qr_id or "",
+            "or_number": cert.official_receipt_number or "N/A",
+            "fee_label": fee_label,
+            "issued_date": f"{(cert.issued_date or timezone.localdate()):%B %d, %Y}",
+            "signatory_name": str(signatory).upper(),
+            "signatory_title": cert.signatory_title or "Punong Barangay",
+            "barangay_name": cert.barangay.name,
+            "city_name": cert.barangay.city_municipality.name,
+            "province_name": cert.barangay.city_municipality.province.name,
+        }
+        raw_t = custom_tpl.body_template
+        for k, v in ctx_map.items():
+            raw_t = raw_t.replace("{{" + k + "}}", str(v)).replace("{" + k + "}", str(v))
+        rendered_body = f'<div class="body-text" style="white-space:pre-line;">{raw_t}</div>'
     return HttpResponse(f"""<!DOCTYPE html>
 <html><head><meta charset="UTF-8"><title>{cert.control_number}</title>
 <style>
@@ -90,11 +114,9 @@ def print_certificate(request, control_number):
     <h2 style="margin:4px 0;">OFFICE OF THE PUNONG BARANGAY — {cert.barangay.name.upper()}</h2>
   </div>
   <div class="title">{cert.get_cert_type_display().upper()}</div>
-  <p class="body-text"><strong>TO WHOM IT MAY CONCERN:</strong></p>
-  <p class="body-text">This is to certify that <strong>{cert.citizen.full_name.upper()}</strong>, of legal age, {cert.citizen.get_sex_display().lower()}, and a bona fide resident of <strong>{cert.barangay.name}, {cert.barangay.city_municipality.name}</strong>, is known to be of good moral character and has no derogatory record on file.</p>
-  <p class="body-text">Issued upon request for <strong>{cert.purpose}</strong> on <strong>{timezone.localdate():%B %d, %Y}</strong>.</p>
+  {rendered_body}
   <div class="footer">
     <div><div>Control No.: <strong>{cert.control_number}</strong></div><div>QR ID: <strong>{cert.citizen.citizen_qr_id}</strong></div><div>Fee / OR: <strong>{fee_label}</strong></div></div>
-    <div class="sign"><div style="font-weight:bold;text-decoration:underline;">{signatory['name'].upper()}</div><div>{signatory['title']}</div></div>
+    <div class="sign"><div style="font-weight:bold;text-decoration:underline;">{str(signatory).upper()}</div><div>{cert.signatory_title or 'Punong Barangay'}</div></div>
   </div>
 </div></body></html>""")
