@@ -71,12 +71,9 @@ def certificate_assess_page(request, cert_id):
             cert.fee_amount = max(0.0, f_val)
             cert.is_fee_exempt = (cert.fee_amount <= 0)
             cert.hold_or_delay_reason = ""
-            if cert.fee_amount > 0:
-                cert.status = "PENDING_OR"
-                msg = f"Verified & Mirrored to Citizen Portal: {cert.control_number} routed to Treasury OR Queue (Assessed Fee: ?{cert.fee_amount:.2f})."
-            else:
-                cert.status = "PENDING_COUNCILOR"
-                msg = f"Verified & Mirrored to Citizen Portal: {cert.control_number} (Zero Fee / Exempt) routed straight to Purok Councilor."
+            cert.status = "PENDING_OR"
+            fee_lbl = "?0.00 / Exempt ? subject to Treasurer Fee Check" if cert.fee_amount <= 0 else f"?{cert.fee_amount:.2f}"
+            msg = f"Verified & Mirrored to Citizen Portal: {cert.control_number} routed uniformly to Treasurer Fee/OR Queue ({fee_lbl})."
             cert.save(update_fields=["assessment_tags", "assessment_remarks", "assessed_by", "assigned_councilor", "fee_amount", "is_fee_exempt", "hold_or_delay_reason", "status"])
             SystemAuditLog.objects.create(barangay=brgy, action_type="CERT_360_ASSESSED", actor_name=actor_name, actor_role=actor_role, reference_code=cert.control_number, details=msg)
             request.session["bioas_cert_assess_notice"] = msg

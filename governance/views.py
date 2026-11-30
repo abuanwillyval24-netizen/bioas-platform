@@ -599,7 +599,8 @@ def command_dashboard(request):
             c_obj = CertificateRequest.objects.filter(barangay=active_barangay, id=request.POST.get("cert_id")).first()
             or_no = request.POST.get("official_receipt_number", "").strip().upper()
             if c_obj and or_no:
-                dup_or = CertificateRequest.objects.filter(barangay=active_barangay, official_receipt_number__iexact=or_no).exclude(id=c_obj.id).exists() or OfficialReceipt.objects.filter(barangay=active_barangay, or_number__iexact=or_no).exists()
+                is_no_fee = or_no in ('N/A', 'NA', 'NONE', 'EXEMPT', 'NO FEE')
+                dup_or = False if is_no_fee else (CertificateRequest.objects.filter(barangay=active_barangay, official_receipt_number__iexact=or_no).exclude(id=c_obj.id).exists() or OfficialReceipt.objects.filter(barangay=active_barangay, or_number__iexact=or_no).exists())
                 if dup_or:
                     action_notice = f"Blocked Duplicate OR: Official Receipt #{or_no} is already recorded in Treasury/Certificates!"
                 else:
@@ -607,16 +608,22 @@ def command_dashboard(request):
                     c_obj.or_date = timezone.localdate()
                     c_obj.status = "PENDING_COUNCILOR"
                     c_obj.save(update_fields=["official_receipt_number", "or_date", "status"])
-                    OfficialReceipt.objects.get_or_create(
+                    if is_no_fee:
+                        c_obj.is_fee_exempt = True
+                        c_obj.fee_amount = 0.00
+                        c_obj.official_receipt_number = "N/A (Fee-Exempt)"
+                        c_obj.save(update_fields=["is_fee_exempt", "fee_amount", "official_receipt_number"])
+                    else:
+                        OfficialReceipt.objects.get_or_create(
                         barangay=active_barangay,
                         or_number=or_no,
                         defaults={
                             "payor_name": c_obj.citizen.full_name,
                             "nature_of_collection": f"{c_obj.get_cert_type_display()} ({c_obj.control_number})",
-                            "amount": c_obj.fee_amount,
+                            "amount_paid": c_obj.fee_amount,
                             "collected_by": actor_name,
-                        }
-                    )
+                            }
+                        )
                     SystemAuditLog.objects.create(barangay=active_barangay, action_type="TREASURY_OR_VERIFIED", actor_name=actor_name, actor_role=actor_role, reference_code=or_no, details=f"Verified OR #{or_no} (?{c_obj.fee_amount}) for {c_obj.control_number} and forwarded to Councilor.")
                     c_lbl = c_obj.assigned_councilor.full_name if c_obj.assigned_councilor else "Assigned Purok Councilor"
                     action_notice = f"OR #{or_no} approved & synced to Treasury Ledger for {c_obj.control_number}! Forwarded straight to {c_lbl}."
