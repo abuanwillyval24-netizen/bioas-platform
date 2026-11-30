@@ -54,7 +54,7 @@ class Command(BaseCommand):
         self.stdout.write(self.style.SUCCESS("Cloud pilot baseline ready!"))
 
         # Seed configurable Certificate Templates in Module 15
-        from governance.models import BarangayTenant, OfficialFormTemplate
+        from governance.models import OfficialFormTemplate
         _cert_tpls = [
             ("INDIGENCY", "Certificate of Indigency (RA 11261 / Social Assistance)", "TO WHOM IT MAY CONCERN:\n\nThis is to certify that {{citizen_name}}, of legal age, {{sex}}, and a bona fide resident of {{purok}}, {{barangay_name}}, {{city_name}}, {{province_name}}, belongs to an indigent family in this Barangay and has no sufficient regular income to defray medical, burial, educational, or legal expenses.\n\nThis certification is issued upon the request of the above-named person for {{purpose}} on {{issued_date}}."), 
             ("BARANGAY_CLEARANCE", "Barangay Clearance (General / Employment)", "TO WHOM IT MAY CONCERN:\n\nThis is to certify that {{citizen_name}}, of legal age, {{sex}}, and a bona fide resident of {{purok}}, {{barangay_name}}, {{city_name}}, {{province_name}}, is personally known to be of good moral character and has NO DEROGATORY RECORD or pending case filed before the Katarungang Pambarangay as of this date.\n\nIssued upon request for {{purpose}} on {{issued_date}}."), 
