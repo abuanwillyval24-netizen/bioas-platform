@@ -216,10 +216,238 @@
           <div class="section-title" style="flex-wrap:wrap;gap:8px;"><span>02B. Data Intake &amp; Pending 201 Resident Verification Queue</span><div style="display:flex;gap:8px;flex-wrap:wrap;"><a href="/portal/" target="_blank" style="background:#0f766e;color:#fff;padding:6px 12px;border-radius:7px;text-decoration:none;font-size:.78rem;font-weight:800;">+ Open Walk-In / Citizen Registration Portal &nearr;</a><form method="post" style="display:inline;">{% csrf_token %}<input type="hidden" name="action" value="CONSOLIDATE_DUPLICATE_STAGING"><button type="submit" style="background:#475569;color:#fff;border:0;padding:6px 11px;border-radius:7px;font-size:.78rem;font-weight:800;cursor:pointer;">🧹 Deduplicate Staging</button></form><a href="?tier=BARANGAY&module=LEDGER_201" style="background:#1e3a8a;color:#fff;padding:6px 12px;border-radius:7px;text-decoration:none;font-size:.78rem;font-weight:800;">View Approved 201 Ledger &rarr;</a></div></div>
           <div class="card" style="padding:0;overflow:hidden;border-top:4px solid #d97706;">
             <div style="display:flex;gap:4px;padding:8px 14px 0;background:#e2e8f0;border-bottom:1px solid #cbd5e1;flex-wrap:nowrap;overflow-x:auto;">
-<button type="button" id="c03BtnA" onclick="openCertFolderTab('A')" style="background:#fff;color:#1e3a8a;border:1px solid #cbd5e1;border-bottom:2px solid #fff;border-radius:8px 8px 0 0;padding:7px 11px;font-size:.75rem;font-weight:800;cursor:pointer;margin-bottom:-1px;white-space:nowrap;">📂 03A. Triage Queue ({{ certificates|length }})</button>
-<button type="button" id="c03BtnB" onclick="openCertFolderTab('B')" style="background:#f1f5f9;color:#475569;border:1px solid #cbd5e1;border-radius:8px 8px 0 0;padding:7px 11px;font-size:.75rem;font-weight:800;cursor:pointer;white-space:nowrap;">⚠ 03B. Hold &amp; Disputes</button>
-<button type="button" id="c03BtnC" onclick="openCertFolderTab('C')" style="background:#f1f5f9;color:#475569;border:1px solid #cbd5e1;border-radius:8px 8px 0 0;padding:7px 11px;font-size:.75rem;font-weight:800;cursor:pointer;white-space:nowrap;">📥 03C. Certified Copy &amp; Business</button>
-<button type="button" id="c03BtnD" onclick="openCertFolderTab('D')" style="background:#f1f5f9;color:#475569;border:1px solid #cbd5e1;border-radius:8px 8px 0 0;padding:7px 11px;font-size:.75rem;font-weight:800;cursor:pointer;white-space:nowrap;">🗄 03D. Released Audit Vault</button>
+              <button type="button" id="b2TabBtnP" onclick="switchB2Tab('P')" style="background:#fff;color:#1e3a8a;border:1px solid #cbd5e1;border-bottom:2px solid #fff;border-radius:9px 9px 0 0;padding:8px 14px;font-size:.82rem;font-weight:800;cursor:pointer;margin-bottom:-1px;">⏳ Pending Verification Queue (<span id="b2PendCnt">{{ turnover_summary.pending_citizens }}</span>)</button>
+              <button type="button" id="b2TabBtnR" onclick="switchB2Tab('R')" style="background:#f1f5f9;color:#475569;border:1px solid #cbd5e1;border-radius:9px 9px 0 0;padding:8px 14px;font-size:.82rem;font-weight:800;cursor:pointer;">↩ Rejected / Returned Records (<span id="b2RejCnt">{{ rejected_citizens|length }}</span>)</button>
+            </div>
+            <div id="b2PaneP" style="padding:14px;">
+              <form method="post" id="b2BulkForm">{% csrf_token %}
+                <div style="position:sticky;top:0;z-index:20;background:#f8fafc;border:1px solid #cbd5e1;border-radius:9px;padding:10px 12px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;box-shadow:0 2px 6px rgba(15,23,42,.06);">
+                  <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;flex:1;min-width:240px;"><label style="display:flex;align-items:center;gap:5px;font-size:.8rem;font-weight:800;color:#0f172a;cursor:pointer;white-space:nowrap;"><input type="checkbox" id="b2SelAll" onchange="toggleAllB2(this.checked)" style="width:auto;"> Select All Visible</label><input id="b2SearchInp" oninput="filterB2Rows()" placeholder="🔍 Search Ref ID, Name, Purok, Mobile, Email..." style="padding:6px 10px;border:1px solid #cbd5e1;border-radius:7px;font-size:.8rem;min-width:230px;flex:1;"></div>
+                  <div style="display:flex;gap:6px;flex-wrap:wrap;"><button type="submit" name="action" value="MASS_APPROVE_201" style="background:#16a34a;color:#fff;border:0;padding:7px 12px;border-radius:7px;font-size:.78rem;font-weight:800;cursor:pointer;">✅ Approve Selected</button><button type="submit" name="action" value="MASS_REJECT_INDIVIDUAL" style="background:#dc2626;color:#fff;border:0;padding:7px 12px;border-radius:7px;font-size:.78rem;font-weight:800;cursor:pointer;">❌ Reject Selected</button></div>
+                </div>
+                <table><thead><tr><th style="width:38px;">#</th><th style="width:36px;">Sel</th><th>Ref ID &amp; Photo</th><th>Full Name &amp; Purok Origin</th><th>Birthdate, Sex &amp; Contact</th><th>Rejection / Return Remark</th><th style="text-align:right;">201 Verification Actions</th></tr></thead><tbody id="b2PendBody">
+                  {% for c in citizens %}{% if c.status == "PENDING_APPROVAL" %}<tr class="intake-row b2-pend-row" data-search="{{ c.citizen_qr_id|lower }} {{ c.full_name|lower }} {{ c.purok|default:''|lower }} {{ c.mobile_number|default:''|lower }} {{ c.email_address|default:''|lower }}" onclick="if(!event.target.closest('input,button,a,form'))window.location.href='/citizen-inspect/{{ c.id }}/'"><td class="b2-seq" style="font-weight:800;color:#475569;">{{ forloop.counter }}</td><td><input type="checkbox" class="b2-chk" name="pending_ids" value="{{ c.id }}" style="width:auto;"></td><td><a href="/citizen-inspect/{{ c.id }}/" class="cit-201-lnk">{{ c.citizen_qr_id }}</a>{% if c.photo_data_uri or c.photo %}<div style="margin-top:4px;"><img src="{% if c.photo_data_uri %}{{ c.photo_data_uri }}{% else %}{{ c.photo.url }}{% endif %}" style="width:36px;height:36px;border-radius:50%;object-fit:cover;border:1px solid #cbd5e1;"></div>{% endif %}</td><td><a href="/citizen-inspect/{{ c.id }}/" class="cit-201-lnk">{{ c.full_name }}</a><div style="font-size:.73rem;color:#1e3a8a;font-weight:700;">{{ c.purok|default:"Unassigned Purok" }} &bull; {{ c.address_line }}</div></td><td style="font-size:.78rem;">{{ c.birth_date|date:"M d, Y" }} ({{ c.get_sex_display }})<div style="font-size:.72rem;color:#475569;">{{ c.mobile_number|default:"No mobile" }} &bull; {{ c.email_address|default:"No email" }}</div></td><td><input id="rem_{{ c.id }}" name="remark_{{ c.id }}" placeholder="Optional rejection reason..." style="padding:5px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:.75rem;width:165px;"></td><td style="text-align:right;white-space:nowrap;"><a href="/citizen-docs/{{ c.citizen_qr_id }}/" target="_blank" style="background:#334155;color:#fff;padding:5px 8px;border-radius:6px;text-decoration:none;font-size:.72rem;font-weight:800;">📁 Docs</a> <a href="/citizen-inspect/{{ c.id }}/" style="background:#1e3a8a;color:#fff;padding:5px 8px;border-radius:6px;text-decoration:none;font-size:.72rem;font-weight:800;">🪪 201</a> <button type="button" onclick="submitSingleB2('APPROVE_CITIZEN',{{ c.id }})" style="background:#16a34a;color:#fff;border:0;padding:5px 9px;border-radius:6px;font-size:.72rem;font-weight:800;cursor:pointer;">✅ Approve</button> <button type="button" onclick="submitSingleB2('REJECT_CITIZEN',{{ c.id }})" style="background:#dc2626;color:#fff;border:0;padding:5px 9px;border-radius:6px;font-size:.72rem;font-weight:800;cursor:pointer;">❌ Reject</button></td></tr>{% endif %}{% endfor %}
+                  {% if turnover_summary.pending_citizens == 0 %}<tr><td colspan="7" style="text-align:center;padding:22px;color:#166534;font-weight:800;background:#f0fdf4;">✅ All Caught Up! 0 Pending 201 Registrations Awaiting Verification.</td></tr>{% endif %}
+                </tbody></table>
+              </form>
+              <form method="post" id="b2SingleForm" style="display:none;">{% csrf_token %}<input type="hidden" name="action" id="b2SingleAct"><input type="hidden" name="citizen_id" id="b2SingleCid"><input type="hidden" name="reject_reason" id="b2SingleRej"></form>
+            </div>
+            <div id="b2PaneR" style="display:none;padding:14px;">
+              <div style="font-weight:800;color:#991b1b;margin-bottom:8px;font-size:.86rem;">↩ Rejected / Returned 201 Registrations ({{ rejected_citizens|length }}) — Click any row or name to open 201 Profile</div>
+              <table><thead><tr><th style="width:38px;">#</th><th>Ref ID</th><th>Full Name &amp; Purok Origin</th><th>Contact</th><th>Rejection / Return Reason</th><th style="text-align:right;">Actions</th></tr></thead><tbody>
+                {% for rc in rejected_citizens %}<tr class="intake-row b2-rej-row" onclick="if(!event.target.closest('button,a,form'))window.location.href='/citizen-inspect/{{ rc.id }}/'"><td class="b2-rej-seq" style="font-weight:800;color:#64748b;">{{ forloop.counter }}</td><td><a href="/citizen-inspect/{{ rc.id }}/" class="cit-201-lnk">{{ rc.citizen_qr_id }}</a></td><td><a href="/citizen-inspect/{{ rc.id }}/" class="cit-201-lnk">{{ rc.full_name }}</a><div style="font-size:.72rem;color:#475569;">{{ rc.purok|default:'Unassigned Purok' }}</div></td><td style="font-size:.76rem;">{{ rc.mobile_number|default:'No mobile' }}<br>{{ rc.email_address|default:'No email' }}</td><td style="font-size:.78rem;color:#991b1b;font-weight:700;">{{ rc.rejection_reason|default:'Returned for incomplete documents' }}</td><td style="text-align:right;white-space:nowrap;"><a href="/citizen-docs/{{ rc.citizen_qr_id }}/" target="_blank" style="background:#334155;color:#fff;padding:5px 8px;border-radius:6px;text-decoration:none;font-size:.72rem;font-weight:800;">📁 Docs</a> <a href="/citizen-inspect/{{ rc.id }}/" style="background:#1e3a8a;color:#fff;padding:5px 8px;border-radius:6px;text-decoration:none;font-size:.72rem;font-weight:800;">🪪 201</a> <button type="button" onclick="submitSingleB2('APPROVE_CITIZEN',{{ rc.id }})" style="background:#16a34a;color:#fff;border:0;padding:5px 9px;border-radius:6px;font-size:.72rem;font-weight:800;cursor:pointer;">✅ Re-Approve 201</button></td></tr>{% empty %}<tr><td colspan="6" style="text-align:center;padding:18px;color:#64748b;">No rejected or returned registrations.</td></tr>{% endfor %}
+              </tbody></table>
+            </div>
+          </div>
+          <script>function recalcB2Numbers(){var pRows=Array.from(document.querySelectorAll('.b2-pend-row')),v=0;pRows.forEach(function(r){if(r.style.display!=='none'){v++;var c=r.querySelector('.b2-seq');if(c)c.textContent=v;}});var pBadge=document.getElementById('b2PendCnt');if(pBadge)pBadge.textContent=pRows.length;var rRows=Array.from(document.querySelectorAll('.b2-rej-row'));rRows.forEach(function(r,idx){var c=r.querySelector('.b2-rej-seq');if(c)c.textContent=idx+1;});var rBadge=document.getElementById('b2RejCnt');if(rBadge)rBadge.textContent=rRows.length;}function switchB2Tab(k){try{sessionStorage.setItem('bioas_b2_tab',k);history.replaceState(null,'','#tab='+k);}catch(e){}["P","R"].forEach(function(t){var p=document.getElementById('b2Pane'+t),b=document.getElementById('b2TabBtn'+t);if(p)p.style.display=(t===k?'block':'none');if(b){b.style.background=(t===k?'#fff':'#f1f5f9');b.style.color=(t===k?'#1e3a8a':'#475569');b.style.borderBottom=(t===k?'2px solid #fff':'1px solid #cbd5e1');b.style.marginBottom=(t===k?'-1px':'0');}});}function toggleAllB2(c){document.querySelectorAll('.b2-chk').forEach(function(x){if(x.closest('tr').style.display!=='none')x.checked=c;});}function filterB2Rows(){var q=(document.getElementById('b2SearchInp').value||'').toLowerCase().trim();document.querySelectorAll('.b2-pend-row').forEach(function(r){r.style.display=(!q||(r.getAttribute('data-search')||'').indexOf(q)!==-1)?'':'none';});recalcB2Numbers();}function submitSingleB2(act,cid){document.getElementById('b2SingleAct').value=act;document.getElementById('b2SingleCid').value=cid;if(act==='REJECT_CITIZEN'){var inp=document.getElementById('rem_'+cid);var rsn=(inp&&inp.value.trim())?inp.value.trim():prompt('Enter reason for rejecting / returning this 201 registration:','Incomplete or unverified supporting documents');if(!rsn)return;document.getElementById('b2SingleRej').value=rsn;}document.getElementById('b2SingleForm').submit();}(function(){recalcB2Numbers();var saved='P';try{if(location.hash.indexOf('tab=R')!==-1)saved='R';else if(sessionStorage.getItem('bioas_b2_tab')==='R')saved='R';}catch(e){}if(saved==='R')switchB2Tab('R');})();</script>
+{% elif module == "LEDGER_201" %}
+          <style>
+            .main{max-width:100% !important;}
+            #xl201Table { width: max-content !important; min-width: 100% !important; table-layout: auto !important; }
+            #xl201Table th, #xl201Table td { white-space: nowrap !important; padding: 9px 14px !important; vertical-align: middle !important; }
+            #xl201Table th[data-col="0"], #xl201Table td[data-col="0"] { min-width: 195px !important; left: 0 !important; }
+            #xl201Table th[data-col="1"], #xl201Table td[data-col="1"] { left: 195px !important; }
+          </style>
+          <style>#xl201Table thead,#xl201Table thead th{position:sticky;top:0;z-index:25;background:#0f172a!important;color:#fff!important}#xl201Table thead th[data-col="0"],#xl201Table thead th[data-col="1"]{z-index:22!important}.xl-mode-btn{border:1px solid #cbd5e1;background:#fff;color:#334155;padding:4px 10px;border-radius:6px;font-size:.75rem;font-weight:800;cursor:pointer;white-space:nowrap}.xl-mode-btn.active{background:#1e3a8a;color:#fff;border-color:#1e3a8a}</style>
+          <div style="position:sticky;top:-18px;z-index:30;background:#f1f5f9;padding:8px 0 4px;">
+          <div class="section-title" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:nowrap;margin:0 0 8px;">
+            <div style="display:flex;align-items:center;gap:8px;min-width:0;flex-wrap:wrap;"><span style="font-size:.96rem;">02C. Master 201 Approved Resident Ledger (Full-Screen Excel Grid &mdash; <span id="xlCount">{{ pop_stats.total_residents }}</span> Rows)</span></div>
+            <div style="display:flex;gap:6px;flex-wrap:nowrap;align-items:center;flex-shrink:0;">
+              <button type="button" onclick="toggleColMenu()" style="background:#334155;color:#fff;border:0;padding:5px 9px;border-radius:6px;font-size:.74rem;font-weight:700;cursor:pointer;white-space:nowrap;">Customize Columns &#9662;</button>
+              <button type="button" onclick="resetColPrefs()" style="background:#475569;color:#fff;border:0;padding:5px 9px;border-radius:6px;font-size:.74rem;font-weight:700;cursor:pointer;white-space:nowrap;">Show All Columns</button>
+              <button type="button" onclick="export201CSV()" style="background:#16a34a;color:#fff;border:0;padding:5px 9px;border-radius:6px;font-size:.74rem;font-weight:700;cursor:pointer;white-space:nowrap;">Export Excel (.CSV)</button>
+              <button type="button" onclick="print201Ledger()" style="background:#1e3a8a;color:#fff;border:0;padding:5px 9px;border-radius:6px;font-size:.74rem;font-weight:700;cursor:pointer;white-space:nowrap;">Print Ledger</button>
+            </div>
+          </div>
+          <div class="card" style="padding:10px 12px;margin-bottom:8px;">
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:8px;align-items:center;">
+              <input id="xlSearch" onkeydown="if(event.key==='Enter'){event.preventDefault();filter201Table();}" placeholder="Search Name, QR, Address, Job..." style="padding:7px 10px;border:1px solid #cbd5e1;border-radius:6px;font-size:.82rem;">
+              <select id="xlPurok"  style="padding:7px 10px;border:1px solid #cbd5e1;border-radius:6px;font-size:.82rem;">
+                <option value="">All Puroks</option>
+                <option value="Purok I">Purok I</option><option value="Purok II">Purok II</option><option value="Purok III">Purok III</option>
+                <option value="Purok IV">Purok IV</option><option value="Purok V">Purok V</option><option value="Purok VI">Purok VI</option>
+              </select>
+              <select id="xlSex"  style="padding:7px 10px;border:1px solid #cbd5e1;border-radius:6px;font-size:.82rem;">
+                <option value="">All Sexes</option><option value="Male">Male</option><option value="Female">Female</option>
+              </select>
+              <select id="xlVoter"  style="padding:7px 10px;border:1px solid #cbd5e1;border-radius:6px;font-size:.82rem;">
+                <option value="">All Voter Status</option><option value="Voter">Registered Voter</option><option value="Non-Voter">Non-Voter</option>
+              </select>
+              <select id="xlClass"  style="padding:7px 10px;border:1px solid #cbd5e1;border-radius:6px;font-size:.82rem;">
+                <option value="">All Classifications</option>
+                <option value="Senior">Senior Citizen</option><option value="PWD">PWD</option><option value="Solo Parent">Solo Parent</option>
+                <option value="4Ps">4Ps Beneficiary</option><option value="Pregnant">Pregnant</option><option value="OFW">OFW</option>
+              </select>
+              <div style="display:flex;gap:6px;"><button type="button" onclick="filter201Table()" style="flex:1;background:#1e3a8a;color:#fff;border:0;padding:7px 12px;border-radius:6px;font-size:.8rem;font-weight:800;cursor:pointer;white-space:nowrap;">Apply Filter</button><button type="button" onclick="reset201Filters()" style="background:#e2e8f0;color:#0f172a;border:0;padding:7px 10px;border-radius:6px;font-size:.8rem;font-weight:700;cursor:pointer;white-space:nowrap;">Reset Filters</button></div>
+            </div>
+            <div id="xlColMenu" style="display:none;margin-top:8px;padding-top:8px;border-top:1px solid #e2e8f0;flex-wrap:wrap;gap:8px;font-size:.75rem;font-weight:700;"></div>
+          </div>
+          </div>
+
+          <div id="xlPrintArea" style="max-height:66vh;overflow:auto;position:relative;background:#fff;border-radius:10px;box-shadow:0 1px 4px rgba(0,0,0,.08);margin-bottom:18px;border:1px solid #cbd5e1;">
+            <table id="xl201Table" style="margin:0;min-width:2200px;border-collapse:separate;border-spacing:0;">
+              <thead>
+                <tr style="background:#0f172a;color:#fff;">
+                  <th data-col="0" style="background:#0f172a;color:#fff;position:sticky;left:0;z-index:3;">QR ID</th>
+                  <th data-col="1" style="background:#0f172a;color:#fff;position:sticky;left:195px;z-index:3;">Full Name</th>
+                  <th data-col="2" style="background:#0f172a;color:#fff;">Birthdate</th>
+                  <th data-col="3" style="background:#0f172a;color:#fff;">Age</th>
+                  <th data-col="4" style="background:#0f172a;color:#fff;">Sex</th>
+                  <th data-col="5" style="background:#0f172a;color:#fff;">Civil Status</th>
+                  <th data-col="6" style="background:#0f172a;color:#fff;">Purok</th>
+                  <th data-col="7" style="background:#0f172a;color:#fff;">Address</th>
+                  <th data-col="8" style="background:#0f172a;color:#fff;">Residency</th>
+                  <th data-col="9" style="background:#0f172a;color:#fff;">Household ID</th>
+                  <th data-col="10" style="background:#0f172a;color:#fff;">Relationship</th>
+                  <th data-col="11" style="background:#0f172a;color:#fff;">Mobile</th>
+                  <th data-col="12" style="background:#0f172a;color:#fff;">Email</th>
+                  <th data-col="13" style="background:#0f172a;color:#fff;">Education</th>
+                  <th data-col="14" style="background:#0f172a;color:#fff;">Occupation</th>
+                  <th data-col="15" style="background:#0f172a;color:#fff;">PhilSys ID</th>
+                  <th data-col="16" style="background:#0f172a;color:#fff;">Voter Status</th>
+                  <th data-col="17" style="background:#0f172a;color:#fff;">Precinct</th>
+                  <th data-col="18" style="background:#0f172a;color:#fff;">Senior</th>
+                  <th data-col="19" style="background:#0f172a;color:#fff;">PWD</th>
+                  <th data-col="20" style="background:#0f172a;color:#fff;">Solo Parent</th>
+                  <th data-col="21" style="background:#0f172a;color:#fff;">4Ps</th>
+                  <th data-col="22" style="background:#0f172a;color:#fff;">Pregnant</th>
+                  <th data-col="23" style="background:#0f172a;color:#fff;">Supporting Docs Repository</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for c in citizens %}{% if c.status == "ACTIVE_RESIDENT" %}
+                <tr class="xl-row" data-purok="{{ c.purok }}" data-sex="{{ c.get_sex_display }}" data-voter="{% if c.is_registered_voter %}Voter{% else %}Non-Voter{% endif %}" data-class="{% if c.is_senior_citizen %}Senior {% endif %}{% if c.is_pwd %}PWD {% endif %}{% if c.is_solo_parent %}Solo Parent {% endif %}{% if c.is_4ps_beneficiary %}4Ps {% endif %}{% if c.is_pregnant %}Pregnant {% endif %}{% if c.is_ofw %}OFW{% endif %}">
+                  <td data-col="0" style="position:sticky;left:0;background:#f8fafc;font-weight:800;z-index:2;">{{ c.citizen_qr_id }}</td>
+                  <td data-col="1" style="position:sticky;left:195px;background:#f8fafc;font-weight:700;z-index:2;white-space:nowrap;">{{ c.full_name }}</td>
+                  <td data-col="2" style="white-space:nowrap;">{{ c.birth_date|date:"Y-m-d" }}</td>
+                  <td data-col="3"><strong>{{ c.age }}</strong></td>
+                  <td data-col="4">{{ c.get_sex_display }}</td>
+                  <td data-col="5">{{ c.get_civil_status_display }}</td>
+                  <td data-col="6" style="white-space:nowrap;">{{ c.purok }}</td>
+                  <td data-col="7" style="white-space:nowrap;">{{ c.address_line|default:"-" }}</td>
+                  <td data-col="8">{{ c.get_residency_status_display }}</td>
+                  <td data-col="9"><strong>{{ c.household.household_code|default:"-" }}</strong></td>
+                  <td data-col="10">{{ c.get_relationship_to_head_display }}</td>
+                  <td data-col="11">{{ c.mobile_number|default:"-" }}</td>
+                  <td data-col="12">{{ c.email_address|default:"-" }}</td>
+                  <td data-col="13">{{ c.get_education_level_display|default:"-" }}</td>
+                  <td data-col="14">{{ c.occupation|default:"-" }}</td>
+                  <td data-col="15">{{ c.philsys_id|default:"-" }}</td>
+                  <td data-col="16">{% if c.is_registered_voter %}<span class="badge">Voter</span>{% else %}Non-Voter{% endif %}</td>
+                  <td data-col="17">{{ c.precinct_number|default:"-" }}</td>
+                  <td data-col="18">{% if c.is_senior_citizen %}Yes{% else %}-{% endif %}</td>
+                  <td data-col="19">{% if c.is_pwd %}Yes{% else %}-{% endif %}</td>
+                  <td data-col="20">{% if c.is_solo_parent %}Yes{% else %}-{% endif %}</td>
+                  <td data-col="21">{% if c.is_4ps_beneficiary %}Yes{% else %}-{% endif %}</td>
+                  <td data-col="22">{% if c.is_pregnant %}<span class="badge badge-warn">Yes</span>{% else %}-{% endif %}</td>
+                  <td data-col="23" style="white-space:nowrap;"><a href="/citizen-docs/{{ c.citizen_qr_id }}/" target="_blank" style="background:#0f766e;color:#fff;padding:4px 10px;border-radius:5px;text-decoration:none;font-size:.74rem;font-weight:700;">View Docs ({{ c.repository_docs.count }}) &#8599;</a></td>
+                </tr>
+                {% endif %}{% empty %}
+                <tr><td colspan="25">No approved residents in the 201 ledger yet.</td></tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:10px 14px;margin-top:-10px;margin-bottom:18px;">
+            <span style="font-size:.78rem;color:#475569;font-weight:700;">Showing <strong id="xlFootCount" style="color:#0f172a;">20</strong> resident records</span>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <label for="xlPageSize" style="margin:0;font-size:.78rem;font-weight:800;color:#334155;white-space:nowrap;">Rows to Display:</label>
+              <select id="xlPageSize" onchange="set201DisplayMode(this.value)" style="width:auto;padding:5px 10px;border:1px solid #cbd5e1;border-radius:7px;font-size:.78rem;font-weight:800;color:#0f172a;background:#f8fafc;cursor:pointer;">
+                <option value="20">20 (Default)</option>
+                <option value="50">50</option>
+                <option value="100">100</option>
+                <option value="ALL">Show All</option>
+              </select>
+            </div>
+          </div>
+          <script>
+            const XL_PREF_KEY='bioas_201_hidden_cols';
+            function getHiddenCols(){try{return JSON.parse(localStorage.getItem(XL_PREF_KEY)||'[]');}catch(e){return[];}}
+            function saveHiddenCols(arr){localStorage.setItem(XL_PREF_KEY,JSON.stringify(arr));}
+            (function(){
+              const tbl=document.getElementById('xl201Table');if(!tbl)return;
+              const menu=document.getElementById('xlColMenu');
+              const hidden=getHiddenCols();
+              tbl.querySelectorAll('thead th').forEach((th,idx)=>{
+                const isVis=!hidden.includes(idx);
+                if(!isVis)toggle201Col(idx,false,false);
+                const lbl=document.createElement('label');
+                lbl.style.cssText='display:inline-flex;align-items:center;gap:4px;background:#f1f5f9;padding:4px 8px;border-radius:5px;cursor:pointer;';
+                const cb=document.createElement('input');cb.type='checkbox';cb.checked=isVis;cb.dataset.colIdx=idx;
+                cb.onchange=()=>toggle201Col(idx,cb.checked,true);
+                lbl.appendChild(cb);lbl.appendChild(document.createTextNode(' '+th.innerText.trim()));
+                menu.appendChild(lbl);
+              });
+              filter201Table();
+            })();
+            function toggleColMenu(){const m=document.getElementById('xlColMenu');m.style.display=m.style.display==='none'?'flex':'none';}
+            function toggle201Col(idx,show,persist){
+              document.querySelectorAll('#xl201Table [data-col="'+idx+'"]').forEach(el=>{el.style.display=show?'':'none';});
+              if(persist){
+                let h=getHiddenCols().filter(x=>x!==idx);
+                if(!show)h.push(idx);
+                saveHiddenCols(h);
+              }
+            }
+            function resetColPrefs(){
+              saveHiddenCols([]);
+              document.querySelectorAll('#xlColMenu input[type="checkbox"]').forEach(cb=>{cb.checked=true;toggle201Col(Number(cb.dataset.colIdx),true,false);});
+            }
+            const XL_MODE_KEY='ledger_02c_display_mode';
+            function get201DisplayMode(){try{return localStorage.getItem(XL_MODE_KEY)||'20';}catch(e){return '20';}}
+            function set201DisplayMode(m){try{localStorage.setItem(XL_MODE_KEY,m);}catch(e){}filter201Table();}
+            window.__xl201Applied=false;function syncXlState(app){if(typeof app==='boolean')window.__xl201Applied=app;window.__xl201Vals={s:document.getElementById('xlSearch')?.value||'',p:document.getElementById('xlPurok')?.value||'',x:document.getElementById('xlSex')?.value||'',v:document.getElementById('xlVoter')?.value||'',c:document.getElementById('xlClass')?.value||''};}function filter201Table(){syncXlState(true);
+              const mode=(typeof get201DisplayMode==='function')?get201DisplayMode():'ALL';
+              const sel=document.getElementById('xlPageSize');if(sel)sel.value=mode;
+              const lim=(mode==='ALL')?999999:(parseInt(mode,10)||20);
+              const q=document.getElementById('xlSearch').value.toLowerCase();
+              const pk=document.getElementById('xlPurok').value;
+              const sx=document.getElementById('xlSex').value;
+              const vt=document.getElementById('xlVoter').value;
+              const cl=document.getElementById('xlClass').value;
+              let matched=0,shown=0;
+              document.querySelectorAll('#xl201Table tbody tr.xl-row').forEach(tr=>{
+                const ok=(!q||tr.innerText.toLowerCase().includes(q))&&(!pk||tr.dataset.purok===pk)&&(!sx||tr.dataset.sex===sx)&&(!vt||tr.dataset.voter===vt)&&(!cl||(tr.dataset.class||'').includes(cl));
+                if(!ok){tr.style.display='none';return;}
+                matched++;
+                if(shown>=lim){tr.style.display='none';}else{tr.style.display='';shown++;}
+              });
+              const lbl=(mode!=='ALL'&&matched>lim)?(shown+' of '+matched):matched;
+              document.getElementById('xlCount').innerText=lbl;
+              const fc=document.getElementById('xlFootCount');if(fc)fc.innerText=lbl;
+            }
+            function reset201Filters(){window.__xl201Applied=false;window.__xl201Vals=null;
+              ['xlSearch','xlPurok','xlSex','xlVoter','xlClass'].forEach(id=>document.getElementById(id).value='');filter201Table();
+            }
+            function export201CSV(){
+              const tbl=document.getElementById('xl201Table');const rows=[];
+              tbl.querySelectorAll('tr').forEach(tr=>{
+                if(tr.style.display==='none')return;
+                const cols=[];
+                tr.querySelectorAll('th,td').forEach((cell,i)=>{
+                  if(cell.style.display==='none'||i===23)return;
+                  cols.push('"'+cell.innerText.replace(/\s+/g,' ').trim().replace(/"/g,'""')+'"');
+                });
+                if(cols.length)rows.push(cols.join(','));
+              });
+              const blob=new Blob([rows.join('\n')],{type:'text/csv;charset=utf-8;'});
+              const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='Barangay_201_Master_Ledger.csv';a.click();
+            }
+            function print201Ledger(){const w=window.open('','','width=1200,height=800');w.document.write('<html><head><title>Barangay 201 Master Ledger</title><style>body{font-family:Arial,sans-serif;font-size:11px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #cbd5e1;padding:5px;text-align:left}th{background:#0f172a;color:#fff}</style></head><body><h2>Barangay 201 Master Resident Ledger</h2>'+document.getElementById('xlPrintArea').innerHTML+'<script>(function(){document.querySelectorAll('.main table').forEach(function(tb){if(tb.closest('.tbl-scroll,#xlPrintArea'))return;var w=document.createElement('div');w.className='tbl-scroll';tb.parentNode.insertBefore(w,tb);w.appendChild(tb);});})();</script>
+</body></html>');w.document.close();w.focus();w.print();}</script>
+
+        {% elif module == "HOUSEHOLDS" %}
+<div class="card" style="border-top:4px solid #0f766e;margin-bottom:14px;"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;"><div><strong style="font-size:1.05rem;color:#0f172a;">02D. Household &amp; Family Tree ({{ household_rows|length }})</strong></div><input id="hhSearchInp" type="text" placeholder="Search HH or member..." oninput="filterHhCards()" onkeydown="if(event.key==='Enter'){event.preventDefault();}" style="padding:8px 11px;border:1px solid #cbd5e1;border-radius:8px;font-size:.82rem;min-width:240px;"></div><div style="display:grid;gap:12px;">{% for row in household_rows %}<div class="hh-tree-card" data-q="{{ row.household.household_code|lower }} {{ row.household.head_name|lower }} {{ row.household.purok|lower }} {% for m in row.members %}{{ m.full_name|lower }} {% endfor %}" style="border:1px solid #cbd5e1;border-left:5px solid #0f766e;border-radius:12px;padding:13px;background:#fff;"><div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:8px;"><div><span style="background:#ccfbf1;color:#115e59;padding:3px 9px;border-radius:999px;font-size:.73rem;font-weight:800;">{{ row.household.household_code }}</span> <strong>{{ row.household.head_name|default:'Household' }}</strong> ({{ row.household.purok }})</div><span style="font-size:.75rem;font-weight:800;color:#1e3a8a;">{{ row.total_members }} Members &bull; {{ row.children_count }} Children</span></div><table style="width:100%;border-collapse:collapse;font-size:.8rem;"><thead><tr style="background:#f8fafc;"><th>QR ID</th><th>Name</th><th>Relation</th><th>Age/Sex</th><th>201</th></tr></thead><tbody>{% for m in row.members %}<tr><td>{{ m.citizen_qr_id }}</td><td><strong>{{ m.full_name }}</strong></td><td>{{ m.get_relationship_to_head_display|default:'Member' }}</td><td>{{ m.age }} / {{ m.get_sex_display }}</td><td><a href="/citizen-inspect/{{ m.id }}/">Open 201</a></td></tr>{% empty %}<tr><td colspan="5">No members.</td></tr>{% endfor %}</tbody></table></div>{% empty %}<div>No households.</div>{% endfor %}</div></div><script>function filterHhCards(){var q=(document.getElementById('hhSearchInp').value||'').toLowerCase().trim();document.querySelectorAll('.hh-tree-card').forEach(function(c){c.style.display=(!q||(c.getAttribute('data-q')||'').indexOf(q)!==-1)?'block':'none';});}</script>
+        {% elif module == "SHARED_GALLERY" %}
+<div class="card" style="border-top:4px solid #1d4ed8;margin-bottom:14px;"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;"><div><strong style="font-size:1.05rem;color:#0f172a;">02E. Shared Citizen Profiles Gallery ({{ pop_stats.total_residents }})</strong><div style="font-size:.77rem;color:#64748b;">Sorted by Purok by default. Click any citizen avatar to open their live 201 Master Sheet &amp; Vault.</div></div><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;"><select id="sgSortSel" onchange="sortSgCards()" style="padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:.8rem;font-weight:700;color:#0f172a;background:#f8fafc;"><option value="purok" selected>Sort: Purok (Default)</option><option value="name">Sort: Name (A-Z)</option><option value="date">Sort: Date Registered (Newest)</option></select><input id="sgSearchInp" type="text" placeholder="Search name, QR ID, purok..." oninput="filterSgCards()" onkeydown="if(event.key==='Enter'){event.preventDefault();}" style="padding:8px 11px;border:1px solid #cbd5e1;border-radius:8px;font-size:.82rem;min-width:220px;"></div></div><div id="sgCardGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:18px 12px;justify-items:center;padding:6px 0;">{% for c in citizens %}{% if c.status == "ACTIVE_RESIDENT" %}<a href="/citizen-inspect/{{ c.id }}/" class="sg-cit-card" data-q="{{ c.full_name|lower }} {{ c.citizen_qr_id|lower }} {{ c.purok|lower }}" data-purok="{{ c.purok|default:'Purok Z'|lower }}" data-name="{{ c.full_name|lower }}" data-date="{{ c.created_at|date:'U'|default:'0' }}" style="display:flex;flex-direction:column;align-items:center;text-align:center;text-decoration:none;color:inherit;width:138px;"><div style="position:relative;width:96px;height:96px;border-radius:50%;padding:3px;background:{% if c.portal_username %}linear-gradient(135deg,#16a34a,#2563eb){% else %}linear-gradient(135deg,#94a3b8,#1d4ed8){% endif %};box-shadow:0 6px 14px rgba(15,23,42,.12);margin-bottom:8px;"><div style="width:100%;height:100%;border-radius:50%;background:#e0e7ff;color:#1e3a8a;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:1.45rem;overflow:hidden;border:2.5px solid #fff;">{% if c.photo_data_uri %}<img src="{{ c.photo_data_uri }}" style="width:100%;height:100%;object-fit:cover;">{% elif c.photo %}<img src="{{ c.photo.url }}" style="width:100%;height:100%;object-fit:cover;">{% else %}{{ c.full_name|slice:":2"|upper }}{% endif %}</div></div><div style="font-weight:800;font-size:.8rem;color:#0f172a;line-height:1.2;max-width:134px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">{{ c.full_name }}</div><div style="font-size:.7rem;color:#64748b;margin-top:2px;">{{ c.purok }} &bull; {{ c.age }}y</div><span style="margin-top:4px;font-size:.64rem;font-weight:800;padding:1px 7px;border-radius:999px;background:{% if c.portal_username %}#dcfce7;color:#166534{% else %}#f1f5f9;color:#475569{% endif %};">{% if c.portal_username %}Portal Synced{% else %}Walk-In 201{% endif %}</span></a>{% endif %}{% endfor %}</div></div><script>function filterSgCards(){var q=(document.getElementById('sgSearchInp').value||'').toLowerCase().trim();document.querySelectorAll('.sg-cit-card').forEach(function(c){c.style.display=(!q||(c.getAttribute('data-q')||'').indexOf(q)!==-1)?'flex':'none';});}function sortSgCards(){var g=document.getElementById('sgCardGrid');var m=document.getElementById('sgSortSel').value;if(!g)return;var items=Array.from(g.querySelectorAll('.sg-cit-card'));items.sort(function(a,b){if(m==='name')return a.dataset.name.localeCompare(b.dataset.name);if(m==='date')return (parseInt(b.dataset.date||'0',10)-parseInt(a.dataset.date||'0',10));var p=a.dataset.purok.localeCompare(b.dataset.purok);return p!==0?p:a.dataset.name.localeCompare(b.dataset.name);});items.forEach(function(el){g.appendChild(el);});}document.addEventListener('DOMContentLoaded',sortSgCards);</script>
+        {% elif module == "CERTIFICATES" %}
+<div class="card" style="padding:0;overflow:hidden;border-top:4px solid #1e3a8a;margin-bottom:14px;">
+<div style="padding:14px 18px;background:#f8fafc;border-bottom:1px solid #cbd5e1;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;"><strong style="font-size:1.05rem;color:#0f172a;">03. Certificates &amp; Clearances — Frontline Counter &amp; Issuance Queue</strong><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;"><button type="button" onclick="document.getElementById('walkInCertModal').style.display='flex'" style="background:#1e3a8a;color:#fff;border:0;padding:6px 12px;border-radius:7px;font-size:.78rem;font-weight:800;cursor:pointer;">+ Walk-In Certificate (ICN)</button><a href="?tier=BARANGAY&module=TREASURY" style="background:#dbeafe;color:#1e40af;padding:6px 11px;border-radius:7px;text-decoration:none;font-size:.78rem;font-weight:800;">Treasury OR Queue ({{ pending_or_certs|length }}) &rarr;</a></div></div>
+<div style="display:flex;gap:4px;padding:8px 14px 0;background:#e2e8f0;border-bottom:1px solid #cbd5e1;flex-wrap:wrap;">
+<button type="button" id="c03BtnA" onclick="openCertFolderTab('A')" style="background:#fff;color:#1e3a8a;border:1px solid #cbd5e1;border-bottom:2px solid #fff;border-radius:9px 9px 0 0;padding:7px 10px;font-size:.74rem;font-weight:800;cursor:pointer;margin-bottom:-1px;white-space:nowrap;">📂 03A. Frontline Counter &amp; Inbound Triage Queue ({{ certificates|length }})</button>
+<button type="button" id="c03BtnB" onclick="openCertFolderTab('B')" style="background:#f1f5f9;color:#475569;border:1px solid #cbd5e1;border-radius:9px 9px 0 0;padding:7px 10px;font-size:.74rem;font-weight:800;cursor:pointer;white-space:nowrap;">⚠ 03B. Hold / Delay &amp; Post-Release Dispute Desk</button>
+<button type="button" id="c03BtnC" onclick="openCertFolderTab('C')" style="background:#f1f5f9;color:#475569;border:1px solid #cbd5e1;border-radius:9px 9px 0 0;padding:7px 10px;font-size:.74rem;font-weight:800;cursor:pointer;white-space:nowrap;">📥 03C. Inbound Citizen Certified Copy &amp; Business Requests</button>
+<button type="button" id="c03BtnD" onclick="openCertFolderTab('D')" style="background:#f1f5f9;color:#475569;border:1px solid #cbd5e1;border-radius:9px 9px 0 0;padding:7px 10px;font-size:.74rem;font-weight:800;cursor:pointer;white-space:nowrap;">🗄 03D. Released &amp; Approved Audit Vault</button>
 </div>
 <div id="c03PaneA" style="padding:16px;">
 <div style="background:#f0f9ff;border:1px solid #bae6fd;border-left:4px solid #0284c7;border-radius:10px;padding:10px 13px;margin-bottom:14px;"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:6px;"><strong style="font-size:.84rem;color:#0c4a6e;">📡 Secretary Real-Time Master Inbound Oversight Mirror (Compact Live Custody List)</strong><span style="font-size:.72rem;color:#0369a1;font-weight:700;">Click any row to open 360&deg; Assessment</span></div><table style="width:100%;border-collapse:collapse;background:#fff;border-radius:7px;overflow:hidden;font-size:.75rem;"><thead><tr style="background:#e0f2fe;color:#0c4a6e;"><th style="padding:5px 8px;">Control No.</th><th style="padding:5px 8px;">Applicant</th><th style="padding:5px 8px;">Document</th><th style="padding:5px 8px;">Live Desk Custody</th></tr></thead><tbody>{% for cert in certificates|slice:":8" %}<tr onclick="window.open('/certificate-assess/{{ cert.id }}/', '_blank')" style="cursor:pointer;border-bottom:1px solid #e2e8f0;"><td style="padding:5px 8px;font-weight:800;color:#0f172a;">{{ cert.control_number }}</td><td style="padding:5px 8px;">{{ cert.citizen.full_name }}</td><td style="padding:5px 8px;color:#475569;">{{ cert.get_cert_type_display }}</td><td style="padding:5px 8px;"><span class="badge" style="font-size:.66rem;">{{ cert.get_current_holder_label }}</span></td></tr>{% empty %}<tr><td colspan="4" style="padding:6px 8px;color:#64748b;">No inbound transactions yet.</td></tr>{% endfor %}</tbody></table></div>
