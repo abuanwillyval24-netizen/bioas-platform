@@ -683,7 +683,7 @@
         {% elif module == "FLEET" or module == "ASSETS" %}
           <div class="section-title"><span>08. Fleet & Equipment</span><a href="/admin/assets_fleet/">+ Manage Fleet</a></div>
           <table><thead><tr><th>Plate</th><th>Vehicle</th><th>Driver</th><th>Status</th></tr></thead><tbody>
-            {% for v in vehicles %}<tr><td><strong>{{ v.plate_or_body_number }}</strong></td><td>{{ v.vehicle_name }}</td><td>{{ v.assigned_driver }}</td><td><span class="badge">{{ v.get_status_display }}</span></td></tr>{% endfor %}
+            {% for v in vehicles %}<tr><td><strong>{{ v.plate_or_body_number }}</strong></td><td>{{ v.vehicle_name }}</td><td>{{ v.assigned_driver }}</td><td><span class="badge">{{ v.get_stage_display }}</span></td></tr>{% endfor %}
           </tbody></table>
           <div class="section-title" style="margin-top:18px;"><span>08B. Facility &amp; Equipment Reservations (Time-Slot Conflict Locked)</span></div>
           <table><thead><tr><th>Code</th><th>Resident</th><th>Facility / Gear</th><th>Schedule</th><th>Status</th><th>Custodian Action</th></tr></thead><tbody>
@@ -1314,7 +1314,7 @@
         <div class="grid"><div class="card"><h3>City</h3><div class="stat">{{ city.name|default:"Not Set" }}</div></div><div class="card"><h3>Barangays</h3><div class="stat">{{ city_barangays|length }}</div></div></div>
         {% include "governance/_hierarchical_tier_panel.html" %}
         <table><thead><tr><th>Code</th><th>Barangay</th><th>Status</th><th>Action</th></tr></thead><tbody>
-          {% for b in city_barangays %}<tr><td><strong>{{ b.tenant_code }}</strong></td><td>{{ b.name }}</td><td><span class="badge">{{ b.get_status_display }}</span></td><td><a href="?tier=BARANGAY&tenant={{ b.tenant_code }}">Open →</a></td></tr>{% endfor %}
+          {% for b in city_barangays %}<tr><td><strong>{{ b.tenant_code }}</strong></td><td>{{ b.name }}</td><td><span class="badge">{{ b.get_stage_display }}</span></td><td><a href="?tier=BARANGAY&tenant={{ b.tenant_code }}">Open →</a></td></tr>{% endfor %}
         </tbody></table>
       {% elif tier == "PROVINCE" %}
         <div class="grid"><div class="card"><h3>Province</h3><div class="stat">{{ province.name|default:"Not Set" }}</div></div><div class="card"><h3>Cities / Munis</h3><div class="stat">{{ province_cities|length }}</div></div><div class="card"><h3>Total Barangays</h3><div class="stat">{{ barangays|length }}</div></div></div>
