@@ -715,7 +715,10 @@ def citizen_home(request):
                 up_f = request.FILES.get("resubmit_doc")
                 if up_f:
                     from citizens.models import CitizenSupportingDocument
-                    CitizenSupportingDocument.objects.create(citizen=citizen, document_label=f"Resubmission - {c_obj.control_number}", file=up_f, uploaded_by=citizen.full_name)
+                    import base64
+                    raw_b = up_f.read(); up_f.seek(0)
+                    d_uri = f"data:{up_f.content_type or 'application/octet-stream'};base64,{base64.b64encode(raw_b).decode('ascii')}" if len(raw_b) <= 4_500_000 else ""
+                    CitizenSupportingDocument.objects.create(citizen=citizen, document_title=f"Resubmission - {c_obj.control_number}", source_channel="CERTIFICATE_REQ", file=up_f, file_data_uri=d_uri, uploaded_by=citizen.full_name)
                 c_obj.status = "PENDING_REVIEW"
                 c_obj.hold_or_delay_reason = ""
                 c_obj.assessment_remarks = f"Citizen Resubmitted: {res_note or 'Updated and resubmitted via Citizen Portal'}"
