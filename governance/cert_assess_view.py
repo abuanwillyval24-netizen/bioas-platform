@@ -62,6 +62,13 @@ def certificate_assess_page(request, cert_id):
             SystemAuditLog.objects.create(barangay=brgy, action_type="CERT_DEROGATORY_HOLD", actor_name=actor_name, actor_role=actor_role, reference_code=cert.control_number, details=f"Placed {cert.control_number} on Derogatory Hold: {cert.hold_or_delay_reason}")
             request.session["bioas_cert_assess_notice"] = f"Derogatory Hold Recorded & Mirrored to Citizen Portal for {cert.control_number}."
         else:
+            ov_icn = request.POST.get("override_icn", "").strip().upper()
+            if blocking_blotters and not ov_icn:
+                request.session["bioas_cert_assess_notice"] = f"Blocked: {cit.full_name} has {len(blocking_blotters)} active/pending blotter match(es). Enter a valid Walk-In Incident Control Number (ICN) to authorize clearance override."
+                return redirect(request.get_full_path())
+            if blocking_blotters and ov_icn:
+                cert.assessment_tags = CertificateRequest.merge_dedup_tags(cert.assessment_tags, f"ICN Hit Override: {ov_icn}")
+                SystemAuditLog.objects.create(barangay=brgy, action_type="CERT_BLOTTER_ICN_OVERRIDE", actor_name=actor_name, actor_role=actor_role, reference_code=ov_icn, details=f"Authorized clearance override for {cert.control_number} ({cit.full_name}) despite blotter hit via ICN {ov_icn}: {cert.assessment_remarks}")
             cid = request.POST.get("assigned_councilor_id", "").strip()
             cert.assigned_councilor = BarangayStaffProfile.objects.filter(barangay=brgy, id=cid).first() if cid else cert.assigned_councilor
             try:

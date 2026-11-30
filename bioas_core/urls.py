@@ -7,6 +7,7 @@ from django.conf import settings
 from django.views.static import serve
 from governance.views import command_dashboard, theme_settings, staff_login, staff_logout
 from governance.cert_assess_view import certificate_assess_page
+from governance.template_studio import template_studio_page
 from governance.supervisory_auth import supervisory_login, activate_official_invite, download_inter_tier_vault
 from governance.portal_info import portal_info
 from governance.staff_turnover import staff_roster_and_turnover, approve_staff_account, download_term_archive
@@ -40,6 +41,7 @@ urlpatterns = [
     path("report-status/<int:report_id>/<str:new_status>/", update_report_status, name="update_report_status"),
     path("issue-certificate/", issue_certificate_counter, name="issue_certificate_counter"),
     path("certificate-assess/<int:cert_id>/", certificate_assess_page, name="certificate_assess_page"),
+    path("template-studio/<int:tpl_id>/", template_studio_page, name="template_studio_page"),
     path("certificate/<str:control_number>/", print_certificate, name="print_certificate"),
     path("treasury-export/", export_treasury_excel, name="export_treasury_excel"),
     path("issue-or/<int:cert_id>/", issue_or_and_unlock, name="issue_or_and_unlock"),

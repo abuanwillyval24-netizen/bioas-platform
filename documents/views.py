@@ -5,6 +5,7 @@ from django.shortcuts import get_object_or_404, redirect
 from django.template import engines
 from django.utils import timezone
 from governance.models import BarangayTenant, OfficialFormTemplate
+from governance.template_studio import parse_template_layout
 from citizens.models import CitizenProfile
 from .models import CertificateRequest
 
@@ -73,7 +74,7 @@ def print_certificate(request, control_number):
     if custom_tpl and custom_tpl.body_template.strip():
         ctx_map = {
             "citizen_name": cert.citizen.full_name.upper(),
-            "purok": cert.citizen.purok or "",
+            "purok": cert.citizen.purok or "", "age": str(getattr(cert.citizen, "age", "")), "sex": cert.citizen.get_sex_display().lower(), "civil_status": cert.citizen.get_civil_status_display() if hasattr(cert.citizen, "get_civil_status_display") else "", "address": getattr(cert.citizen, "current_address", "") or (cert.citizen.purok or ""),
             "sex": cert.citizen.get_sex_display().lower(),
             "purpose": cert.purpose,
             "control_number": cert.control_number,
@@ -87,7 +88,7 @@ def print_certificate(request, control_number):
             "city_name": cert.barangay.city_municipality.name,
             "province_name": cert.barangay.city_municipality.province.name,
         }
-        raw_t = custom_tpl.body_template
+        tpl_meta, raw_t = parse_template_layout(custom_tpl.body_template)
         for k, v in ctx_map.items():
             raw_t = raw_t.replace("{{" + k + "}}", str(v)).replace("{" + k + "}", str(v))
         rendered_body = f'<div class="body-text" style="white-space:pre-line;">{raw_t}</div>'
