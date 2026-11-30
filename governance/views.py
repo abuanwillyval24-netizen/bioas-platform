@@ -597,21 +597,40 @@ def command_dashboard(request):
                     action_notice = f"Certificate {c_obj.control_number} forwarded directly to {nxt_lbl}!"
         elif act == "TREASURER_APPROVE_OR_FORWARD" and active_barangay:
             c_obj = CertificateRequest.objects.filter(barangay=active_barangay, id=request.POST.get("cert_id")).first()
-            or_no = request.POST.get("official_receipt_number", "").strip()
+            or_no = request.POST.get("official_receipt_number", "").strip().upper()
             if c_obj and or_no:
-                c_obj.official_receipt_number = or_no
-                c_obj.or_date = timezone.localdate()
-                c_obj.status = "PENDING_COUNCILOR"
-                c_obj.save(update_fields=["official_receipt_number", "or_date", "status"])
-                c_lbl = c_obj.assigned_councilor.full_name if c_obj.assigned_councilor else "Assigned Purok Councilor"
-                action_notice = f"OR #{or_no} approved for {c_obj.control_number}! Forwarded straight to {c_lbl} (no return to Secretary)."
+                dup_or = CertificateRequest.objects.filter(barangay=active_barangay, official_receipt_number__iexact=or_no).exclude(id=c_obj.id).exists() or OfficialReceipt.objects.filter(barangay=active_barangay, or_number__iexact=or_no).exists()
+                if dup_or:
+                    action_notice = f"Blocked Duplicate OR: Official Receipt #{or_no} is already recorded in Treasury/Certificates!"
+                else:
+                    c_obj.official_receipt_number = or_no
+                    c_obj.or_date = timezone.localdate()
+                    c_obj.status = "PENDING_COUNCILOR"
+                    c_obj.save(update_fields=["official_receipt_number", "or_date", "status"])
+                    OfficialReceipt.objects.get_or_create(
+                        barangay=active_barangay,
+                        or_number=or_no,
+                        defaults={
+                            "payor_name": c_obj.citizen.full_name,
+                            "nature_of_collection": f"{c_obj.get_cert_type_display()} ({c_obj.control_number})",
+                            "amount": c_obj.fee_amount,
+                            "collected_by": actor_name,
+                        }
+                    )
+                    SystemAuditLog.objects.create(barangay=active_barangay, action_type="TREASURY_OR_VERIFIED", actor_name=actor_name, actor_role=actor_role, reference_code=or_no, details=f"Verified OR #{or_no} (?{c_obj.fee_amount}) for {c_obj.control_number} and forwarded to Councilor.")
+                    c_lbl = c_obj.assigned_councilor.full_name if c_obj.assigned_councilor else "Assigned Purok Councilor"
+                    action_notice = f"OR #{or_no} approved & synced to Treasury Ledger for {c_obj.control_number}! Forwarded straight to {c_lbl}."
         elif act == "COUNCILOR_ENDORSE_CERT" and active_barangay:
             c_obj = CertificateRequest.objects.filter(barangay=active_barangay, id=request.POST.get("cert_id")).first()
-            if c_obj:
-                c_obj.councilor_endorsed_by = actor_name
-                c_obj.status = "PENDING_CAPTAIN"
-                c_obj.save(update_fields=["councilor_endorsed_by", "status"])
-                action_notice = f"Purok Councilor endorsement recorded for {c_obj.control_number}! Forwarded to Punong Barangay for Final Approval."
+            if c_obj and c_obj.status == "PENDING_COUNCILOR":
+                if c_obj.assigned_councilor and staff_profile and staff_profile.role == "COUNCILOR" and c_obj.assigned_councilor_id != staff_profile.id:
+                    action_notice = f"Restricted: {c_obj.control_number} is assigned specifically to Kag. {c_obj.assigned_councilor.full_name}."
+                else:
+                    c_obj.councilor_endorsed_by = actor_name
+                    c_obj.status = "PENDING_CAPTAIN"
+                    c_obj.save(update_fields=["councilor_endorsed_by", "status"])
+                    SystemAuditLog.objects.create(barangay=active_barangay, action_type="CERT_COUNCILOR_ENDORSED", actor_name=actor_name, actor_role=actor_role, reference_code=c_obj.control_number, details=f"Councilor {actor_name} endorsed {c_obj.control_number} to Punong Barangay.")
+                    action_notice = f"Purok Councilor endorsement recorded for {c_obj.control_number}! Forwarded to Punong Barangay for Final Approval."
         elif act == "CAPTAIN_APPROVE_CERT" and active_barangay and (request.user.is_superuser or (staff_profile and staff_profile.role == "CAPTAIN")):
             c_obj = CertificateRequest.objects.filter(barangay=active_barangay, id=request.POST.get("cert_id")).first()
             if c_obj:
@@ -627,10 +646,13 @@ def command_dashboard(request):
                         pass
         elif act == "MARK_CERT_ISSUED" and active_barangay:
             c_obj = CertificateRequest.objects.filter(barangay=active_barangay, id=request.POST.get("cert_id")).first()
-            if c_obj:
-                c_obj.status = "ISSUED_PRINTED"
+            if c_obj and c_obj.status in ("READY_TO_PRINT", "ISSUED_PRINTED"):
+                c_obj.status = "RELEASED"
                 c_obj.issued_date = timezone.localdate()
-                c_obj.save(update_fields=["status", "issued_date"])
+                c_obj.issued_by = actor_name
+                c_obj.save(update_fields=["status", "issued_date", "issued_by"])
+                SystemAuditLog.objects.create(barangay=active_barangay, action_type="CERT_RELEASED", actor_name=actor_name, actor_role=actor_role, reference_code=c_obj.control_number, details=f"Released {c_obj.control_number} to citizen ({c_obj.citizen.full_name}).")
+                action_notice = f"Certificate {c_obj.control_number} marked as Released to Citizen & logged in 03D Audit Vault."
                 action_notice = f"Certificate {c_obj.control_number} marked Issued & Released and mirrored to Citizen Portal."
         elif act == 'RUN_IT_CONFIG_WIZARD' and active_barangay and (request.user.is_superuser or (staff_profile and staff_profile.role == 'CAPTAIN')):
             from .models import TrustedLoginDevice, WalkInIncidentTicket

@@ -53,13 +53,17 @@ def issue_certificate_counter(request):
 
 def print_certificate(request, control_number):
     cert = get_object_or_404(CertificateRequest, control_number=control_number)
-    if cert.status in ("PENDING_REVIEW", "PENDING_OR", "PENDING_COUNCILOR", "PENDING_CAPTAIN", "REJECTED_HOLD"):
+    if cert.status in ("PENDING_REVIEW", "PENDING_OR", "PENDING_COUNCILOR", "PENDING_CAPTAIN", "REJECTED_HOLD", "RETURNED_FOR_CORRECTION"):
         return HttpResponse(f"<h2>Approval Gate ({cert.control_number}): Current status is '{cert.get_status_display()}'. Punong Barangay Final Approval is required before printing &amp; Barangay Dry Seal. <a href='/?tier=BARANGAY&module=CERTIFICATES'>Back</a></h2>")
     if cert.status == "READY_TO_PRINT":
+        if not request.user.is_authenticated:
+            return HttpResponse("<h2>Authentication Required: Only authorized Barangay staff may print &amp; dry-seal an approved certificate. <a href='/login/'>Login</a></h2>")
+        sp_p = getattr(request.user, "staff_profile", None)
         cert.status = "ISSUED_PRINTED"
+        cert.issued_date = timezone.localdate()
         cert.signatory_name = cert.barangay.get_active_signatory()
-        cert.issued_by = request.user.username if request.user.is_authenticated else "Releasing Clerk"
-        cert.save(update_fields=["status", "signatory_name", "issued_by"])
+        cert.issued_by = sp_p.full_name if sp_p else (request.user.get_full_name() or request.user.username)
+        cert.save(update_fields=["status", "issued_date", "signatory_name", "issued_by"])
 
     signatory = cert.barangay.get_active_signatory()
     fee_label = "FEE EXEMPT" if cert.is_fee_exempt else (f"OR #{cert.official_receipt_number}" if cert.official_receipt_number else "NO FEE")
