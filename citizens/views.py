@@ -752,6 +752,30 @@ def citizen_home(request):
                 notice = f"Reservation {b_code} submitted and time-slot locked! Pending Property Custodian approval."
             except Exception as res_err:
                 error = str(res_err)
+        elif act == "SUBMIT_PORTAL_BLOTTER":
+            import secrets
+            from blotter.models import BlotterCase
+            from audit_analytics.models import SystemAuditLog
+            b_cat = request.POST.get("blotter_category", "KP_CIVIL_DISPUTE").strip()
+            resp_name = request.POST.get("respondent_name", "").strip()
+            resp_qr = request.POST.get("respondent_qr", "").strip().upper()
+            inc_loc = request.POST.get("incident_location", "").strip() or (citizen.purok or citizen.barangay.name)
+            narr = request.POST.get("narrative_summary", "").strip()
+            if not resp_name or not narr:
+                error = "Respondent Full Name and Incident Narrative are required to file a formal Blotter / KP case."
+            else:
+                prefix = "VAWC" if b_cat in ("VAWC_RA9262", "CHILD_PROTECTION") else "KP"
+                c_no = f"{prefix}-{timezone.now().year}-{secrets.randbelow(9000)+1000}-{secrets.token_hex(2).upper()}"
+                resp_cit = CitizenProfile.objects.filter(barangay=citizen.barangay, citizen_qr_id=resp_qr, is_archived=False).first() if resp_qr else None
+                bc_obj = BlotterCase.objects.create(barangay=citizen.barangay, case_number=c_no, category=b_cat, is_vawc_confidential=(b_cat in ("VAWC_RA9262", "CHILD_PROTECTION")), complainant_citizen=citizen, complainant_name=citizen.full_name, respondent_citizen=resp_cit, respondent_name=(resp_cit.full_name if resp_cit else resp_name), incident_location=inc_loc, narrative_summary=narr)
+                SystemAuditLog.objects.create(barangay=citizen.barangay, action_type="PORTAL_BLOTTER_FILED", actor_name=citizen.full_name, actor_role="Citizen Portal", reference_code=c_no, details=f"Citizen Portal formal two-party filing {c_no} ({bc_obj.get_category_display()}) routed strictly to Module 04/16.")
+                notice = f"Formal Blotter / KP Case ({c_no}) filed directly into the Barangay Lupon / Confidential Blotter Vault! Track live hearing & mediation stages below."
+        elif act == "SUBMIT_ANONYMOUS_CONCERN":
+            import secrets
+            from governance.models import AnonymousCommunityReport
+            acode = f"ACR-{timezone.now().year}-{secrets.randbelow(90000)+10000}"
+            AnonymousCommunityReport.objects.create(barangay=citizen.barangay, tracking_code=acode, report_type=request.POST.get("anon_type", "PEACE_ORDER"), location_landmark=request.POST.get("location", "").strip() or "Barangay Area", details=request.POST.get("description", "").strip())
+            notice = f"Anonymous Community Report ({acode}) submitted with your identity completely hidden! Save Tracking Code {acode} to check replies."
         elif act == "ACKNOWLEDGE_SUMMON":
             from blotter.models import LuponSummonNotice
             sm = LuponSummonNotice.objects.filter(id=request.POST.get("summon_id"), recipient_citizen=citizen).first()
