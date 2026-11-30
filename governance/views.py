@@ -402,7 +402,7 @@ def command_dashboard(request):
             narr = request.POST.get("narrative_summary", "").strip()
             if not narr: action_notice = "Blocked: Incident narrative summary is required."
             else:
-                bc_new = BlotterCase.objects.create(barangay=active_barangay, case_number=c_no, category=cat, complainant_citizen=comp_cit, complainant_name=comp_name, respondent_citizen=resp_cit, respondent_name=resp_name, incident_location=loc, narrative_summary=narr, presiding_officer=actor_name)
+                ex_r, ex_n = request.POST.getlist("extra_party_role[]"), request.POST.getlist("extra_party_name[]"); cc = [n.strip() for r, n in zip(ex_r, ex_n) if n.strip() and r == "CO_COMPLAINANT"]; cr = [n.strip() for r, n in zip(ex_r, ex_n) if n.strip() and r != "CO_COMPLAINANT"]; f_comp = (comp_name + (f" (+ Co-Complainants: {', '.join(cc)})" if cc else ""))[:150]; f_resp = (resp_name + (f" (+ Co-Respondents: {', '.join(cr)})" if cr else ""))[:150]; bc_new = BlotterCase.objects.create(barangay=active_barangay, case_number=c_no, category=cat, complainant_citizen=comp_cit, complainant_name=f_comp, respondent_citizen=resp_cit, respondent_name=f_resp, incident_location=loc, narrative_summary=narr, presiding_officer=actor_name)
                 SystemAuditLog.objects.create(barangay=active_barangay, action_type="BLOTTER_CASE_LOGGED", actor_name=actor_name, actor_role=actor_role, reference_code=c_no, details=f"Logged {bc_new.get_category_display()} ({c_no}): {comp_name} vs. {resp_name}.")
                 action_notice = f"Logged Blotter / Incident Case {c_no} ({comp_name} vs. {resp_name})."
         elif act == "UPDATE_BLOTTER_STAGE" and active_barangay:
