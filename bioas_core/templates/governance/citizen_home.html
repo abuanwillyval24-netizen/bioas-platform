@@ -15,7 +15,7 @@
     .dash-shell{flex:1;min-height:0;display:flex;gap:18px;align-items:stretch;overflow:hidden}
     .navy-sidebar{width:284px;flex-shrink:0;background:#ffffff;border-radius:20px;box-shadow:0 1px 3px rgba(0,0,0,.06),0 8px 24px rgba(15,23,42,.04);padding:12px;box-shadow:0 12px 28px rgba(15,23,42,.18);overflow-y:auto}
     .id-card-box{position:sticky;top:0;z-index:25;position:sticky;top:0;z-index:25;background:#fff;border-radius:16px;overflow:hidden;padding:0 0 14px;text-align:center;border:1px solid #e2e8f0;box-shadow:0 6px 18px rgba(0,0,0,.15)}
-    .cit-main{flex:1;min-width:0;overflow-y:auto;padding-right:6px;padding-bottom:24px}
+    .cit-main{flex:1;min-width:0;max-width:100%;overflow-y:auto;overflow-x:hidden;padding-right:6px;padding-bottom:24px}
     body.mobile-sim,body.mobile-sim html{height:auto;overflow:auto}
     body.mobile-sim .wrap{max-width:430px !important;overflow:visible}
     body.mobile-sim .dash-shell{flex-direction:column;overflow:visible}
@@ -37,7 +37,7 @@
     .stat-card:hover{transform:translateY(-2px)}
     .stat-card h4{margin:0;font-size:.7rem;text-transform:uppercase;color:#64748b;letter-spacing:.04em}
     .stat-card .num{font-size:1.45rem;font-weight:900;color:#0f172a;margin-top:4px}
-    .panel{display:none}.panel.active{display:block}
+    .panel{display:none;max-width:100%;min-width:0;box-sizing:border-box}.panel.active{display:block}
     .card{background:#fff;border-radius:14px;padding:20px;border:1px solid #e2e8f0;box-shadow:0 6px 18px rgba(15,23,42,.04);margin-bottom:16px}
     .grid-2{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
     .grid-3{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
@@ -286,11 +286,11 @@
                   <div><label>Current Password *</label><input type="password" name="current_password" required></div>
                   <div><label>New Password (Min 8 chars) *</label><input type="password" name="new_password" minlength="8" required></div>
                   <div><label>Confirm New Password *</label><input type="password" name="confirm_password" minlength="8" required></div>
-                </div>
+                
                 <button type="submit" class="btn" style="margin-top:12px;background:#0f766e;">Update Portal Password &rarr;</button>
               </form>
-            </div>
-          </div>
+            
+          
 <div id="tabServiceDesk" class="panel">
             <div class="card" style="border-top:4px solid #0f766e;">
               <h3 style="margin:0 0 4px;color:#0f766e;font-size:1.02rem;">📨 Barangay Communication &amp; Service Desk (All 7 Governance Modules)</h3>
