@@ -765,7 +765,7 @@ def command_dashboard(request):
                     new_addr = next((ln.split(": ",1)[1].strip() for ln in (stkt.details or "").splitlines() if ln.startswith("New Address: ")), cit_t.residential_address)
                     dest_b = None
                     if ref_s.startswith("DEST_BRGY_ID:"):
-                        did = ref_s.split("|",1)[0].replace("DEST_BRGY_ID:","').strip()
+                        did = ref_s.split("|",1)[0].replace("DEST_BRGY_ID:","").strip()
                         dest_b = BarangayTenant.objects.filter(id=did, is_active=True).first() if did.isdigit() else None
                     if dest_b:
                         old_bname = active_barangay.name
