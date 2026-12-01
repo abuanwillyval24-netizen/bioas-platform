@@ -83,6 +83,16 @@ def blotter_assess_page(request, blotter_id):
             if bc.is_vawc_confidential:
                 request.session["bioas_blotter_assess_err"] = "RA 9262 Prohibition: KP mediation / e-Summon cannot be issued on VAWC or Child Protection cases."
                 return redirect(request.get_full_path())
+            tagged_qrs = [q.strip().upper() for q in request.POST.getlist("tagged_respondent_qrs") if q.strip()]
+            if bc.respondent_citizen and bc.respondent_citizen.citizen_qr_id not in tagged_qrs:
+                tagged_qrs.insert(0, bc.respondent_citizen.citizen_qr_id)
+            tagged_cits = [CitizenProfile.objects.filter(barangay=brgy, citizen_qr_id=q, is_archived=False).first() for q in tagged_qrs]
+            tagged_cits = [c for c in tagged_cits if c]
+            if not tagged_cits:
+                request.session["bioas_blotter_assess_err"] = "Tag at least one verified Respondent 201 Profile before escalating to KP Blotter (BLT)."
+                return redirect(request.get_full_path())
+            bc.respondent_citizen = tagged_cits
+            bc.respondent_name = tagged_cits.full_name
             old_no = bc.case_number
             if not old_no.startswith("BLT-"):
                 blt_no = old_no.replace("INC-", "BLT-", 1).replace("KP-", "BLT-", 1) if (old_no.startswith("INC-") or old_no.startswith("KP-")) else f"BLT-{timezone.now().year}-{secrets.randbelow(9000)+1000}"
