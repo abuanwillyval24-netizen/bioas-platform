@@ -19,6 +19,7 @@
       </div>
       <h2>Unified Portal Sign In</h2>
       <p class="sub">Citizen Services &amp; Barangay Operations Access</p>
+      {% if request.GET.recovered == "1" %}<div style="background:#dcfce7;border:1px solid #86efac;color:#166534;padding:10px 12px;border-radius:9px;font-size:.81rem;font-weight:800;margin-bottom:12px;">✓ Password updated successfully! Please sign in below using your Reference Number, Username, and new password.</div>{% endif %}
       {% if error %}<div class="err">{{ error }}</div>{% endif %}
       {% if notice %}<div style="background:#ecfdf5;color:#065f46;border:1px solid #a7f3d0;padding:8px 10px;border-radius:8px;font-size:.79rem;margin-bottom:10px;font-weight:600;">{{ notice }}</div>{% endif %}
       {% if otp_pending %}

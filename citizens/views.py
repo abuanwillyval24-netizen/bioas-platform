@@ -1554,14 +1554,12 @@ def citizen_account_recovery(request):
                 cand.portal_password_hash = make_password(new_pw)
                 cand.save(update_fields=['portal_password_hash'])
                 for k in ('citizen_otp_code','citizen_otp_cids','citizen_otp_choices','citizen_otp_expires','citizen_otp_attempts'): request.session.pop(k, None)
-                request.session['citizen_auth_id'] = cand.id
                 request.session['bioas_flash_notice'] = f'Account recovered and password updated! Welcome back, {cand.full_name}.'
                 dtok = request.COOKIES.get('bioas_dev_tok') or secrets.token_urlsafe(32)
                 uas = request.META.get('HTTP_USER_AGENT', '')[:160]
                 dh = hashlib.sha256(f'{dtok}|{uas[:80]}'.encode('utf-8')).hexdigest()
-                TrustedLoginDevice.objects.update_or_create(account_key=f'CIT:{cand.id}', device_token_hash=dh, defaults={'device_label': uas, 'ip_prefix': 'RECOVERED'})
                 SystemAuditLog.objects.create(barangay=cand.barangay, action_type='CITIZEN_ACCOUNT_RECOVERED', actor_name=cand.full_name, actor_role='Citizen Recovery (Email OTP)', reference_code=cand.citizen_qr_id, details='Recovered account via Email OTP.')
-                resp = redirect('/citizen-home/')
+                resp = redirect('/login/?role=CITIZEN&recovered=1')
                 resp.set_cookie('bioas_dev_tok', dtok, max_age=7776000, httponly=True, samesite='Lax')
                 return resp
     elif top_act == 'RECOVER_VIA_SECRET_QA':
@@ -1605,14 +1603,12 @@ def citizen_account_recovery(request):
                 up_f.append('email_address')
             cand.save(update_fields=up_f)
             request.session.pop('sqa_verified_cid', None)
-            request.session['citizen_auth_id'] = cand.id
             request.session['bioas_flash_notice'] = f'Password reset via Secret Question! Welcome back, {cand.full_name}.'
             dtok = request.COOKIES.get('bioas_dev_tok') or secrets.token_urlsafe(32)
             uas = request.META.get('HTTP_USER_AGENT', '')[:160]
             dh = hashlib.sha256(f'{dtok}|{uas[:80]}'.encode('utf-8')).hexdigest()
-            TrustedLoginDevice.objects.update_or_create(account_key=f'CIT:{cand.id}', device_token_hash=dh, defaults={'device_label': uas, 'ip_prefix': 'RECOVERED'})
             SystemAuditLog.objects.create(barangay=cand.barangay, action_type='CITIZEN_ACCOUNT_RECOVERED', actor_name=cand.full_name, actor_role='Citizen Recovery (Secret Q&A)', reference_code=cand.citizen_qr_id, details='Recovered account via Secret Question.')
-            resp = redirect('/citizen-home/')
+            resp = redirect('/login/?role=CITIZEN&recovered=1')
             resp.set_cookie('bioas_dev_tok', dtok, max_age=7776000, httponly=True, samesite='Lax')
             return resp
     return render(request, 'governance/account_recovery.html', {'otp_stage': otp_stage, 'notice': notice, 'error': error, 'rec_email': rec_email, 'citizen_otp_choices': request.session.get('citizen_otp_choices', []), 'security_question_choices': CitizenProfile.SECURITY_QUESTION_CHOICES})
