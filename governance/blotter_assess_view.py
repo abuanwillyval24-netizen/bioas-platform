@@ -91,8 +91,8 @@ def blotter_assess_page(request, blotter_id):
             if not tagged_cits:
                 request.session["bioas_blotter_assess_err"] = "Tag at least one verified Respondent 201 Profile before escalating to KP Blotter (BLT)."
                 return redirect(request.get_full_path())
-            bc.respondent_citizen = tagged_cits
-            bc.respondent_name = tagged_cits.full_name
+            bc.respondent_citizen = tagged_cits[0]
+            bc.respondent_name = tagged_cits[0].full_name
             old_no = bc.case_number
             if not old_no.startswith("BLT-"):
                 blt_no = old_no.replace("INC-", "BLT-", 1).replace("KP-", "BLT-", 1) if (old_no.startswith("INC-") or old_no.startswith("KP-")) else f"BLT-{timezone.now().year}-{secrets.randbelow(9000)+1000}"
