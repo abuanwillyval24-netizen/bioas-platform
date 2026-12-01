@@ -48,7 +48,21 @@ def blotter_assess_page(request, blotter_id):
                 bc.respondent_citizen = rc_b
                 bc.respondent_name = rc_b.full_name
 
-        if act == "TRACK_A_ESCALATE_SUMMON":
+        if act == "REQUEST_COMPLAINANT_INTERVIEW":
+            q_txt = request.POST.get("interview_questions", "").strip()
+            if not q_txt:
+                request.session["bioas_blotter_assess_err"] = "Please enter your intake interview questions for the Complainant."
+            else:
+                ts = timezone.localtime().strftime("%b %d, %Y %I:%M %p")
+                bc.narrative_summary = (bc.narrative_summary or "") + f"\n\n[Barangay Intake Interview — {actor_name} ({ts})]:\n{q_txt}"
+                bc.reopen_reason = f"[Interview Requested] {q_txt}"
+                bc.presiding_officer = actor_name
+                bc.save()
+                SystemAuditLog.objects.create(barangay=brgy, action_type="BLOTTER_INTERVIEW_REQUESTED", actor_name=actor_name, actor_role=actor_role, reference_code=bc.case_number, details=f"Sent intake interview prompt on {bc.case_number}: {q_txt[:140]}")
+                request.session["bioas_blotter_assess_notice"] = f"Interview prompt sent to {bc.complainant_name} on Citizen Portal ({bc.case_number})!"
+            return redirect(request.get_full_path())
+
+        elif act == "TRACK_A_ESCALATE_SUMMON":
             if bc.is_vawc_confidential:
                 request.session["bioas_blotter_assess_err"] = "RA 9262 Prohibition: KP mediation / e-Summon cannot be issued on VAWC or Child Protection cases."
                 return redirect(request.get_full_path())

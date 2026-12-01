@@ -927,6 +927,21 @@ def citizen_home(request):
                 CitizenServiceTicket.objects.create(barangay=citizen.barangay, citizen=citizen, ticket_code=tcode, service_group="REGISTRY_ACCOUNT", ticket_type="Move-Out / Transfer of Residence Filing", subject=f"201 Transfer / Move-Out to {dest_lbl}"[:180], location_or_ref=ref_tag[:140], details=det, supporting_file=request.FILES.get("transfer_proof"))
                 SystemAuditLog.objects.create(barangay=citizen.barangay, action_type="CITIZEN_MOVEOUT_FILED", actor_name=citizen.full_name, actor_role="Citizen Portal", reference_code=tcode, details=f"Filed Move-Out / 201 Transfer ({tcode}) -> {dest_lbl}")
                 notice = f"Move-Out / Inter-Barangay 201 Transfer Request ({tcode}) submitted to {citizen.barangay.name} Office for clearance & transfer approval!"
+        elif act == "SUBMIT_BLOTTER_INTERVIEW":
+            active_tab = "tabBlotter"
+            from django.utils import timezone
+            from blotter.models import BlotterCase
+            bc_iv = BlotterCase.objects.filter(barangay=citizen.barangay, complainant_citizen=citizen, id=request.POST.get("blotter_id")).first()
+            ans = request.POST.get("interview_reply", "").strip()
+            if not bc_iv or not ans:
+                error = "Please write your detailed statement before submitting your interview response."
+            else:
+                ts = timezone.localtime().strftime("%b %d, %Y %I:%M %p")
+                bc_iv.narrative_summary = (bc_iv.narrative_summary or "") + f"\n\n[Complainant Interview Statement — {citizen.full_name} ({ts})]:\n{ans}"
+                bc_iv.reopen_reason = f"[Interview Statement Submitted ({ts})] {ans[:180]}"
+                bc_iv.save()
+                SystemAuditLog.objects.create(barangay=citizen.barangay, action_type="BLOTTER_INTERVIEW_REPLIED", actor_name=citizen.full_name, actor_role="Citizen Portal", reference_code=bc_iv.case_number, details=f"Submitted detailed interview statement for {bc_iv.case_number}.")
+                notice = f"Your detailed interview statement for {bc_iv.case_number} has been sent directly to the Barangay Assessing Officer!"
         elif act == "SUBMIT_PORTAL_BLOTTER":
             active_tab = "tabBlotter"
             import secrets
