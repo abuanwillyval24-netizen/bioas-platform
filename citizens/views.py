@@ -432,6 +432,7 @@ def citizen_home(request):
     rec_qr_id = (request.POST.get("rec_qr_id") or "").strip().upper()
     rec_email = (request.POST.get("rec_email") or "").strip()
     _flash_n = request.session.pop("bioas_flash_notice", "")
+    active_tab = ""
     otp_stage, notice, error, citizen, is_flash_notice = "", _flash_n, "", None, bool(_flash_n)
     if request.session.get("citizen_auth_id") and not request.GET.get("logout"):
         citizen = CitizenProfile.objects.select_related("barangay", "household").filter(id=request.session["citizen_auth_id"]).first()
@@ -778,15 +779,24 @@ def citizen_home(request):
                     SystemAuditLog.objects.create(barangay=citizen.barangay, action_type="CITIZEN_CONTACT_UPDATED", actor_name=citizen.full_name, actor_role="Citizen Portal", reference_code=citizen.citizen_qr_id, details=f"Updated email ({new_em}), recovery ({new_rec or chr(45)}), mobile ({new_mob or chr(45)}).")
                     notice = "Associated Email, Recovery Email & Contact Number updated!"
         elif act == "SAVE_SECURITY_QUESTION":
+            active_tab = "tabAccountSettings"
             cur_pw = request.POST.get("current_password", "")
             sq = request.POST.get("security_question", "").strip()
             sa = request.POST.get("security_answer", "").strip()
-            if not check_password(cur_pw, citizen.portal_password_hash or ""): error = "Current password is incorrect."
-            elif sq not in {k for k,_ in CitizenProfile.SECURITY_QUESTION_CHOICES} or len(sa)<2: error = "Select a question and enter an answer."
+            if not (check_password(cur_pw, citizen.portal_password_hash or "") or check_password(cur_pw.strip(), citizen.portal_password_hash or "")):
+                error = "Current portal password is incorrect. Please enter your active login password."
+            elif sq not in {k for k,_ in CitizenProfile.SECURITY_QUESTION_CHOICES}:
+                error = "Please select a valid Security Secret Question."
+            elif len(sa) < 2 and not citizen.security_answer_encrypted:
+                error = "Please enter a Secret Answer (at least 2 characters)."
             else:
-                citizen.security_question = sq; citizen.set_security_answer(sa)
-                citizen.save(update_fields=["security_question", "security_answer_encrypted"])
-                notice, active_tab = "Secret Question & Masked Answer saved!", "tabAccountSettings"
+                citizen.security_question = sq
+                up_sq = ["security_question"]
+                if len(sa) >= 2:
+                    citizen.set_security_answer(sa)
+                    up_sq.append("security_answer_encrypted")
+                citizen.save(update_fields=up_sq)
+                notice = "Secret Question & Masked Answer saved to your account profile!"
         elif act == "SEND_INPLACE_RESET_OTP":
             import random
             ems = list({x for x in [citizen.email_address, citizen.recovery_email] if x})
@@ -1002,7 +1012,7 @@ def citizen_home(request):
     resp = HttpResponse(tpl.render({
         "citizen": citizen, "qr_id": qr_id, "notice": notice, "error": error,
         "citizen_qr_uri": citizen_qr_uri, "family_members": family_members,
-        "recent_certs": recent_certs, "recent_reports": recent_reports, "my_blotter_cases": my_blotter_cases, "my_service_tickets": (list(__import__("governance.models", fromlist=["CitizenServiceTicket"]).CitizenServiceTicket.objects.filter(__import__("django.db.models", fromlist=["Q"]).Q(citizen=citizen) | __import__("django.db.models", fromlist=["Q"]).Q(id__in=request.session.get("my_anon_ticket_ids", []))).order_by("-id")[:25]) if citizen else []), "profile_201_unlocked": bool(request.session.get("bioas_201_unlocked")), "staging_unlocked": bool(request.session.get(f"stg_unlocked_{citizen.id}")) if citizen else False, "my_summons": list(citizen.received_summons.select_related("blotter_case").all()[:15]) if citizen else [], "my_reservations": list(citizen.facility_reservations.all()[:15]) if citizen else [], "active_sk_seat": __import__("sk_youth.models", fromlist=["SKOfficialSeat"]).SKOfficialSeat.objects.filter(citizen=citizen, term_status="ACTIVE").first() if citizen else None, "social_assistance_records": next((list(m.objects.filter(citizen=citizen).order_by("-id")[:15]) for m in __import__("django.apps", fromlist=["apps"]).apps.get_models() if "Social" in m.__name__ or "Aid" in m.__name__ or "Welfare" in m.__name__), []) if citizen else [], "blast_advisories": list(__import__("governance.models", fromlist=["BarangayBlastAdvisory"]).BarangayBlastAdvisory.objects.filter(barangay=citizen.barangay, target_purok__in=["ALL", citizen.purok])[:15]) if citizen else [], "theme": (citizen.barangay.get_active_theme() if (citizen and citizen.barangay and hasattr(citizen.barangay, "get_active_theme")) else None), "cascaded_directives": list(__import__("governance.models", fromlist=["HierarchicalAnnouncement"]).HierarchicalAnnouncement.objects.filter(cascade_to_citizens=True)[:10]) if citizen else [], "login_username": login_username, "rec_qr_id": rec_qr_id, "rec_email": rec_email, "otp_stage": otp_stage, "is_flash_notice": is_flash_notice, "citizen_otp_choices": request.session.get("citizen_otp_choices", []), "security_question_choices": CitizenProfile.SECURITY_QUESTION_CHOICES, "saved_security_answer": (citizen.get_security_answer() if citizen else ""), "recovery_email_usage_count": (CitizenProfile.objects.filter(__import__("django.db.models",fromlist=["Q"]).Q(email_address__iexact=citizen.recovery_email)|__import__("django.db.models",fromlist=["Q"]).Q(recovery_email__iexact=citizen.recovery_email)).count() if (citizen and citizen.recovery_email) else 0), "inplace_reset_open": bool(request.session.pop("inplace_reset_open", False)), "show_pw_session_choice": bool(request.session.pop("show_pw_session_choice", False)),
+        "recent_certs": recent_certs, "recent_reports": recent_reports, "my_blotter_cases": my_blotter_cases, "my_service_tickets": (list(__import__("governance.models", fromlist=["CitizenServiceTicket"]).CitizenServiceTicket.objects.filter(__import__("django.db.models", fromlist=["Q"]).Q(citizen=citizen) | __import__("django.db.models", fromlist=["Q"]).Q(id__in=request.session.get("my_anon_ticket_ids", []))).order_by("-id")[:25]) if citizen else []), "profile_201_unlocked": bool(request.session.get("bioas_201_unlocked")), "staging_unlocked": bool(request.session.get(f"stg_unlocked_{citizen.id}")) if citizen else False, "my_summons": list(citizen.received_summons.select_related("blotter_case").all()[:15]) if citizen else [], "my_reservations": list(citizen.facility_reservations.all()[:15]) if citizen else [], "active_sk_seat": __import__("sk_youth.models", fromlist=["SKOfficialSeat"]).SKOfficialSeat.objects.filter(citizen=citizen, term_status="ACTIVE").first() if citizen else None, "social_assistance_records": next((list(m.objects.filter(citizen=citizen).order_by("-id")[:15]) for m in __import__("django.apps", fromlist=["apps"]).apps.get_models() if "Social" in m.__name__ or "Aid" in m.__name__ or "Welfare" in m.__name__), []) if citizen else [], "blast_advisories": list(__import__("governance.models", fromlist=["BarangayBlastAdvisory"]).BarangayBlastAdvisory.objects.filter(barangay=citizen.barangay, target_purok__in=["ALL", citizen.purok])[:15]) if citizen else [], "theme": (citizen.barangay.get_active_theme() if (citizen and citizen.barangay and hasattr(citizen.barangay, "get_active_theme")) else None), "cascaded_directives": list(__import__("governance.models", fromlist=["HierarchicalAnnouncement"]).HierarchicalAnnouncement.objects.filter(cascade_to_citizens=True)[:10]) if citizen else [], "login_username": login_username, "rec_qr_id": rec_qr_id, "rec_email": rec_email, "otp_stage": otp_stage, "active_tab": active_tab, "is_flash_notice": is_flash_notice, "citizen_otp_choices": request.session.get("citizen_otp_choices", []), "security_question_choices": CitizenProfile.SECURITY_QUESTION_CHOICES, "saved_security_answer": (citizen.get_security_answer() if citizen else ""), "recovery_email_usage_count": (CitizenProfile.objects.filter(__import__("django.db.models",fromlist=["Q"]).Q(email_address__iexact=citizen.recovery_email)|__import__("django.db.models",fromlist=["Q"]).Q(recovery_email__iexact=citizen.recovery_email)).count() if (citizen and citizen.recovery_email) else 0), "inplace_reset_open": bool(request.session.pop("inplace_reset_open", False)), "show_pw_session_choice": bool(request.session.pop("show_pw_session_choice", False)),
     }, request))
     resp["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
     resp["Pragma"] = "no-cache"
