@@ -83,22 +83,6 @@ def blotter_assess_page(request, blotter_id):
             if bc.is_vawc_confidential:
                 request.session["bioas_blotter_assess_err"] = "RA 9262 Prohibition: KP mediation / e-Summon cannot be issued on VAWC or Child Protection cases."
                 return redirect(request.get_full_path())
-            h_date = request.POST.get("hearing_date", "").strip()
-            h_time = request.POST.get("hearing_time", "").strip()
-            venue = request.POST.get("venue", "Barangay Lupon Session Hall").strip() or "Barangay Lupon Session Hall"
-            tagged_qrs = [q.strip().upper() for q in request.POST.getlist("tagged_respondent_qrs") if q.strip()]
-            if bc.respondent_citizen and bc.respondent_citizen.citizen_qr_id not in tagged_qrs:
-                tagged_qrs.insert(0, bc.respondent_citizen.citizen_qr_id)
-            tagged_cits = [CitizenProfile.objects.filter(barangay=brgy, citizen_qr_id=q, is_archived=False).first() for q in tagged_qrs]
-            tagged_cits = [c for c in tagged_cits if c]
-            if not tagged_cits:
-                request.session["bioas_blotter_assess_err"] = "Tag at least one verified Respondent 201 Profile before issuing Track A KP Blotter and e-Summon."
-                return redirect(request.get_full_path())
-            bc.respondent_citizen = tagged_cits
-            bc.respondent_name = tagged_cits.full_name
-            if not (h_date and h_time):
-                request.session["bioas_blotter_assess_err"] = "Hearing Date and Time are required to issue the KP Form No. 9 e-Summon (Patawag)."
-                return redirect(request.get_full_path())
             old_no = bc.case_number
             if not old_no.startswith("BLT-"):
                 blt_no = old_no.replace("INC-", "BLT-", 1).replace("KP-", "BLT-", 1) if (old_no.startswith("INC-") or old_no.startswith("KP-")) else f"BLT-{timezone.now().year}-{secrets.randbelow(9000)+1000}"
@@ -106,23 +90,14 @@ def blotter_assess_page(request, blotter_id):
                     blt_no = f"BLT-{timezone.now().year}-{secrets.randbelow(9000)+1000}-{secrets.token_hex(1).upper()}"
                 bc.case_number = blt_no
                 bc.narrative_summary = f"[Escalated to Formal KP Blotter from {old_no}]\n" + (bc.clean_narrative or "")
-            bc.stage = "SUMMONS_ISSUED"
+            bc.stage = "FILED_INTAKE"
             bc.presiding_officer = actor_name
-            if notes:
-                bc.reopen_reason = f"[Scheduled for Patawag ({bc.case_number})] {notes}"
+            bc.reopen_reason = f"[Escalated to KP Blotter ({bc.case_number}) — Routed to Lupon / Punong Barangay for Patawag] {notes}".strip()
             bc.save()
-            issued_codes = []
             for _rc in tagged_cits:
-                scode = f"SUM-{timezone.now().year}-{secrets.randbelow(90000)+10000}-{secrets.token_hex(2).upper()}"
-                LuponSummonNotice.objects.create(
-                    barangay=brgy, blotter_case=bc, recipient_citizen=_rc,
-                    summon_code=scode, party_role="RESPONDENT", hearing_date=h_date, hearing_time=h_time,
-                    venue=venue, issued_by=actor_name
-                )
-                issued_codes.append(f"{_rc.full_name} ({scode})")
-                SystemAuditLog.objects.create(barangay=brgy, action_type="201_DEROGATORY_BLOTTER_LINKED", actor_name=actor_name, actor_role=actor_role, reference_code=_rc.citizen_qr_id, details=f"201 Tagged: Blottered by {bc.complainant_name} & Notified for KP Summon ({bc.case_number} / {scode}).")
-            SystemAuditLog.objects.create(barangay=brgy, action_type="TRACK_A_BLT_ESUMMON", actor_name=actor_name, actor_role=actor_role, reference_code=bc.case_number, details=f"Escalated {old_no} -> {bc.case_number} & issued {len(issued_codes)} e-Summon(s): " + ", ".join(issued_codes))
-            request.session["bioas_blotter_assess_notice"] = f"Track A Executed: {bc.case_number} activated, {len(issued_codes)} Respondent 201 Profile(s) tagged as Blottered & Notified for Summon!"
+                SystemAuditLog.objects.create(barangay=brgy, action_type="201_DEROGATORY_BLOTTER_LINKED", actor_name=actor_name, actor_role=actor_role, reference_code=_rc.citizen_qr_id, details=f"201 Tagged: Blottered by {bc.complainant_name} in {bc.case_number} (Endorsed to Lupon/Punong Barangay).")
+            SystemAuditLog.objects.create(barangay=brgy, action_type="TRACK_A_BLT_ESCALATED", actor_name=actor_name, actor_role=actor_role, reference_code=bc.case_number, details=f"Front-Desk tagged {len(tagged_cits)} Respondent 201 Profile(s) & escalated {old_no} -> {bc.case_number} to Lupon / Punong Barangay.")
+            request.session["bioas_blotter_assess_notice"] = f"Front-Desk Task Complete: {len(tagged_cits)} Respondent 201 Profile(s) tagged & {bc.case_number} routed to Lupon / Punong Barangay for Patawag scheduling!"
 
         elif act == "TRACK_B_INFORMAL_MOVE":
             bc.stage = "INFORMAL_TALK"
