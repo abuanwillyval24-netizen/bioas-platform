@@ -1635,7 +1635,6 @@ def citizen_reveal_secret_answer_api(request):
     if request.method != 'POST' or not cid:
         return JsonResponse({'ok': False, 'error': 'Unauthorized.'}, status=403)
     cit = CitizenProfile.objects.filter(id=cid).first()
-    pw = (request.POST.get('password') or '')
-    if not cit or not check_password(pw, cit.portal_password_hash or ''):
-        return JsonResponse({'ok': False, 'error': 'Incorrect portal password.'})
+    if not cit:
+        return JsonResponse({'ok': False, 'error': 'Session expired.'}, status=403)
     return JsonResponse({'ok': True, 'answer': cit.get_security_answer() or ''})
