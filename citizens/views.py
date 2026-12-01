@@ -1494,3 +1494,69 @@ def citizen_live_sync_api(request):
     resp["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
     resp["Pragma"] = "no-cache"
     return resp
+
+
+@never_cache
+def citizen_account_recovery(request):
+    import random, time, re, hashlib, secrets
+    from django.contrib.auth.hashers import make_password
+    from django.db.models import Q
+    from django.core.cache import cache
+    from governance.models import TrustedLoginDevice
+    from audit_analytics.models import SystemAuditLog
+    otp_stage, notice, error = '', '', ''
+    rec_email = (request.POST.get('rec_email') or '').strip()
+    top_act = request.POST.get('action') if request.method == 'POST' else ''
+    if top_act == 'SEND_RECOVERY_OTP':
+        q_em = Q(email_address__iexact=rec_email) | Q(recovery_email__iexact=rec_email)
+        cands = list(CitizenProfile.objects.filter(q_em).order_by('-id')[:5]) if rec_email else []
+        otp_stage = 'VERIFY'
+        if cands:
+            code = str(random.randint(100000, 999999))
+            request.session['citizen_otp_code'] = code
+            request.session['citizen_otp_cids'] = [c.id for c in cands]
+            request.session['citizen_otp_choices'] = [{'qr': c.citizen_qr_id, 'user': c.portal_username or '', 'name': c.full_name} for c in cands]
+            request.session['citizen_otp_expires'] = int(time.time()) + 600
+            request.session['citizen_otp_attempts'] = 0
+            acct_txt = nl.join(f'- {c.full_name} | Ref: {c.citizen_qr_id} | User: {c.portal_username}' for c in cands)
+            try:
+                from django.core.mail import send_mail
+                from django.conf import settings as djs
+                send_mail(f'[{cands.barangay.name}] Account Recovery OTP: {code}', f'Accounts:{nl}{acct_txt}{nl}OTP (10 mins): {code}', getattr(djs, 'DEFAULT_FROM_EMAIL', None), [rec_email], fail_silently=False)
+            except Exception as me:
+                print('OTP_MAIL_ERR:', repr(me))
+        notice = '6-digit OTP and account credentials sent to your email! Enter the OTP and your new password below.'
+    elif top_act == 'RESET_PASSWORD_OTP':
+        exp_t = request.session.get('citizen_otp_expires', 0)
+        att_n = request.session.get('citizen_otp_attempts', 0)
+        cids = request.session.get('citizen_otp_cids') or []
+        t_ref = re.sub(r'[\u2010-\u2015\s]+', '-', request.POST.get('target_ref_or_user', '').strip()).strip('-').upper()
+        new_pw = request.POST.get('new_password', '').strip()
+        if not request.session.get('citizen_otp_code') or time.time() > exp_t:
+            error, otp_stage = 'Your 6-digit OTP expired (10-minute limit). Please request a new OTP.', 'VERIFY'
+        elif att_n >= 5:
+            error, otp_stage = 'Maximum 5 OTP attempts exceeded. Please request a new OTP.', 'VERIFY'
+        elif request.POST.get('otp_code', '').strip() != request.session.get('citizen_otp_code'):
+            request.session['citizen_otp_attempts'] = att_n + 1
+            error, otp_stage = f'Invalid 6-digit OTP ({4 - att_n} attempt(s) left).', 'VERIFY'
+        elif not re.match(r'^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$', new_pw):
+            error, otp_stage = 'Password needs 8+ chars, Uppercase, Lowercase, Number & Symbol.', 'VERIFY'
+        else:
+            qs_c = CitizenProfile.objects.filter(id__in=cids)
+            cand = (qs_c.filter(citizen_qr_id__iexact=t_ref).first() or qs_c.filter(portal_username__iexact=t_ref).first()) if t_ref else (qs_c.first() if qs_c.count() == 1 else None)
+            if not cand:
+                error, otp_stage = 'Please select or enter which Citizen Account you are resetting.', 'VERIFY'
+            else:
+                cand.portal_password_hash = make_password(new_pw)
+                cand.save(update_fields=['portal_password_hash'])
+                for k in ('citizen_otp_code','citizen_otp_cids','citizen_otp_choices','citizen_otp_expires','citizen_otp_attempts'): request.session.pop(k, None)
+                request.session['citizen_auth_id'] = cand.id
+                request.session['bioas_flash_notice'] = f'Account recovered and password updated! Welcome back, {cand.full_name}.'
+                dtok = request.COOKIES.get('bioas_dev_tok') or secrets.token_urlsafe(32)
+                uas = request.META.get('HTTP_USER_AGENT', '')[:160]
+                dh = hashlib.sha256(f'{dtok}|{uas[:80]}'.encode('utf-8')).hexdigest()
+                TrustedLoginDevice.objects.update_or_create(account_key=f'CIT:{cand.id}', device_token_hash=dh, defaults={'device_label': uas, 'ip_prefix': 'RECOVERED'})
+                SystemAuditLog.objects.create(barangay=cand.barangay, action_type='CITIZEN_ACCOUNT_RECOVERED', actor_name=cand.full_name, actor_role='Citizen Recovery (Email OTP)', reference_code=cand.citizen_qr_id, details='Recovered account via Email OTP.')
+                resp = redirect('/citizen-home/')
+                resp.set_cookie('bioas_dev_tok', dtok, max_age=7776000, httponly=True, samesite='Lax')
+                return resp
