@@ -1551,7 +1551,7 @@ def citizen_live_sync_api(request):
     if not c:
         return JsonResponse({"ok": False}, status=404)
     certs = list(c.certificates.select_related("assigned_councilor").order_by("-issued_date", "-id")[:25])
-    reps = list(c.community_reports.order_by("-created_at")[:15]) if hasattr(c, "community_reports") else []
+    reps = list(c.community_reports.order_by("-submitted_at")[:15]) if hasattr(c, "community_reports") else []
     resv = list(c.facility_reservations.order_by("-created_at")[:15]) if hasattr(c, "facility_reservations") else []
     tkts = list(c.service_tickets.order_by("-created_at")[:15]) if hasattr(c, "service_tickets") else []
     notif = []
