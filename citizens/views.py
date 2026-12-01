@@ -446,32 +446,59 @@ def citizen_home(request):
             request.session["citizen_auth_id"] = cand.id
             citizen = cand
     elif top_act == "SEND_RECOVERY_OTP":
-        cand = CitizenProfile.objects.filter(__import__("django.db.models", fromlist=["Q"]).Q(email_address__iexact=rec_email) | __import__("django.db.models", fromlist=["Q"]).Q(recovery_email__iexact=rec_email)).order_by("-id").first() if rec_email else None
-        if not cand:
-            otp_stage = "VERIFY"
-            notice = "If an account is registered under that email address, your Citizen Reference ID, Username, and 6-digit OTP have been sent discreetly to your email inbox."
-        else:
-            code = f"{random.randint(100000, 999999)}"
-            request.session["citizen_otp_code"], request.session["citizen_otp_cid"], otp_stage = code, cand.id, "VERIFY"
+        import time
+        from django.db.models import Q
+        q_em = Q(email_address__iexact=rec_email) | Q(recovery_email__iexact=rec_email)
+        cands = list(CitizenProfile.objects.filter(q_em).order_by("-id")[:5]) if rec_email else []
+        otp_stage = "VERIFY"
+        if cands:
+            code = str(random.randint(100000, 999999))
+            request.session["citizen_otp_code"] = code
+            request.session["citizen_otp_cids"] = [c.id for c in cands]
+            request.session["citizen_otp_expires"] = int(time.time()) + 600
+            request.session["citizen_otp_attempts"] = 0
+            acct_txt = chr(10).join(f"- {c.full_name} | Ref: {c.citizen_qr_id} | User: {c.portal_username}" for c in cands)
             try:
                 from django.core.mail import send_mail
-                from django.conf import settings as dj_settings
-                send_mail(
-                    subject=f"[{cand.barangay.name}] Reference ID, Username & Password Reset OTP",
-                    message=(
-                        f"Good day {cand.full_name},\n\n"
-                        f"Your Citizen Reference ID: {cand.citizen_qr_id}\n"
-                        f"Your Portal Username: {cand.portal_username or '(Not set yet)'}\n"
-                        f"Your 6-digit Password Reset OTP: {code}\n\n"
-                        f"Enter this 6-digit OTP on /citizen-home/ to set a new password."
-                    ),
-                    from_email=getattr(dj_settings, "DEFAULT_FROM_EMAIL", None),
-                    recipient_list=list({e for e in [cand.email_address, cand.recovery_email, rec_email] if e}),
-                    fail_silently=False,
-                )
-            except Exception as mail_err:
-                print("BIOAS_EMAIL_DELIVERY_ERROR:", repr(mail_err))
-            notice = "If an account is registered under that email address, your Citizen Reference ID, Username, and 6-digit OTP have been sent discreetly to your email inbox."
+                from django.conf import settings as djs
+                send_mail(f"[{cands[0].barangay.name}] Account Recovery OTP: {code}", f"Accounts:{chr(10)}{acct_txt}{chr(10)}OTP (10 mins): {code}", getattr(djs, "DEFAULT_FROM_EMAIL", None), [rec_email], fail_silently=False)
+            except Exception as me:
+                print("OTP_MAIL_ERR:", repr(me))
+        notice = "If an account matches that email, your Reference ID, Username, and 6-digit OTP were sent."
+    elif top_act == "RESET_PASSWORD_OTP":
+        import time, re, hashlib, secrets
+        from governance.models import TrustedLoginDevice
+        from audit_analytics.models import SystemAuditLog
+        exp_t = request.session.get("citizen_otp_expires", 0)
+        att_n = request.session.get("citizen_otp_attempts", 0)
+        cids = request.session.get("citizen_otp_cids") or []
+        t_ref = re.sub(r"[\u2010-\u2015\s]+", "-", request.POST.get("target_ref_or_user", "").strip()).strip("-").upper()
+        new_pw = request.POST.get("new_password", "").strip()
+        if not request.session.get("citizen_otp_code") or time.time() > exp_t:
+            error = "Your 6-digit OTP expired (10-minute limit). Please request a new OTP."
+        elif att_n >= 5:
+            error = "Maximum 5 OTP attempts exceeded. Please request a new OTP."
+        elif request.POST.get("otp_code", "").strip() != request.session.get("citizen_otp_code"):
+            request.session["citizen_otp_attempts"] = att_n + 1
+            error, otp_stage = f"Invalid 6-digit OTP ({4 - att_n} attempt(s) left).", "VERIFY"
+        elif not re.match(r"^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$", new_pw):
+            error, otp_stage = "Password needs 8+ chars, Uppercase, Lowercase, Number & Symbol.", "VERIFY"
+        else:
+            qs_c = CitizenProfile.objects.filter(id__in=cids)
+            cand = (qs_c.filter(citizen_qr_id__iexact=t_ref).first() or qs_c.filter(portal_username__iexact=t_ref).first()) if t_ref else (qs_c.first() if qs_c.count() == 1 else None)
+            if not cand:
+                error, otp_stage = "Multiple accounts share this email. Enter your Citizen Reference ID or Username.", "VERIFY"
+            else:
+                cand.portal_password_hash = make_password(new_pw)
+                cand.save(update_fields=["portal_password_hash"])
+                for k in ("citizen_otp_code","citizen_otp_cids","citizen_otp_expires","citizen_otp_attempts"): request.session.pop(k, None)
+                request.session["citizen_auth_id"] = cand.id
+                dtok = request.COOKIES.get("bioas_dev_tok") or secrets.token_urlsafe(32)
+                uas = request.META.get("HTTP_USER_AGENT", "")[:160]
+                dh = hashlib.sha256(f"{dtok}|{uas[:80]}".encode("utf-8")).hexdigest()
+                TrustedLoginDevice.objects.update_or_create(account_key=f"CIT:{cand.id}", device_token_hash=dh, defaults={"device_label": uas, "ip_prefix": "RECOVERED"})
+                SystemAuditLog.objects.create(barangay=cand.barangay, action_type="CITIZEN_ACCOUNT_RECOVERED", actor_name=cand.full_name, actor_role="Citizen Recovery (Email OTP)", reference_code=cand.citizen_qr_id, details="Recovered account via Email OTP.")
+                citizen, notice = cand, f"Password updated! Signed in as {cand.portal_username or cand.citizen_qr_id}."
     elif top_act == "RECOVER_VIA_SECRET_QA":
         from django.core.cache import cache
         r_qr = __import__("re").sub(r"[\u2010-\u2015\s]+", "-", request.POST.get("rec_qr_id", "").strip()).strip("-").upper()
@@ -528,6 +555,60 @@ def citizen_home(request):
                 request.session.pop("citizen_otp_code", None)
                 request.session["citizen_auth_id"] = cand.id
                 citizen, notice = cand, f"Password updated! Signed in as {cand.portal_username or cand.citizen_qr_id}."
+    elif top_act == "RECOVER_VIA_SECRET_QA":
+        import re
+        from django.core.cache import cache
+        r_qr = re.sub(r"[\u2010-\u2015\s]+", "-", request.POST.get("rec_qr_id", "").strip()).strip("-").upper()
+        r_un = request.POST.get("rec_username", "").strip()
+        r_sq = request.POST.get("security_question", "").strip()
+        r_sa = request.POST.get("security_answer", "").strip()
+        bf_k = f"bioas_sqa_bf:{r_qr}:{r_un.lower()}"
+        if cache.get(bf_k, 0) >= 5:
+            error = "Too many failed Secret Question attempts. Wait 15 minutes or use Email OTP."
+        else:
+            cand = CitizenProfile.objects.filter(citizen_qr_id__iexact=r_qr, portal_username__iexact=r_un).first() if (r_qr and r_un) else None
+            saved_a = (cand.get_security_answer() if cand else "").strip()
+            if not cand or not cand.security_question or not saved_a or cand.security_question != r_sq or saved_a.lower() != r_sa.lower():
+                cache.set(bf_k, cache.get(bf_k, 0) + 1, 900)
+                error = "Reference Number, Username, Secret Question, or Secret Answer did not match."
+            else:
+                cache.delete(bf_k)
+                request.session["sqa_verified_cid"] = cand.id
+                otp_stage = "SECRET_QA_RESET"
+                notice = f"Identity verified for {cand.full_name}! Set your new strong password below."
+    elif top_act == "RESET_PASSWORD_SECRET_QA":
+        import re, hashlib, secrets
+        from django.db.models import Q
+        from governance.models import TrustedLoginDevice
+        from audit_analytics.models import SystemAuditLog
+        cid_v = request.session.get("sqa_verified_cid")
+        new_pw = request.POST.get("new_password", "").strip()
+        cfm_pw = request.POST.get("confirm_password", "").strip()
+        new_em = request.POST.get("new_email", "").strip().lower()
+        cand = CitizenProfile.objects.filter(id=cid_v).first() if cid_v else None
+        if not cand:
+            error = "Recovery session expired. Please verify your Secret Question again."
+        elif new_pw != cfm_pw:
+            error, otp_stage = "Passwords do not match.", "SECRET_QA_RESET"
+        elif not re.match(r"^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$", new_pw):
+            error, otp_stage = "Password needs 8+ chars, Uppercase, Lowercase, Number & Symbol.", "SECRET_QA_RESET"
+        elif new_em and CitizenProfile.objects.filter(Q(email_address__iexact=new_em)|Q(recovery_email__iexact=new_em)).exclude(id=cand.id).count() >= 5:
+            error, otp_stage = f"Email {new_em} already reached the 5-account limit.", "SECRET_QA_RESET"
+        else:
+            cand.portal_password_hash = make_password(new_pw)
+            up_f = ["portal_password_hash"]
+            if new_em:
+                cand.email_address = new_em
+                up_f.append("email_address")
+            cand.save(update_fields=up_f)
+            request.session.pop("sqa_verified_cid", None)
+            request.session["citizen_auth_id"] = cand.id
+            dtok = request.COOKIES.get("bioas_dev_tok") or secrets.token_urlsafe(32)
+            uas = request.META.get("HTTP_USER_AGENT", "")[:160]
+            dh = hashlib.sha256(f"{dtok}|{uas[:80]}".encode("utf-8")).hexdigest()
+            TrustedLoginDevice.objects.update_or_create(account_key=f"CIT:{cand.id}", device_token_hash=dh, defaults={"device_label": uas, "ip_prefix": "RECOVERED"})
+            SystemAuditLog.objects.create(barangay=cand.barangay, action_type="CITIZEN_ACCOUNT_RECOVERED", actor_name=cand.full_name, actor_role="Citizen Recovery (Secret Q&A)", reference_code=cand.citizen_qr_id, details="Recovered account via Secret Question.")
+            citizen, notice = cand, f"Password reset via Secret Question! Signed in as {cand.portal_username or cand.citizen_qr_id}."
     else:
         if request.GET.get("logout") == "1":
             request.session.pop("citizen_auth_id", None)

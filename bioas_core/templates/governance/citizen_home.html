@@ -59,10 +59,10 @@
     <div style="max-width:1200px;margin:0 auto;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
       <div style="display:flex;align-items:center;gap:8px;"><span style="background:#fbbf24;color:#0f172a;font-weight:900;padding:2px 8px;border-radius:999px;font-size:.7rem;">BIOAS</span><strong style="font-size:1rem;">{{ citizen.barangay.name|default:"Resident Portal" }}</strong></div>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-        {% if citizen %}<span id="citDevBadge" style="background:#f1f5f9;color:#334155;border:1px solid #cbd5e1;padding:4px 9px;border-radius:999px;font-size:.71rem;font-weight:700;"></span>
+        {% if citizen %}{% if citizen %}<span id="citDevBadge" style="background:#f1f5f9;color:#334155;border:1px solid #cbd5e1;padding:4px 9px;border-radius:999px;font-size:.71rem;font-weight:700;"></span>
         <button type="button" onclick="document.getElementById('citBellModal').style.display='flex'" title="All Transaction Notifications" style="position:relative;background:#eff6ff;color:#1e3a8a;border:1px solid #93c5fd;padding:4px 10px;border-radius:7px;font-size:.82rem;font-weight:800;cursor:pointer;">🔔 <span id="citBellCount" style="background:#fbbf24;color:#0f172a;padding:1px 6px;border-radius:999px;font-size:.68rem;font-weight:900;">{{ recent_certs|length|add:recent_reports|length|add:my_reservations|length|add:my_service_tickets|length }}</span></button>
         <button type="button" id="citViewBtn" onclick="toggleCitView()" style="background:#eff6ff;color:#1e3a8a;border:1px solid #93c5fd;padding:4px 10px;border-radius:7px;font-size:.73rem;font-weight:800;cursor:pointer;">Mobile View</button>
-        <a href="/citizen-home/?logout=1" style="background:#dc2626;color:#fff;padding:5px 12px;border-radius:7px;text-decoration:none;font-size:.75rem;font-weight:800;">Sign Out</a>{% else %}<a href="/login/?role=CITIZEN" style="background:#1e3a8a;color:#fff;padding:6px 13px;border-radius:7px;text-decoration:none;font-size:.76rem;font-weight:800;">&larr; Back to Unified Sign-In</a>{% endif %}
+        <a href="/citizen-home/?logout=1" style="background:#dc2626;color:#fff;padding:5px 12px;border-radius:7px;text-decoration:none;font-size:.75rem;font-weight:800;">Sign Out</a>{% else %}<a href="/login/?role=CITIZEN" style="background:#1e3a8a;color:#fff;padding:6px 13px;border-radius:7px;text-decoration:none;font-size:.76rem;font-weight:800;">&larr; Back to Unified Sign-In</a>{% endif %}{% else %}<a href="/login/?role=CITIZEN" style="background:#1e3a8a;color:#fff;padding:6px 13px;border-radius:7px;text-decoration:none;font-size:.76rem;font-weight:800;">&larr; Back to Unified Sign-In</a>{% endif %}
       </div>
     </div>
   </div>
@@ -111,7 +111,7 @@
       <div class="card" style="max-width:460px;margin:20px auto;border-top:5px solid #1e3a8a;">
         <h3 style="margin-top:0;color:#1e3a8a;">Account Recovery &amp; Password Reset</h3>
         <form method="post">{% csrf_token %}<input type="hidden" name="action" value="RESET_PASSWORD_OTP">
-          <label>6-Digit OTP Sent to Your Email *</label><input name="otp_code" maxlength="6" required>
+          <label>6-Digit OTP Sent to Your Email *</label><input name="otp_code" maxlength="6" required><label style="margin-top:10px;">Citizen Reference ID or Username (Required if family shares email)</label><input name="target_ref_or_user" placeholder="e.g., NUE-CAB-LAG-2026-00222-9067 or username">
           <label style="margin-top:10px;">New Password *</label><input type="password" name="new_password" minlength="8" required>
           <button type="submit" class="btn" style="width:100%;margin-top:14px;">Reset Password &amp; Sign In &rarr;</button>
         </form>
@@ -399,7 +399,47 @@
           </form>
         </div>
       </div>
-    {% endif %}
+        {% elif otp_stage == "SECRET_QA_RESET" %}
+      <div class="card" style="max-width:480px;margin:24px auto;border-top:5px solid #6d28d9;">
+        <h3 style="margin-top:0;color:#6d28d9;">🛡️ Identity Verified — Set New Password</h3>
+        <form method="post">{% csrf_token %}<input type="hidden" name="action" value="RESET_PASSWORD_SECRET_QA">
+          <label>New Strong Password (8+ chars, Upper, Lower, Number &amp; Symbol) *</label><input type="password" name="new_password" minlength="8" required>
+          <label style="margin-top:10px;">Confirm New Password *</label><input type="password" name="confirm_password" minlength="8" required>
+          <label style="margin-top:10px;">Update Primary Email Address (Optional &bull; Max 5 Accounts)</label><input type="email" name="new_email" placeholder="Optional: set new primary email">
+          <button type="submit" class="btn" style="width:100%;margin-top:14px;background:#6d28d9;">Save New Password &amp; Sign In &rarr;</button>
+        </form>
+      </div>
+    {% else %}
+      <div class="card" style="max-width:520px;margin:24px auto;border-top:5px solid #1e3a8a;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;"><h3 style="margin:0;color:#1e3a8a;font-size:1.08rem;">🔐 Account Recovery &amp; Credential Lookup</h3><span class="badge">Step 1 of 2</span></div>
+        <p style="margin:0 0 14px;font-size:.82rem;color:#475569;line-height:1.5;">Recover your Citizen Reference Number, Portal Username, or reset your password.</p>
+        <div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:12px;padding:15px;">
+          <div style="font-weight:800;color:#1e3a8a;font-size:.86rem;margin-bottom:6px;">Option A: Recover via Primary or Backup Recovery Email (Recommended)</div>
+          <form method="post">{% csrf_token %}<input type="hidden" name="action" value="SEND_RECOVERY_OTP">
+            <label>Registered Email or Backup Recovery Email *</label>
+            <input type="email" name="rec_email" value="{{ rec_email }}" placeholder="Enter your registered email address" required>
+            <button type="submit" class="btn" style="width:100%;margin-top:12px;background:#1e3a8a;">Send Reference ID, Username &amp; 6-Digit OTP &rarr;</button>
+          </form>
+        </div>
+        <div style="text-align:center;margin:14px 0 4px;">
+          <button type="button" onclick="var b=document.getElementById(String.fromCharCode(114,101,99,79,112,116,66));b.style.display=b.style.display===String.fromCharCode(98,108,111,99,107)?String.fromCharCode(110,111,110,101):String.fromCharCode(98,108,111,99,107);" style="background:transparent;border:0;color:#6d28d9;font-size:.8rem;font-weight:800;cursor:pointer;text-decoration:underline;">Don&rsquo;t have access to your email? Try another way (Secret Question) &rarr;</button>
+        </div>
+        <div id="recOptB" style="display:none;background:#faf5ff;border:1px solid #d8b4fe;border-radius:12px;padding:15px;margin-top:10px;">
+          <div style="font-weight:800;color:#6d28d9;font-size:.86rem;margin-bottom:6px;">Option B: Verify via Security Secret Question &amp; Answer</div>
+          <form method="post">{% csrf_token %}<input type="hidden" name="action" value="RECOVER_VIA_SECRET_QA">
+            <div class="grid-2"><div><label>System-Generated Reference No. *</label><input name="rec_qr_id" placeholder="e.g., NUE-CAB-LAG-2026-00222-9067" required></div><div><label>Portal Username *</label><input name="rec_username" placeholder="Enter your username" required></div></div>
+            <label style="margin-top:8px;">Your Security Secret Question *</label>
+            <select name="security_question" required><option value="">-- Select Your Secret Question --</option>{% for q_val, q_lbl in security_question_choices %}<option value="{{ q_val }}">{{ q_lbl }}</option>{% endfor %}</select>
+            <label style="margin-top:8px;">Your Secret Answer *</label>
+            <div style="display:flex;gap:6px;"><input type="password" id="recSqaAnsInp" name="security_answer" placeholder="Enter your secret answer" required style="flex:1;"><button type="button" onclick="var i=document.getElementById(String.fromCharCode(114,101,99,83,113,97,65,110,115,73,110,112));var s=i.type===String.fromCharCode(112,97,115,115,119,111,114,100);i.type=s?String.fromCharCode(116,101,120,116):String.fromCharCode(112,97,115,115,119,111,114,100);this.textContent=s?String.fromCharCode(72,105,100,101):String.fromCharCode(86,105,101,119);" style="background:#f3e8ff;color:#6d28d9;border:1px solid #d8b4fe;border-radius:8px;padding:0 12px;font-size:.76rem;font-weight:800;cursor:pointer;">View</button></div>
+            <button type="submit" class="btn" style="width:100%;margin-top:12px;background:#6d28d9;">Verify Secret Answer &amp; Reset Password &rarr;</button>
+          </form>
+        </div>
+        <div style="margin-top:14px;padding:10px 12px;background:#f1f5f9;border-radius:10px;font-size:.76rem;color:#475569;line-height:1.45;">
+          <strong>Option C — Lost Both Email &amp; Reference Number?</strong> Visit your <strong>Barangay Hall Walk-In 201 Desk</strong> with a valid government ID so the Barangay Secretary can verify your 201 record and issue a recovery credential slip.
+        </div>
+      </div>
+{% endif %}
   </div>
   <footer style="background:#0f172a;color:#cbd5e1;margin-top:auto;width:100%;border-top:3px solid #1e3a8a;font-size:.73rem;">
     <div style="max-width:1180px;margin:0 auto;padding:8px 16px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
