@@ -140,11 +140,11 @@
             <button type="button" class="tab-btn" onclick="openCitTab('tabServiceDesk',this)"><span>📨 Service &amp; Comm Desk</span><span class="badge" style="background:#0f766e;color:#fff;">{{ my_service_tickets|length }}</span></button>
             <div class="nav-grp-lbl">My Records</div>
             <button type="button" class="tab-btn" onclick="openCitTab('tabSummons',this)"><span>&#9878; Verified e-Summon Inbox</span><span class="badge">{{ my_summons|length }}</span></button>
-            <button type="button" class="tab-btn" onclick="openCitTab('tabProfile',this)"><span>&#129706; My 201 Profile &amp; Docs</span><span class="badge">&rarr;</span></button>
-            <button type="button" class="tab-btn" onclick="openCitTab('tabSettings',this)"><span>&#9881; Account &amp; Theme Settings</span><span class="badge">&bull;</span></button>
+<button type="button" class="tab-btn" onclick="openCitTab('tabSettings',this)"><span>&#9881; Account &amp; Theme Settings</span><span class="badge">&bull;</span></button>
           </nav>
         </aside>
         <main class="cit-main">
+
           <div class="stats-row">
             <div class="stat-card" style="border-top:3px solid #d97706;"><h4>Official Advisories &amp; Memos</h4><div class="num">{{ blast_advisories|length }} &#128276;</div></div>
             <div class="stat-card" style="border-top:3px solid #1d4ed8;"><h4>Certificate Requests</h4><div class="num">{{ recent_certs|length }} &#128196;</div></div>
@@ -215,7 +215,6 @@
               </form>
             </div>
             <div class="card"><h4 style="margin-top:0;">My Submitted Reports</h4><table><thead><tr><th>Tracking Code</th><th>Category</th><th>Landmark</th><th>Status</th><th>Barangay Action Notes</th></tr></thead><tbody>{% for rep in recent_reports %}<tr><td><strong>{{ rep.tracking_code }}</strong></td><td>{{ rep.get_category_display }}</td><td>{{ rep.location_landmark }}</td><td><span class="badge">{{ rep.get_status_display }}</span></td><td>{{ rep.official_action_notes|default:"Under review" }}</td></tr>{% empty %}<tr><td colspan="5">No reports submitted yet.</td></tr>{% endfor %}</tbody></table></div></div>
-          </div>
 
           <div id="tabSocial" class="panel">
             <div class="card" style="border-top:4px solid #d97706;"><h3 style="margin-top:0;color:#92400e;font-size:1rem;">🤝 Apply for Social Assistance / Medical / Burial / Crisis Aid</h3>
@@ -247,7 +246,6 @@
               </form>
             </div>
             <div class="card"><h4 style="margin-top:0;">My Supporting Documents Vault ({{ citizen.repository_docs.all|length }}) <a href="/citizen-docs/{{ citizen.citizen_qr_id }}/" target="_blank" class="badge" style="float:right;text-decoration:none;background:#1e3a8a;color:#fff;">Open Shared Vault &amp; Add Docs &nearr;</a></h4><table><thead><tr><th>Document Title</th><th>Uploaded</th><th>Action</th></tr></thead><tbody>{% for d in citizen.repository_docs.all %}<tr><td><strong>{{ d.document_title|default:"Supporting Document" }}</strong></td><td>{{ d.uploaded_at|date:"M d, Y" }}</td><td><a href="/citizen-proof/{{ citizen.id }}/" target="_blank" class="badge" style="text-decoration:none;">View Master PDF &nearr;</a></td></tr>{% empty %}<tr><td colspan="3">No supporting documents uploaded yet.</td></tr>{% endfor %}</tbody></table></div></div>
-          </div>
           <div id="tabReserve" class="panel">
             <div class="card" style="border-top:4px solid #0f766e;"><h3 style="margin-top:0;color:#0f766e;font-size:1rem;">&#127963; Reserve Barangay Facility or Equipment (Auto Time-Slot Conflict Lock)</h3>
               <form method="post">{% csrf_token %}<input type="hidden" name="action" value="BOOK_FACILITY_EQUIPMENT">
@@ -259,7 +257,6 @@
               </form>
             </div>
             <div class="card"><h4 style="margin-top:0;">My Facility &amp; Equipment Bookings</h4><table><thead><tr><th>Booking Code</th><th>Asset</th><th>Date &amp; Time</th><th>Status</th></tr></thead><tbody>{% for rv in my_reservations %}<tr><td><strong>{{ rv.booking_code }}</strong></td><td>{{ rv.get_facility_or_item_display }}</td><td>{{ rv.reservation_date }}{% if rv.end_date and rv.end_date != rv.reservation_date %} to {{ rv.end_date }}{% endif %} ({{ rv.start_time|time:"H:i" }}-{{ rv.end_time|time:"H:i" }})<div style="font-size:.71rem;color:#475569;">{{ rv.get_schedule_pattern_display }} &bull; {{ rv.quantity_note }}</div></td><td><span class="badge">{{ rv.get_status_display }}</span></td></tr>{% empty %}<tr><td colspan="4">No reservations yet.</td></tr>{% endfor %}</tbody></table></div></div>
-          </div>
           <div id="tabSummons" class="panel">
             <div class="card" style="border-top:4px solid #b45309;"><h3 style="margin-top:0;color:#92400e;font-size:1rem;">&#9878; Verified Katarungang Pambarangay e-Summon (Patawag) Inbox</h3>
               <p style="font-size:.8rem;color:#475569;margin-top:0;">Official mediation/conciliation notices issued by the Punong Barangay or Lupong Tagapamayapa.</p>
@@ -320,6 +317,8 @@
               <table><thead><tr><th>Ticket Code</th><th>Group &amp; Request</th><th>Status &amp; Office Reply</th><th>Attach Lacking Doc / Follow-Up</th></tr></thead><tbody>{% for tk in my_service_tickets %}<tr><td><strong>{{ tk.ticket_code }}</strong><div style="font-size:.7rem;color:#64748b;">{{ tk.created_at|date:"M d, Y" }}</div></td><td><span style="font-size:.7rem;font-weight:800;color:#0f766e;">{{ tk.get_service_group_display }}</span><div style="font-weight:800;color:#0f172a;">{{ tk.ticket_type }}: {{ tk.subject }}</div>{% if tk.supporting_file %}<a href="{{ tk.supporting_file.url }}" target="_blank" style="font-size:.72rem;color:#1e3a8a;font-weight:700;">📎 View Attachment</a>{% endif %}</td><td><span class="badge">{{ tk.get_status_display }}</span>{% if tk.office_reply %}<div style="font-size:.76rem;color:#0f172a;background:#f8fafc;border-left:3px solid #1e3a8a;padding:5px 8px;margin-top:4px;border-radius:4px;"><strong>Office Reply:</strong> {{ tk.office_reply }}</div>{% endif %}</td><td><form method="post" enctype="multipart/form-data" style="display:flex;flex-direction:column;gap:4px;">{% csrf_token %}<input type="hidden" name="action" value="REPLY_SERVICE_TICKET"><input type="hidden" name="ticket_id" value="{{ tk.id }}"><input name="followup_note" placeholder="Add note / reply..." style="padding:5px 7px;font-size:.74rem;"><input type="file" name="followup_file" accept=".jpg,.jpeg,.png,.pdf" style="font-size:.7rem;"><button type="submit" class="btn" style="padding:4px 8px;font-size:.72rem;background:#334155;">Send Update</button></form></td></tr>{% empty %}<tr><td colspan="4" style="color:#64748b;">No service tickets submitted yet.</td></tr>{% endfor %}</tbody></table>
             </div>
           </div>
+        
+          </div></div></div>
         </main>
       </div>
     {% endif %}
