@@ -77,10 +77,16 @@ class BlotterCase(models.Model):
         return ""
 
     @property
+    def extra_parties_list(self):
+        txt = self.extra_parties_text
+        return [p.strip() for p in txt.split(",") if p.strip()] if txt else []
+
+    @property
     def masked_title(self):
         if self.is_vawc_confidential:
             return f"{self.case_number} [SEALED VAWC / BCPC RECORD — RA 9262 CONFIDENTIAL]"
-        ex = f" (+ {self.extra_parties_text})" if self.extra_parties_text else ""
+        cnt = len(self.extra_parties_list)
+        ex = f" (+{cnt} Co-Part" + ("y" if cnt == 1 else "ies") + ")" if cnt else ""
         return f"{self.case_number} — {self.complainant_name} vs. {self.respondent_name}{ex}"
 
     def __str__(self):
