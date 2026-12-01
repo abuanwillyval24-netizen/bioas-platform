@@ -181,6 +181,31 @@ class CitizenProfile(models.Model):
     rejection_reason = models.TextField(blank=True)
     portal_username = models.CharField(max_length=60, blank=True, db_index=True)
     portal_password_hash = models.CharField(max_length=128, blank=True)
+    recovery_email = models.EmailField(blank=True)
+    SECURITY_QUESTION_CHOICES = [("MOTHER_MAIDEN", "What is your mother's maiden middle name?"), ("FIRST_SCHOOL", "What was the name of your elementary school?"), ("CHILDHOOD_NICKNAME", "What was your childhood nickname?"), ("FIRST_PET", "What was the name of your first pet?"), ("BIRTH_BARANGAY", "In what barangay or town were you born?"), ("FAVORITE_TEACHER", "What is the last name of your favorite teacher?")]
+    security_question = models.CharField(max_length=40, choices=SECURITY_QUESTION_CHOICES, blank=True)
+    security_answer_encrypted = models.TextField(blank=True)
+    def set_security_answer(self, raw_answer):
+        import base64, hashlib
+        from django.conf import settings
+        val = (raw_answer or "").strip()
+        if not val:
+            self.security_answer_encrypted = ""
+            return
+        key = hashlib.sha256(settings.SECRET_KEY.encode("utf-8")).digest()
+        xored = bytes(b ^ key[i % len(key)] for i, b in enumerate(val.encode("utf-8")))
+        self.security_answer_encrypted = base64.urlsafe_b64encode(xored).decode("ascii")
+    def get_security_answer(self):
+        import base64, hashlib
+        from django.conf import settings
+        if not self.security_answer_encrypted:
+            return ""
+        try:
+            key = hashlib.sha256(settings.SECRET_KEY.encode("utf-8")).digest()
+            xored = base64.urlsafe_b64decode(self.security_answer_encrypted.encode("ascii"))
+            return bytes(b ^ key[i % len(key)] for i, b in enumerate(xored)).decode("utf-8")
+        except Exception:
+            return ""
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     INHABITANT_CHOICES = [("NON_MIGRANT", "Non-Migrant"), ("MIGRANT", "Migrant"), ("TRANSIENT", "Transient")]

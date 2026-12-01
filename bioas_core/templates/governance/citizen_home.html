@@ -79,7 +79,33 @@
   <script>(function(){var m=document.getElementById('citAckModal');if(!m)return;var k='bioas_ack_'+btoa(unescape(encodeURIComponent(m.innerText))).slice(0,48);var nav=(performance.getEntriesByType('navigation')[0]||{}).type;if(sessionStorage.getItem(k)||nav==='back_forward'){m.remove();}else{sessionStorage.setItem(k,'1');}window.addEventListener('pageshow',function(e){if(e.persisted&&document.getElementById('citAckModal'))document.getElementById('citAckModal').remove();});})();</script>
   {% endif %}
 
-  <div class="wrap">
+  {% if show_pw_session_choice %}
+<div id="pwSessionChoiceModal" style="position:fixed;inset:0;background:rgba(15,23,42,.68);backdrop-filter:blur(3px);z-index:10050;display:flex;align-items:center;justify-content:center;padding:16px;">
+  <div style="background:#fff;max-width:440px;width:100%;border-radius:16px;padding:24px;box-shadow:0 24px 48px rgba(15,23,42,.32);border-top:5px solid #0f766e;text-align:center;">
+    <div style="width:50px;height:50px;border-radius:50%;margin:0 auto 12px;background:#ccfbf1;color:#0f766e;display:flex;align-items:center;justify-content:center;font-size:1.5rem;font-weight:900;">🔐</div>
+    <h3 style="margin:0 0 8px;color:#0f172a;font-size:1.08rem;">Password Updated Successfully</h3>
+    <p style="margin:0 0 18px;font-size:.85rem;color:#475569;line-height:1.5;">Your portal password has been changed. Would you like to <strong>stay signed in</strong> on this device or <strong>log out now</strong> to sign in with your new password?</p>
+    <div style="display:flex;gap:10px;">
+      <button type="button" onclick="document.getElementById(String.fromCharCode(112,119,83,101,115,115,105,111,110,67,104,111,105,99,101,77,111,100,97,108)).remove();var a=document.getElementById(String.fromCharCode(99,105,116,65,99,107,77,111,100,97,108));if(a)a.remove();" style="flex:1;background:#0f766e;color:#fff;border:0;padding:10px 14px;border-radius:9px;font-weight:800;font-size:.83rem;cursor:pointer;">✓ Stay Signed In</button>
+      <a href="/citizen-home/?logout=1" style="flex:1;background:#dc2626;color:#fff;padding:10px 14px;border-radius:9px;font-weight:800;font-size:.83rem;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;">🚪 Log Me Out</a>
+    </div>
+  </div>
+</div>
+{% endif %}
+{% if show_pw_session_choice %}
+<div id="pwSessionChoiceModal" style="position:fixed;inset:0;background:rgba(15,23,42,.68);backdrop-filter:blur(3px);z-index:10050;display:flex;align-items:center;justify-content:center;padding:16px;">
+  <div style="background:#fff;max-width:440px;width:100%;border-radius:16px;padding:24px;box-shadow:0 24px 48px rgba(15,23,42,.32);border-top:5px solid #0f766e;text-align:center;">
+    <div style="width:50px;height:50px;border-radius:50%;margin:0 auto 12px;background:#ccfbf1;color:#0f766e;display:flex;align-items:center;justify-content:center;font-size:1.5rem;font-weight:900;">🔐</div>
+    <h3 style="margin:0 0 8px;color:#0f172a;font-size:1.08rem;">Password Updated Successfully</h3>
+    <p style="margin:0 0 18px;font-size:.85rem;color:#475569;line-height:1.5;">Your portal password has been changed. Would you like to <strong>stay signed in</strong> on this device or <strong>log out now</strong> to sign in with your new password?</p>
+    <div style="display:flex;gap:10px;">
+      <button type="button" onclick="document.getElementById(String.fromCharCode(112,119,83,101,115,115,105,111,110,67,104,111,105,99,101,77,111,100,97,108)).remove();var a=document.getElementById(String.fromCharCode(99,105,116,65,99,107,77,111,100,97,108));if(a)a.remove();" style="flex:1;background:#0f766e;color:#fff;border:0;padding:10px 14px;border-radius:9px;font-weight:800;font-size:.83rem;cursor:pointer;">✓ Stay Signed In</button>
+      <a href="/citizen-home/?logout=1" style="flex:1;background:#dc2626;color:#fff;padding:10px 14px;border-radius:9px;font-weight:800;font-size:.83rem;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;">🚪 Log Me Out</a>
+    </div>
+  </div>
+</div>
+{% endif %}
+<div class="wrap">
     {% if error %}<div class="card" style="border-left:5px solid #dc2626;background:#fef2f2;color:#991b1b;font-weight:700;">{{ error }}</div>{% endif %}
     {% if otp_stage == "VERIFY" %}
       <div class="card" style="max-width:460px;margin:20px auto;border-top:5px solid #1e3a8a;">
@@ -267,28 +293,43 @@
             </div>
           </div>
           <div id="tabSettings" class="panel">
-            <div class="card" style="border-top:4px solid var(--cit-accent);">
-              <h3 style="margin-top:0;color:var(--cit-accent);font-size:1.02rem;">&#127912; Portal Appearance &amp; Theme Palette</h3>
-              <p style="font-size:.82rem;color:#475569;margin-top:0;">Choose your preferred BIOAS color theme (Default BIOAS Navy matches the official LGU palette).</p>
-              <div style="display:flex;gap:10px;flex-wrap:wrap;">
-                <button type="button" onclick="setCitTheme('#0f172a','#1e3a8a')" class="fpill" style="border-left:6px solid #1e3a8a;">Default BIOAS Navy</button>
-                <button type="button" onclick="setCitTheme('#064e3b','#0f766e')" class="fpill" style="border-left:6px solid #0f766e;">Civic Emerald Green</button>
-                <button type="button" onclick="setCitTheme('#1e1b4b','#4338ca')" class="fpill" style="border-left:6px solid #4338ca;">Royal Indigo</button>
-                <button type="button" onclick="setCitTheme('#18181b','#0369a1')" class="fpill" style="border-left:6px solid #0369a1;">Slate &amp; Ocean Blue</button>
-              </div>
-            </div>
-            <div class="card" style="border-top:4px solid #0f766e;">
-              <h3 style="margin-top:0;color:#0f766e;font-size:1.02rem;">&#128274; Account Security &amp; Password Modification</h3>
-              <form method="post" onsubmit="return confirm('Update your Citizen Portal login password now?')">{% csrf_token %}<input type="hidden" name="action" value="CHANGE_CITIZEN_PASSWORD">
-                <div class="grid-3">
-                  <div><label>Current Password *</label><input type="password" name="current_password" required></div>
-                  <div><label>New Password (Min 8 chars) *</label><input type="password" name="new_password" minlength="8" required></div>
-                  <div><label>Confirm New Password *</label><input type="password" name="confirm_password" minlength="8" required></div>
-                
-                <button type="submit" class="btn" style="margin-top:12px;background:#0f766e;">Update Portal Password &rarr;</button>
-              </form>
-            
-          
+  <div class="card" style="border-top:4px solid #1e3a8a;">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+      <div><h3 style="margin:0;color:#1e3a8a;font-size:1.02rem;">📧 Associated Contact &amp; Recovery Email Channels</h3><p style="margin:3px 0 0;font-size:.8rem;color:#475569;">Manage your primary email, backup recovery email (up to 5 accounts per email), and mobile number synced with your 201 Master Record.</p></div>
+      {% if citizen.recovery_email %}<span class="badge" style="background:#eff6ff;color:#1e3a8a;border:1px solid #bfdbfe;">Recovery Email Linked ({{ recovery_email_usage_count }}/5 accounts)</span>{% else %}<span class="badge" style="background:#fef3c7;color:#92400e;">No Recovery Email Set</span>{% endif %}
+    </div>
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="UPDATE_ACCOUNT_CONTACT">
+      <div class="grid-2"><div><label>Primary Email Address *</label><input type="email" name="email_address" value="{{ citizen.email_address }}" required></div><div><label>Backup Recovery Email Address (Optional &bull; Max 5 Accounts)</label><input type="email" name="recovery_email" value="{{ citizen.recovery_email }}" placeholder="backup.recovery@example.com"></div></div>
+      <div class="grid-2" style="margin-top:10px;align-items:end;"><div><label>Associated Mobile / Contact Number</label><input name="mobile_number" value="{{ citizen.mobile_number }}" placeholder="09XX-XXX-XXXX"></div><div><label>Confirm Current Portal Password *</label><input type="password" name="current_password" placeholder="Enter current password to save" required></div></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-top:12px;"><span style="font-size:.74rem;color:#64748b;">ℹ️ Up to 5 verified citizen profiles may share a family email address; spam/joker sign-ups beyond 5 are blocked.</span><button type="submit" class="btn" style="background:#1e3a8a;">Save Contact &amp; Recovery Emails &rarr;</button></div>
+    </form>
+  </div>
+  <div class="card" style="border-top:4px solid #7c3aed;">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+      <div><h3 style="margin:0;color:#6d28d9;font-size:1.02rem;">🛡️ Security Secret Question &amp; Answer</h3><p style="margin:3px 0 0;font-size:.8rem;color:#475569;">Set a personal recovery question and answer tied to your email recovery profile. Masked by default for privacy.</p></div>
+      {% if citizen.security_question %}<span class="badge" style="background:#f3e8ff;color:#6d28d9;border:1px solid #d8b4fe;">✓ Secret Q&amp;A Configured</span>{% else %}<span class="badge" style="background:#fef3c7;color:#92400e;">Not Configured Yet</span>{% endif %}
+    </div>
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="SAVE_SECURITY_QUESTION">
+      <div class="grid-2">
+        <div><label>Select Secret Question *</label><select name="security_question" required><option value="">-- Choose a Security Question --</option>{% for q_val, q_lbl in security_question_choices %}<option value="{{ q_val }}" {% if citizen.security_question == q_val %}selected{% endif %}>{{ q_lbl }}</option>{% endfor %}</select></div>
+        <div><label>Your Secret Answer (Masked by Default) *</label><div style="display:flex;gap:6px;align-items:center;"><input type="password" id="citSecretAnsInp" name="security_answer" value="{{ saved_security_answer }}" placeholder="Enter your secret answer..." required style="flex:1;"><button type="button" onclick="var i=document.getElementById(String.fromCharCode(99,105,116,83,101,99,114,101,116,65,110,115,73,110,112));var show=i.type===String.fromCharCode(112,97,115,115,119,111,114,100);i.type=show?String.fromCharCode(116,101,120,116):String.fromCharCode(112,97,115,115,119,111,114,100);this.textContent=show?String.fromCharCode(72,105,100,101):String.fromCharCode(86,105,101,119);" style="background:#f3e8ff;color:#6d28d9;border:1px solid #d8b4fe;border-radius:9px;padding:9px 12px;font-size:.78rem;font-weight:800;cursor:pointer;white-space:nowrap;">View</button></div></div>
+      </div>
+      <div class="grid-2" style="margin-top:10px;align-items:end;"><div><label>Confirm Current Portal Password *</label><input type="password" name="current_password" placeholder="Enter current password to save Q&amp;A" required></div><div style="text-align:right;"><button type="submit" class="btn" style="background:#6d28d9;">Save Secret Question &amp; Answer &rarr;</button></div></div>
+    </form>
+  </div>
+  <div class="card" style="border-top:4px solid #0f766e;">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+      <div><h3 style="margin:0;color:#0f766e;font-size:1.02rem;">🔒 Account Security &amp; Password Modification</h3><p style="margin:3px 0 0;font-size:.8rem;color:#475569;">Use 8+ characters with uppercase, lowercase, number, and special symbol.</p></div>
+      <form method="post" style="margin:0;">{% csrf_token %}<input type="hidden" name="action" value="SEND_INPLACE_RESET_OTP"><button type="submit" style="background:#fffbeb;color:#b45309;border:1.5px solid #f59e0b;padding:7px 12px;border-radius:8px;font-size:.77rem;font-weight:800;cursor:pointer;">🔑 Forgot Password? Send 6-Digit Email OTP</button></form>
+    </div>
+    {% if inplace_reset_open %}<div style="background:#fffbeb;border:1.5px solid #f59e0b;border-radius:11px;padding:14px;margin-bottom:14px;"><div style="font-weight:800;color:#92400e;font-size:.86rem;margin-bottom:8px;">📩 In-Place 6-Digit Email OTP Password Reset (Stay Signed In)</div><form method="post">{% csrf_token %}<input type="hidden" name="action" value="VERIFY_INPLACE_RESET_OTP"><div class="grid-3"><div><label>6-Digit Email OTP *</label><input name="otp_code" maxlength="6" placeholder="123456" required></div><div><label>New Strong Password *</label><input type="password" name="new_password" minlength="8" required></div><div><label>Confirm New Password *</label><input type="password" name="confirm_password" minlength="8" required></div></div><button type="submit" class="btn" style="margin-top:10px;background:#b45309;">Verify OTP &amp; Reset Password &rarr;</button></form></div>{% endif %}
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="CHANGE_CITIZEN_PASSWORD"><div class="grid-3"><div><label>Current Password *</label><input type="password" name="current_password" required></div><div><label>New Password (Min 8 chars) *</label><input type="password" name="new_password" minlength="8" required></div><div><label>Confirm New Password *</label><input type="password" name="confirm_password" minlength="8" required></div></div><button type="submit" class="btn" style="margin-top:12px;background:#0f766e;">Update Portal Password &rarr;</button></form>
+  </div>
+  <div class="card" style="border-top:4px solid var(--cit-accent);">
+    <h3 style="margin-top:0;color:var(--cit-accent);font-size:1.02rem;">🎨 Portal Appearance &amp; Theme Palette</h3><p style="font-size:.82rem;color:#475569;margin-top:0;">Choose your preferred BIOAS color theme (Default BIOAS Navy matches the official LGU palette).</p>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;"><button type="button" onclick="setCitTheme(String.fromCharCode(35,48,102,49,55,50,97),String.fromCharCode(35,49,101,51,97,56,97))" class="fpill" style="border-left:6px solid #1e3a8a;">Default BIOAS Navy</button><button type="button" onclick="setCitTheme(String.fromCharCode(35,48,54,52,101,51,98),String.fromCharCode(35,48,102,55,54,54,101))" class="fpill" style="border-left:6px solid #0f766e;">Civic Emerald Green</button><button type="button" onclick="setCitTheme(String.fromCharCode(35,49,101,49,98,52,98),String.fromCharCode(35,52,51,51,56,99,97))" class="fpill" style="border-left:6px solid #4338ca;">Royal Indigo</button><button type="button" onclick="setCitTheme(String.fromCharCode(35,49,56,49,56,49,98),String.fromCharCode(35,48,51,54,57,97,49))" class="fpill" style="border-left:6px solid #0369a1;">Slate &amp; Ocean Blue</button></div>
+  </div>
+</div>
 <div id="tabServiceDesk" class="panel">
             <div class="card" style="border-top:4px solid #0f766e;">
               <h3 style="margin:0 0 4px;color:#0f766e;font-size:1.02rem;">📨 Barangay Communication &amp; Service Desk (All 7 Governance Modules)</h3>
