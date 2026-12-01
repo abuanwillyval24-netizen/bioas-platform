@@ -62,7 +62,7 @@
         {% if citizen %}{% if citizen %}<span id="citDevBadge" style="background:#f1f5f9;color:#334155;border:1px solid #cbd5e1;padding:4px 9px;border-radius:999px;font-size:.71rem;font-weight:700;"></span>
         <button type="button" onclick="document.getElementById('citBellModal').style.display='flex'" title="All Transaction Notifications" style="position:relative;background:#eff6ff;color:#1e3a8a;border:1px solid #93c5fd;padding:4px 10px;border-radius:7px;font-size:.82rem;font-weight:800;cursor:pointer;">🔔 <span id="citBellCount" style="background:#fbbf24;color:#0f172a;padding:1px 6px;border-radius:999px;font-size:.68rem;font-weight:900;">{{ recent_certs|length|add:recent_reports|length|add:my_reservations|length|add:my_service_tickets|length }}</span></button>
         <button type="button" id="citViewBtn" onclick="toggleCitView()" style="background:#eff6ff;color:#1e3a8a;border:1px solid #93c5fd;padding:4px 10px;border-radius:7px;font-size:.73rem;font-weight:800;cursor:pointer;">Mobile View</button>
-        <a href="/citizen-home/?logout=1" style="background:#dc2626;color:#fff;padding:5px 12px;border-radius:7px;text-decoration:none;font-size:.75rem;font-weight:800;">Sign Out</a>{% else %}<a href="/login/?role=CITIZEN" style="background:#1e3a8a;color:#fff;padding:6px 13px;border-radius:7px;text-decoration:none;font-size:.76rem;font-weight:800;">&larr; Back to Unified Sign-In</a>{% endif %}{% else %}<a href="/login/?role=CITIZEN" style="background:#1e3a8a;color:#fff;padding:6px 13px;border-radius:7px;text-decoration:none;font-size:.76rem;font-weight:800;">&larr; Back to Unified Sign-In</a>{% endif %}
+        <a href="/citizen-home/?logout=1" style="background:#dc2626;color:#fff;padding:5px 12px;border-radius:7px;text-decoration:none;font-size:.75rem;font-weight:800;">Sign Out</a>{% else %}<a href="/login/?role=CITIZEN" style="background:#1e3a8a;color:#fff;padding:6px 13px;border-radius:7px;text-decoration:none;font-size:.76rem;font-weight:800;">&larr; Back to Unified Sign-In</a>{% endif %}
       </div>
     </div>
   </div>
@@ -76,7 +76,7 @@
       <button type="button" onclick="document.getElementById('citAckModal').remove()" class="btn" style="width:100%;">Close</button>
     </div>
   </div>
-  <script>(function(){var m=document.getElementById('citAckModal');if(!m)return;var k='bioas_ack_'+btoa(unescape(encodeURIComponent(m.innerText))).slice(0,48);var nav=(performance.getEntriesByType('navigation')[0]||{}).type;if(sessionStorage.getItem(k)||nav==='back_forward'){m.remove();}else{sessionStorage.setItem(k,'1');}window.addEventListener('pageshow',function(e){if(e.persisted&&document.getElementById('citAckModal'))document.getElementById('citAckModal').remove();});})();</script>
+  <script>(function(){var m=document.getElementById('citAckModal');if(!m)return;var k='bioas_ack_'+btoa(unescape(encodeURIComponent(m.innerText))).slice(0,48);var nav=(performance.getEntriesByType('navigation')[0]||{}).type;if(nav==='back_forward'){m.remove();}else{sessionStorage.setItem(k,'1');}window.addEventListener('pageshow',function(e){if(e.persisted&&document.getElementById('citAckModal'))document.getElementById('citAckModal').remove();});})();</script>
   {% endif %}
 
   {% if show_pw_session_choice %}

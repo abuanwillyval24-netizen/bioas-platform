@@ -500,62 +500,6 @@ def citizen_home(request):
                 SystemAuditLog.objects.create(barangay=cand.barangay, action_type="CITIZEN_ACCOUNT_RECOVERED", actor_name=cand.full_name, actor_role="Citizen Recovery (Email OTP)", reference_code=cand.citizen_qr_id, details="Recovered account via Email OTP.")
                 citizen, notice = cand, f"Password updated! Signed in as {cand.portal_username or cand.citizen_qr_id}."
     elif top_act == "RECOVER_VIA_SECRET_QA":
-        from django.core.cache import cache
-        r_qr = __import__("re").sub(r"[\u2010-\u2015\s]+", "-", request.POST.get("rec_qr_id", "").strip()).strip("-").upper()
-        r_un = request.POST.get("rec_username", "").strip()
-        r_sq = request.POST.get("security_question", "").strip()
-        r_sa = request.POST.get("security_answer", "").strip()
-        bf_k = f"bioas_sqa_bf:{r_qr}:{r_un.lower()}"
-        if cache.get(bf_k, 0) >= 5:
-            error = "Too many failed Secret Question attempts. Please wait 15 minutes or use Email OTP recovery."
-        else:
-            cand = CitizenProfile.objects.filter(citizen_qr_id__iexact=r_qr, portal_username__iexact=r_un).first() if (r_qr and r_un) else None
-            saved_ans = (cand.get_security_answer() if cand else "").strip()
-            if not cand or not cand.security_question or not saved_ans or cand.security_question != r_sq or saved_ans.lower() != r_sa.lower():
-                cache.set(bf_k, cache.get(bf_k, 0) + 1, 900)
-                error = "Reference Number, Username, Secret Question, or Secret Answer did not match our records."
-            else:
-                cache.delete(bf_k)
-                request.session["sqa_verified_cid"] = cand.id
-                otp_stage = "SECRET_QA_RESET"
-                notice = f"Identity verified for {cand.full_name}! Set your new strong password below."
-    elif top_act == "RESET_PASSWORD_SECRET_QA":
-        import re
-        cid_v = request.session.get("sqa_verified_cid")
-        new_pw = request.POST.get("new_password", "").strip()
-        cfm_pw = request.POST.get("confirm_password", "").strip()
-        new_em = request.POST.get("new_email", "").strip().lower()
-        cand = CitizenProfile.objects.filter(id=cid_v).first() if cid_v else None
-        if not cand:
-            error = "Recovery session expired. Please verify your Secret Question again."
-        elif new_pw != cfm_pw:
-            error, otp_stage = "New password and confirmation do not match.", "SECRET_QA_RESET"
-        elif not re.match(r"^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$", new_pw):
-            error, otp_stage = "Password must be at least 8 characters with Uppercase, Lowercase, Number & Symbol.", "SECRET_QA_RESET"
-        else:
-            cand.portal_password_hash = make_password(new_pw)
-            up_f = ["portal_password_hash"]
-            if new_em:
-                cand.email_address = new_em
-                up_f.append("email_address")
-            cand.save(update_fields=up_f)
-            request.session.pop("sqa_verified_cid", None)
-            request.session["citizen_auth_id"] = cand.id
-            citizen, notice = cand, f"Password reset via Secret Question! Signed in as {cand.portal_username or cand.citizen_qr_id}."
-    elif top_act == "RESET_PASSWORD_OTP":
-        if not request.session.get("citizen_otp_code") or request.POST.get("otp_code", "").strip() != request.session.get("citizen_otp_code"):
-            error, otp_stage = "Invalid or expired 6-digit OTP code.", "VERIFY"
-        elif not __import__("re").match(r"^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$", request.POST.get("new_password", "").strip()):
-            error, otp_stage = "Password must be at least 8 characters and include Uppercase, Lowercase, Number, and Special Character.", "VERIFY"
-        else:
-            cand = CitizenProfile.objects.filter(id=request.session.get("citizen_otp_cid")).first()
-            if cand:
-                cand.portal_password_hash = make_password(request.POST.get("new_password", "").strip())
-                cand.save(update_fields=["portal_password_hash"])
-                request.session.pop("citizen_otp_code", None)
-                request.session["citizen_auth_id"] = cand.id
-                citizen, notice = cand, f"Password updated! Signed in as {cand.portal_username or cand.citizen_qr_id}."
-    elif top_act == "RECOVER_VIA_SECRET_QA":
         import re
         from django.core.cache import cache
         r_qr = re.sub(r"[\u2010-\u2015\s]+", "-", request.POST.get("rec_qr_id", "").strip()).strip("-").upper()
