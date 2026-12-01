@@ -761,8 +761,8 @@ def command_dashboard(request):
                 if holds:
                     action_error = f"Transfer Blocked: {cit_t.full_name} has {holds} active KP Blotter hold(s) in {active_barangay.name}. Settle/clear blotter case first."
                 else:
-                    ref_s = stkt.location_or_ref or "'
-                    new_addr = next((ln.split(": ",1)[1].strip() for ln in (stkt.details or "').splitlines() if ln.startswith("New Address: ")), cit_t.residential_address)
+                    ref_s = stkt.location_or_ref or ""
+                    new_addr = next((ln.split(": ",1)[1].strip() for ln in (stkt.details or "").splitlines() if ln.startswith("New Address: ")), cit_t.residential_address)
                     dest_b = None
                     if ref_s.startswith("DEST_BRGY_ID:"):
                         did = ref_s.split("|",1)[0].replace("DEST_BRGY_ID:","').strip()
