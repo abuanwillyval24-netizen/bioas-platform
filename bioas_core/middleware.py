@@ -41,7 +41,7 @@ class RoleAccessAndIDORGuardMiddleware:
                 return redirect('/login/?role=CITIZEN')
 
         if path.startswith('/citizen-home/'):
-            is_recovery = (request.GET.get('recover') == '1') or (request.POST.get('action') in ('REQUEST_RECOVERY_OTP', 'RESET_PASSWORD_OTP'))
+            is_recovery = (request.GET.get('recover') == '1') or (request.POST.get('action') in ('REQUEST_RECOVERY_OTP', 'SEND_RECOVERY_OTP', 'RESET_PASSWORD_OTP', 'RECOVER_VIA_SECRET_QA', 'RESET_PASSWORD_SECRET_QA'))
             if not cit_id and not is_recovery:
                 return redirect('/login/?role=CITIZEN')
 
