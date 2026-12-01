@@ -120,8 +120,8 @@ def staff_login(request):
                 else:
                     otp_masked_email = _trigger_2fa(acct_key, 'CITIZEN', cand.id, cand.email_address or '', cand.full_name)
                     otp_pending, notice = True, f'New device detected. A 6-digit verification OTP has been sent to {otp_masked_email} (expires in 5 minutes).'
-        elif any(m in ua_str.lower() for m in ('mobile', 'android', 'iphone', 'ipad', 'ipod', 'windows phone')):
-            error = 'Security Policy: Barangay Official sign-in is blocked on mobile phones/tablets and restricted to approved Barangay Office Desktop/Laptop workstations only.'
+        elif request.META.get('HTTP_SEC_CH_UA_MOBILE') == '?1' or request.POST.get('desktop_hw_verified') != 'DESKTOP_VERIFIED' or any(m in ua_str.lower() for m in ('mobile', 'android', 'iphone', 'ipad', 'ipod', 'windows phone', 'armv8', 'aarch64')):
+            error = 'Security Policy: Mobile phone/tablet detected (including Chrome Desktop Site mode). Barangay Official sign-in is strictly restricted to approved Barangay Office Desktop/Laptop workstations only.'
         else:
             GENERIC_OFF_ERR = 'Invalid Barangay Official Unique Code, Username, or Password.'
             user = authenticate(request, username=username_in, password=request.POST.get('password', ''))

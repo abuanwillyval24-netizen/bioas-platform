@@ -29,7 +29,7 @@
       </form>
       <div class="recovery-row"><a href="/login/">&larr; Back to Login</a></div>
       {% else %}
-      <form method="post" onsubmit="var o=document.getElementById('loginSpinnerOverlay');if(o)o.style.display='flex';">{% csrf_token %}<input type="hidden" name="brgy" value="{% if request.GET.brgy %}{{ request.GET.brgy }}{% elif request.POST.brgy %}{{ request.POST.brgy }}{% endif %}"><input type="hidden" name="login_step" value="CREDENTIALS">
+      <form method="post" onsubmit="var o=document.getElementById('loginSpinnerOverlay');if(o)o.style.display='flex';">{% csrf_token %}<input type="hidden" name="brgy" value="{% if request.GET.brgy %}{{ request.GET.brgy }}{% elif request.POST.brgy %}{{ request.POST.brgy }}{% endif %}"><input type="hidden" name="login_step" value="CREDENTIALS"><input type="hidden" name="desktop_hw_verified" id="desktopHwVerifiedInp" value="0">
         <label>Login as *</label>
         <select name="role_type" id="roleSelector" onchange="syncRoleFields();checkMobOfficial()" style="width:100%;padding:10px 12px;border:1px solid #cbd5e1;border-radius:8px;font-size:.88rem;background:#f8fafc;">
           <option value="CITIZEN" {% if role_type == "CITIZEN" %}selected{% endif %}>Citizen (Resident Self-Service)</option>
@@ -128,5 +128,5 @@
   </div>
 </footer>
 <div style="text-align:center;padding:10px;font-size:.8rem;"><a href="/anonymous-report/" style="color:#1e3a8a;font-weight:800;text-decoration:none;">&#128737; Anonymous Community Reporting &amp; QR Event Feedback &rarr;</a></div>
-<script>function checkMobOfficial(){var r=document.getElementById('roleSelector'),b=document.getElementById('mobOffWarn');if(!r||!b)return;var isMob=/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);b.style.display=(isMob&&r.value==='OFFICIAL')?'block':'none';}document.addEventListener('DOMContentLoaded',checkMobOfficial);</script>
+<script>function detectMobileHw(){var ua=(navigator.userAgent||'')+' '+(navigator.platform||'');if(/Android|iPhone|iPad|iPod|Mobile|armv8|aarch64/i.test(ua))return true;if(navigator.userAgentData&&navigator.userAgentData.mobile)return true;if((navigator.maxTouchPoints||0)>1&&Math.min(screen.width||0,screen.height||0)<900)return true;if(Math.min(screen.width||9999,screen.height||9999)<720)return true;try{var c=document.createElement('canvas'),g=c.getContext('webgl');if(g){var d=g.getExtension('WEBGL_debug_renderer_info');if(d&&/Adreno|Mali|PowerVR|Apple GPU|Immortalis/i.test(g.getParameter(d.UNMASKED_RENDERER_WEBGL)||''))return true;}}catch(e){}return false;}function checkMobOfficial(){var r=document.getElementById('roleSelector'),b=document.getElementById('mobOffWarn'),hw=document.getElementById('desktopHwVerifiedInp'),btn=document.querySelector('form button[type=submit]');var isMob=detectMobileHw();if(hw)hw.value=isMob?'0':'DESKTOP_VERIFIED';var block=(isMob&&r&&r.value==='OFFICIAL');if(b)b.style.display=block?'block':'none';if(btn){btn.disabled=block;btn.style.opacity=block?'0.45':'1';btn.style.cursor=block?'not-allowed':'pointer';}}document.addEventListener('DOMContentLoaded',checkMobOfficial);</script>
 </body></html>
