@@ -1499,6 +1499,7 @@ def citizen_live_sync_api(request):
 @never_cache
 def citizen_account_recovery(request):
     import random, time, re, hashlib, secrets
+    from django.shortcuts import render
     from django.contrib.auth.hashers import make_password
     from django.db.models import Q
     from django.core.cache import cache
@@ -1522,7 +1523,7 @@ def citizen_account_recovery(request):
             try:
                 from django.core.mail import send_mail
                 from django.conf import settings as djs
-                send_mail(f'[{cands.barangay.name}] Account Recovery OTP: {code}', f'Accounts:{nl}{acct_txt}{nl}OTP (10 mins): {code}', getattr(djs, 'DEFAULT_FROM_EMAIL', None), [rec_email], fail_silently=False)
+                send_mail(f'[{cands.barangay.name}] Account Recovery OTP: {code}', f'Accounts:{chr(10)}{acct_txt}{chr(10)}OTP (10 mins): {code}', getattr(djs, 'DEFAULT_FROM_EMAIL', None), [rec_email], fail_silently=False)
             except Exception as me:
                 print('OTP_MAIL_ERR:', repr(me))
         notice = '6-digit OTP and account credentials sent to your email! Enter the OTP and your new password below.'
@@ -1560,3 +1561,55 @@ def citizen_account_recovery(request):
                 resp = redirect('/citizen-home/')
                 resp.set_cookie('bioas_dev_tok', dtok, max_age=7776000, httponly=True, samesite='Lax')
                 return resp
+    elif top_act == 'RECOVER_VIA_SECRET_QA':
+        r_qr = re.sub(r'[\u2010-\u2015\s]+', '-', request.POST.get('rec_qr_id', '').strip()).strip('-').upper()
+        r_un = request.POST.get('rec_username', '').strip()
+        r_sq = request.POST.get('security_question', '').strip()
+        r_sa = request.POST.get('security_answer', '').strip()
+        bf_k = f'bioas_sqa_bf:{r_qr}:{r_un.lower()}'
+        if cache.get(bf_k, 0) >= 5:
+            error = 'Too many failed Secret Question attempts. Wait 15 minutes or use Email OTP.'
+        else:
+            cand = CitizenProfile.objects.filter(citizen_qr_id__iexact=r_qr, portal_username__iexact=r_un).first() if (r_qr and r_un) else None
+            saved_a = (cand.get_security_answer() if cand else '').strip()
+            if not cand or not cand.security_question or not saved_a or cand.security_question != r_sq or saved_a.lower() != r_sa.lower():
+                cache.set(bf_k, cache.get(bf_k, 0) + 1, 900)
+                error = 'Reference Number, Username, Secret Question, or Secret Answer did not match.'
+            else:
+                cache.delete(bf_k)
+                request.session['sqa_verified_cid'] = cand.id
+                otp_stage = 'SECRET_QA_RESET'
+                notice = f'Identity verified for {cand.full_name}! Set your new strong password below.'
+    elif top_act == 'RESET_PASSWORD_SECRET_QA':
+        cid_v = request.session.get('sqa_verified_cid')
+        new_pw = request.POST.get('new_password', '').strip()
+        cfm_pw = request.POST.get('confirm_password', '').strip()
+        new_em = request.POST.get('new_email', '').strip().lower()
+        cand = CitizenProfile.objects.filter(id=cid_v).first() if cid_v else None
+        if not cand:
+            error = 'Recovery session expired. Please verify your Secret Question again.'
+        elif new_pw != cfm_pw:
+            error, otp_stage = 'Passwords do not match.', 'SECRET_QA_RESET'
+        elif not re.match(r'^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$', new_pw):
+            error, otp_stage = 'Password needs 8+ chars, Uppercase, Lowercase, Number & Symbol.', 'SECRET_QA_RESET'
+        elif new_em and CitizenProfile.objects.filter(Q(email_address__iexact=new_em)|Q(recovery_email__iexact=new_em)).exclude(id=cand.id).count() >= 5:
+            error, otp_stage = f'Email {new_em} already reached the 5-account limit.', 'SECRET_QA_RESET'
+        else:
+            cand.portal_password_hash = make_password(new_pw)
+            up_f = ['portal_password_hash']
+            if new_em:
+                cand.email_address = new_em
+                up_f.append('email_address')
+            cand.save(update_fields=up_f)
+            request.session.pop('sqa_verified_cid', None)
+            request.session['citizen_auth_id'] = cand.id
+            request.session['bioas_flash_notice'] = f'Password reset via Secret Question! Welcome back, {cand.full_name}.'
+            dtok = request.COOKIES.get('bioas_dev_tok') or secrets.token_urlsafe(32)
+            uas = request.META.get('HTTP_USER_AGENT', '')[:160]
+            dh = hashlib.sha256(f'{dtok}|{uas[:80]}'.encode('utf-8')).hexdigest()
+            TrustedLoginDevice.objects.update_or_create(account_key=f'CIT:{cand.id}', device_token_hash=dh, defaults={'device_label': uas, 'ip_prefix': 'RECOVERED'})
+            SystemAuditLog.objects.create(barangay=cand.barangay, action_type='CITIZEN_ACCOUNT_RECOVERED', actor_name=cand.full_name, actor_role='Citizen Recovery (Secret Q&A)', reference_code=cand.citizen_qr_id, details='Recovered account via Secret Question.')
+            resp = redirect('/citizen-home/')
+            resp.set_cookie('bioas_dev_tok', dtok, max_age=7776000, httponly=True, samesite='Lax')
+            return resp
+    return render(request, 'governance/account_recovery.html', {'otp_stage': otp_stage, 'notice': notice, 'error': error, 'rec_email': rec_email, 'citizen_otp_choices': request.session.get('citizen_otp_choices', []), 'security_question_choices': CitizenProfile.SECURITY_QUESTION_CHOICES})
