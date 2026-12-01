@@ -906,11 +906,11 @@ def citizen_home(request):
             from governance.models import BarangayTenant, CitizenServiceTicket
             from blotter.models import BlotterCase
             t_mode = request.POST.get("transfer_mode", "BIOAS_BRGY").strip()
-            dest_id = request.POST.get("dest_barangay_id", "').strip()
-            ext_dest = request.POST.get("external_destination", "').strip()
-            new_addr = request.POST.get("new_address", "').strip()
-            eff_date = request.POST.get("effective_date", "').strip()
-            reason = request.POST.get("transfer_reason", "').strip()
+            dest_id = request.POST.get("dest_barangay_id", "").strip()
+            ext_dest = request.POST.get("external_destination", "").strip()
+            new_addr = request.POST.get("new_address", "").strip()
+            eff_date = request.POST.get("effective_date", "").strip()
+            reason = request.POST.get("transfer_reason", "").strip()
             holds = BlotterCase.objects.filter(barangay=citizen.barangay, respondent_citizen=citizen, blocks_clearance=True).count()
             dest_brgy = BarangayTenant.objects.filter(id=dest_id, is_active=True).exclude(id=citizen.barangay_id).first() if (t_mode == "BIOAS_BRGY" and dest_id.isdigit()) else None
             if t_mode == "BIOAS_BRGY" and not dest_brgy:
