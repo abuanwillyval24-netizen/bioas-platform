@@ -67,7 +67,7 @@
     </div>
   </div>
 
-  {% if notice %}
+  {% if notice and request.method == "POST" or is_flash_notice %}
   <div id="citAckModal" style="position:fixed;inset:0;background:rgba(15,23,42,.55);backdrop-filter:blur(2px);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px;">
     <div style="background:#fff;max-width:430px;width:100%;border-radius:16px;padding:24px;box-shadow:0 24px 48px rgba(15,23,42,.28);border-top:5px solid #16a34a;text-align:center;">
       <div style="width:48px;height:48px;border-radius:50%;margin:0 auto 12px;background:#dcfce7;color:#16a34a;display:flex;align-items:center;justify-content:center;font-size:1.4rem;font-weight:900;">&#10003;</div>
@@ -80,19 +80,6 @@
   {% endif %}
 
   {% if show_pw_session_choice %}
-<div id="pwSessionChoiceModal" style="position:fixed;inset:0;background:rgba(15,23,42,.68);backdrop-filter:blur(3px);z-index:10050;display:flex;align-items:center;justify-content:center;padding:16px;">
-  <div style="background:#fff;max-width:440px;width:100%;border-radius:16px;padding:24px;box-shadow:0 24px 48px rgba(15,23,42,.32);border-top:5px solid #0f766e;text-align:center;">
-    <div style="width:50px;height:50px;border-radius:50%;margin:0 auto 12px;background:#ccfbf1;color:#0f766e;display:flex;align-items:center;justify-content:center;font-size:1.5rem;font-weight:900;">🔐</div>
-    <h3 style="margin:0 0 8px;color:#0f172a;font-size:1.08rem;">Password Updated Successfully</h3>
-    <p style="margin:0 0 18px;font-size:.85rem;color:#475569;line-height:1.5;">Your portal password has been changed. Would you like to <strong>stay signed in</strong> on this device or <strong>log out now</strong> to sign in with your new password?</p>
-    <div style="display:flex;gap:10px;">
-      <button type="button" onclick="document.getElementById(String.fromCharCode(112,119,83,101,115,115,105,111,110,67,104,111,105,99,101,77,111,100,97,108)).remove();var a=document.getElementById(String.fromCharCode(99,105,116,65,99,107,77,111,100,97,108));if(a)a.remove();" style="flex:1;background:#0f766e;color:#fff;border:0;padding:10px 14px;border-radius:9px;font-weight:800;font-size:.83rem;cursor:pointer;">✓ Stay Signed In</button>
-      <a href="/citizen-home/?logout=1" style="flex:1;background:#dc2626;color:#fff;padding:10px 14px;border-radius:9px;font-weight:800;font-size:.83rem;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;">🚪 Log Me Out</a>
-    </div>
-  </div>
-</div>
-{% endif %}
-{% if show_pw_session_choice %}
 <div id="pwSessionChoiceModal" style="position:fixed;inset:0;background:rgba(15,23,42,.68);backdrop-filter:blur(3px);z-index:10050;display:flex;align-items:center;justify-content:center;padding:16px;">
   <div style="background:#fff;max-width:440px;width:100%;border-radius:16px;padding:24px;box-shadow:0 24px 48px rgba(15,23,42,.32);border-top:5px solid #0f766e;text-align:center;">
     <div style="width:50px;height:50px;border-radius:50%;margin:0 auto 12px;background:#ccfbf1;color:#0f766e;display:flex;align-items:center;justify-content:center;font-size:1.5rem;font-weight:900;">🔐</div>
