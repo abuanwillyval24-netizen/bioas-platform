@@ -20,6 +20,7 @@
     body.mobile-sim .wrap{max-width:430px !important;overflow:visible}
     body.mobile-sim .dash-shell{flex-direction:column;overflow:visible}
     body.mobile-sim .navy-sidebar{width:100%;overflow:visible}
+    body.mobile-sim .id-card-box{position:static !important}
     body.mobile-sim .cit-main{overflow:visible;padding-right:0}
     .side-nav{display:flex;flex-direction:column;gap:6px;margin-top:12px}
     .tab-btn{width:100%;text-align:left;background:#fff;color:#1e293b;border:0;padding:10px 13px;border-radius:11px;font-size:.82rem;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:space-between;transition:all .18s ease}
@@ -342,6 +343,7 @@
       if(!btn)btn=document.querySelector('.tab-btn[onclick*="'+panelId+'"]');
       if(btn)btn.classList.add('active');
       try{sessionStorage.setItem('bioas_cit_tab',panelId);}catch(e){}
+      var cm=document.querySelector('main.cit-main');if(cm)cm.scrollTop=0;
     }
     (function(){try{var saved=sessionStorage.getItem('bioas_cit_tab');if(saved&&document.getElementById(saved)&&saved!=='tabProfile'){openCitTab(saved);}else{document.querySelectorAll('.cit-qcard').forEach(function(c){c.classList.remove('qactive');});}}catch(e){}})();
     function filterFeed(cat,btn){
