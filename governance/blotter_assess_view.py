@@ -35,7 +35,23 @@ def blotter_assess_page(request, blotter_id):
     err_msg = request.session.pop("bioas_blotter_assess_err", "")
 
     import json as _json
-    residents = list(CitizenProfile.objects.filter(barangay=brgy, is_archived=False).order_by("last_name", "first_name")[:400])
+    import re as _re
+    residents = list(CitizenProfile.objects.filter(barangay=brgy, is_archived=False).order_by("last_name", "first_name")[:500])
+    _res_by_name = {r.full_name.strip().lower(): r for r in residents}
+    _res_by_qr = {r.citizen_qr_id.strip().upper(): r for r in residents}
+    if not bc.respondent_citizen and bc.respondent_name:
+        _m1 = _res_by_name.get(bc.respondent_name.strip().lower())
+        if _m1:
+            bc.respondent_citizen = _m1
+    party_rows = [{"idx": 1, "role": "Primary Respondent", "raw_name": bc.respondent_name, "matched": bc.respondent_citizen}]
+    for _i, _ep in enumerate(bc.extra_parties_list, start=2):
+        _role = "Co-Complainant" if "CO_COMPLAINANT" in _ep.upper() else "Co-Respondent"
+        _clean = _re.sub(r"^(CO_RESPONDENT|CO_COMPLAINANT)\s*:\s*", "", _ep, flags=_re.I)
+        _qr_m = _re.search(r"\(QR:\s*([^)]+)\)", _clean, flags=_re.I)
+        _q_hit = _res_by_qr.get(_qr_m.group(1).strip().upper()) if _qr_m else None
+        _nm = _re.sub(r"\s*\(QR:[^)]*\)", "", _clean, flags=_re.I).strip()
+        _matched = _q_hit or _res_by_name.get(_nm.lower())
+        party_rows.append({"idx": _i, "role": _role, "raw_name": _nm, "matched": _matched})
     residents_json = _json.dumps([{"id": r.id, "qr": r.citizen_qr_id, "name": r.full_name, "purok": r.purok or "Unassigned", "age": r.age, "sex": r.get_sex_display(), "photo": (getattr(r, "photo_data_uri", "") or (r.photo.url if r.photo else ""))} for r in residents])
     summons_list = list(bc.summons.select_related("recipient_citizen").order_by("-created_at"))
 
@@ -70,9 +86,16 @@ def blotter_assess_page(request, blotter_id):
             h_date = request.POST.get("hearing_date", "").strip()
             h_time = request.POST.get("hearing_time", "").strip()
             venue = request.POST.get("venue", "Barangay Lupon Session Hall").strip() or "Barangay Lupon Session Hall"
-            if not bc.respondent_citizen:
-                request.session["bioas_blotter_assess_err"] = "Bind a valid Respondent 201 Profile (QR ID) before issuing Track A KP Blotter and e-Summon."
+            tagged_qrs = [q.strip().upper() for q in request.POST.getlist("tagged_respondent_qrs") if q.strip()]
+            if bc.respondent_citizen and bc.respondent_citizen.citizen_qr_id not in tagged_qrs:
+                tagged_qrs.insert(0, bc.respondent_citizen.citizen_qr_id)
+            tagged_cits = [CitizenProfile.objects.filter(barangay=brgy, citizen_qr_id=q, is_archived=False).first() for q in tagged_qrs]
+            tagged_cits = [c for c in tagged_cits if c]
+            if not tagged_cits:
+                request.session["bioas_blotter_assess_err"] = "Tag at least one verified Respondent 201 Profile before issuing Track A KP Blotter and e-Summon."
                 return redirect(request.get_full_path())
+            bc.respondent_citizen = tagged_cits
+            bc.respondent_name = tagged_cits.full_name
             if not (h_date and h_time):
                 request.session["bioas_blotter_assess_err"] = "Hearing Date and Time are required to issue the KP Form No. 9 e-Summon (Patawag)."
                 return redirect(request.get_full_path())
@@ -88,14 +111,18 @@ def blotter_assess_page(request, blotter_id):
             if notes:
                 bc.reopen_reason = f"[Scheduled for Patawag ({bc.case_number})] {notes}"
             bc.save()
-            scode = f"SUM-{timezone.now().year}-{secrets.randbelow(90000)+10000}-{secrets.token_hex(2).upper()}"
-            LuponSummonNotice.objects.create(
-                barangay=brgy, blotter_case=bc, recipient_citizen=bc.respondent_citizen,
-                summon_code=scode, party_role="RESPONDENT", hearing_date=h_date, hearing_time=h_time,
-                venue=venue, issued_by=actor_name
-            )
-            SystemAuditLog.objects.create(barangay=brgy, action_type="TRACK_A_BLT_ESUMMON", actor_name=actor_name, actor_role=actor_role, reference_code=bc.case_number, details=f"Escalated {old_no} -> {bc.case_number} & issued e-Summon {scode} ({h_date} {h_time}).")
-            request.session["bioas_blotter_assess_notice"] = f"Track A Executed: {bc.case_number} activated (Clearance Hold ON) & KP Form No. 9 e-Summon {scode} sent to Respondent and mirrored to Complainant!"
+            issued_codes = []
+            for _rc in tagged_cits:
+                scode = f"SUM-{timezone.now().year}-{secrets.randbelow(90000)+10000}-{secrets.token_hex(2).upper()}"
+                LuponSummonNotice.objects.create(
+                    barangay=brgy, blotter_case=bc, recipient_citizen=_rc,
+                    summon_code=scode, party_role="RESPONDENT", hearing_date=h_date, hearing_time=h_time,
+                    venue=venue, issued_by=actor_name
+                )
+                issued_codes.append(f"{_rc.full_name} ({scode})")
+                SystemAuditLog.objects.create(barangay=brgy, action_type="201_DEROGATORY_BLOTTER_LINKED", actor_name=actor_name, actor_role=actor_role, reference_code=_rc.citizen_qr_id, details=f"201 Tagged: Blottered by {bc.complainant_name} & Notified for KP Summon ({bc.case_number} / {scode}).")
+            SystemAuditLog.objects.create(barangay=brgy, action_type="TRACK_A_BLT_ESUMMON", actor_name=actor_name, actor_role=actor_role, reference_code=bc.case_number, details=f"Escalated {old_no} -> {bc.case_number} & issued {len(issued_codes)} e-Summon(s): " + ", ".join(issued_codes))
+            request.session["bioas_blotter_assess_notice"] = f"Track A Executed: {bc.case_number} activated, {len(issued_codes)} Respondent 201 Profile(s) tagged as Blottered & Notified for Summon!"
 
         elif act == "TRACK_B_INFORMAL_MOVE":
             bc.stage = "INFORMAL_TALK"
@@ -132,5 +159,5 @@ def blotter_assess_page(request, blotter_id):
 
     return render(request, "governance/blotter_assess.html", {
         "bc": bc, "brgy": brgy, "actor_name": actor_name, "actor_role": actor_role,
-        "notice": notice, "err_msg": err_msg, "residents": residents, "residents_json": residents_json, "comp_photo_src": ((getattr(bc.complainant_citizen, "photo_data_uri", "") or (bc.complainant_citizen.photo.url if bc.complainant_citizen and bc.complainant_citizen.photo else "")) if bc.complainant_citizen else ""), "summons_list": summons_list,
+        "notice": notice, "err_msg": err_msg, "residents": residents, "residents_json": residents_json, "comp_photo_src": ((getattr(bc.complainant_citizen, "photo_data_uri", "") or (bc.complainant_citizen.photo.url if bc.complainant_citizen and bc.complainant_citizen.photo else "")) if bc.complainant_citizen else ""), "summons_list": summons_list, "party_rows": party_rows,
     })
