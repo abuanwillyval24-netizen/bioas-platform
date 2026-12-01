@@ -823,12 +823,20 @@ def citizen_home(request):
             active_tab = "tabAccountSettings"
             import re
             cur_pw, new_pw, cfm_pw = request.POST.get("current_password",""), request.POST.get("new_password","").strip(), request.POST.get("confirm_password","").strip()
-            if not check_password(cur_pw, citizen.portal_password_hash or ""): error = "Current password is incorrect."
-            elif new_pw != cfm_pw: error = "Passwords do not match."
-            elif not re.match(r"^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$", new_pw): error = "Password needs 8+ chars, Upper, Lower, Number & Symbol."
+            if not (check_password(cur_pw, citizen.portal_password_hash or "") or check_password(cur_pw.strip(), citizen.portal_password_hash or "")):
+                error = "Current password is incorrect."
+            elif new_pw != cfm_pw:
+                error = "New password and confirmation do not match."
+            elif not re.match(r"^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$", new_pw):
+                error = "Password needs 8+ chars, Uppercase, Lowercase, Number & Symbol."
+            elif check_password(new_pw, citizen.portal_password_hash or ""):
+                error = "New password must be different from your current password."
             else:
-                citizen.portal_password_hash = make_password(new_pw); citizen.save(update_fields=["portal_password_hash"])
-                request.session["show_pw_session_choice"] = True; notice = "Portal password updated!"
+                citizen.portal_password_hash = make_password(new_pw)
+                citizen.save(update_fields=["portal_password_hash"])
+                SystemAuditLog.objects.create(barangay=citizen.barangay, action_type="CITIZEN_PASSWORD_CHANGED", actor_name=citizen.full_name, actor_role="Citizen Portal", reference_code=citizen.citizen_qr_id, details="Citizen updated portal password in Account Settings.")
+                request.session["show_pw_session_choice"] = True
+                notice = "Portal password updated successfully!"
         elif act == "POST_ADV_COMMENT":
             from governance.models import BarangayBlastAdvisory, BarangayAdvisoryComment
             adv = BarangayBlastAdvisory.objects.filter(id=request.POST.get("advisory_id"), barangay=citizen.barangay).first()
