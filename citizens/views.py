@@ -761,14 +761,18 @@ def citizen_home(request):
                 adv.liked_citizen_ids = ",".join(ids)
                 adv.save(update_fields=["liked_citizen_ids"])
         elif act == "UPDATE_ACCOUNT_CONTACT":
+            active_tab = "tabAccountSettings"
             from django.db.models import Q
-            from audit_analytics.models import SystemAuditLog
             cur_pw = request.POST.get("current_password", "")
             new_em = request.POST.get("email_address", "").strip().lower()
             new_rec = request.POST.get("recovery_email", "").strip().lower()
             new_mob = request.POST.get("mobile_number", "").strip()
-            if not check_password(cur_pw, citizen.portal_password_hash or ""): error = "Current password is incorrect."
-            elif not new_em: error = "Primary Email Address is required."
+            if not (check_password(cur_pw, citizen.portal_password_hash or "") or check_password(cur_pw.strip(), citizen.portal_password_hash or "")):
+                error = "Current portal password is incorrect."
+            elif not new_em:
+                error = "Primary Email Address is required."
+            elif new_rec and new_rec == new_em:
+                error = "Backup Recovery Email must be different from your Primary Email Address."
             else:
                 pri_cnt = CitizenProfile.objects.filter(Q(email_address__iexact=new_em)|Q(recovery_email__iexact=new_em)).exclude(id=citizen.id).count()
                 rec_cnt = CitizenProfile.objects.filter(Q(email_address__iexact=new_rec)|Q(recovery_email__iexact=new_rec)).exclude(id=citizen.id).count() if new_rec else 0
