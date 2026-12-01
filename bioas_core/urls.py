@@ -11,7 +11,7 @@ from governance.template_studio import template_studio_page
 from governance.supervisory_auth import supervisory_login, activate_official_invite, download_inter_tier_vault
 from governance.portal_info import portal_info
 from governance.staff_turnover import staff_roster_and_turnover, approve_staff_account, download_term_archive
-from citizens.views import citizen_portal, citizen_home, approve_citizen, review_citizen_photo, update_report_status, citizen_docs_repository, citizen_201_inspect, citizen_proof_pdf, citizen_live_sync_api, citizen_account_recovery
+from citizens.views import citizen_portal, citizen_home, approve_citizen, review_citizen_photo, update_report_status, citizen_docs_repository, citizen_201_inspect, citizen_proof_pdf, citizen_live_sync_api, citizen_account_recovery, citizen_reveal_secret_answer_api
 from documents.views import issue_certificate_counter, print_certificate
 from treasury.views import export_treasury_excel, issue_or_and_unlock
 
@@ -32,6 +32,7 @@ urlpatterns = [
     path("anonymous-report/", public_anonymous_report, name="public_anonymous_report"),
     path('recover-account/', citizen_account_recovery, name='citizen_account_recovery'),
     path("citizen-home/", citizen_home, name="citizen_home"),
+    path("citizen/api/reveal-secret-answer/", citizen_reveal_secret_answer_api, name="citizen_reveal_secret_answer_api"),
     path("citizen/api/live-sync/", citizen_live_sync_api, name="citizen_live_sync_api"),
     path("sk-portal/", sk_portal, name="sk_portal"),
     path("citizen-docs/<str:qr_id>/", citizen_docs_repository, name="citizen_docs_repository"),

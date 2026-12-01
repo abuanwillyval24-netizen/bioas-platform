@@ -786,7 +786,7 @@ def citizen_home(request):
             else:
                 citizen.security_question = sq; citizen.set_security_answer(sa)
                 citizen.save(update_fields=["security_question", "security_answer_encrypted"])
-                notice = "Secret Question & Masked Answer saved!"
+                notice, active_tab = "Secret Question & Masked Answer saved!", "tabAccountSettings"
         elif act == "SEND_INPLACE_RESET_OTP":
             import random
             ems = list({x for x in [citizen.email_address, citizen.recovery_email] if x})
@@ -1615,3 +1615,17 @@ def citizen_account_recovery(request):
             resp.set_cookie('bioas_dev_tok', dtok, max_age=7776000, httponly=True, samesite='Lax')
             return resp
     return render(request, 'governance/account_recovery.html', {'otp_stage': otp_stage, 'notice': notice, 'error': error, 'rec_email': rec_email, 'citizen_otp_choices': request.session.get('citizen_otp_choices', []), 'security_question_choices': CitizenProfile.SECURITY_QUESTION_CHOICES})
+
+
+@never_cache
+def citizen_reveal_secret_answer_api(request):
+    from django.http import JsonResponse
+    from django.contrib.auth.hashers import check_password
+    cid = request.session.get('citizen_auth_id')
+    if request.method != 'POST' or not cid:
+        return JsonResponse({'ok': False, 'error': 'Unauthorized.'}, status=403)
+    cit = CitizenProfile.objects.filter(id=cid).first()
+    pw = (request.POST.get('password') or '')
+    if not cit or not check_password(pw, cit.portal_password_hash or ''):
+        return JsonResponse({'ok': False, 'error': 'Incorrect portal password.'})
+    return JsonResponse({'ok': True, 'answer': cit.get_security_answer() or ''})
