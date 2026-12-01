@@ -1533,7 +1533,7 @@ def citizen_account_recovery(request):
     from governance.models import TrustedLoginDevice
     from audit_analytics.models import SystemAuditLog
     _rn = request.session.pop('rec_flash_notice', '')
-    otp_stage, notice, error = ('VERIFY' if (request.method == 'GET' and request.session.get('citizen_otp_code') and time.time() < request.session.get('citizen_otp_expires', 0)) else ('SECRET_QA_RESET' if (request.method == 'GET' and request.session.get('sqa_verified_cid')) else '')), _rn, ''
+    otp_stage, notice, error = ('VERIFY' if (request.method == 'GET' and (request.session.get('citizen_otp_code') or request.session.get('citizen_otp_pending')) and time.time() < request.session.get('citizen_otp_expires', 0)) else ('SECRET_QA_RESET' if (request.method == 'GET' and request.session.get('sqa_verified_cid')) else '')), _rn, ''
     rec_email = (request.POST.get('rec_email') or '').strip()
     top_act = request.POST.get('action') if request.method == 'POST' else ''
     if top_act == 'SEND_RECOVERY_OTP':
@@ -1554,6 +1554,8 @@ def citizen_account_recovery(request):
                 send_mail(f'[{cands[0].barangay.name}] Account Recovery OTP: {code}', f'Accounts:{chr(10)}{acct_txt}{chr(10)}OTP (10 mins): {code}', getattr(djs, 'DEFAULT_FROM_EMAIL', None), [rec_email], fail_silently=False)
             except Exception as me:
                 print('OTP_MAIL_ERR:', repr(me))
+        request.session['citizen_otp_pending'] = True
+        request.session['citizen_otp_expires'] = int(time.time()) + 600
         request.session['rec_flash_notice'] = '6-digit OTP and account credentials sent to your email! Enter the OTP and your new password below.'
         return redirect('/recover-account/')
     elif top_act == 'RESET_PASSWORD_OTP':
@@ -1582,7 +1584,7 @@ def citizen_account_recovery(request):
             else:
                 cand.portal_password_hash = make_password(new_pw)
                 cand.save(update_fields=['portal_password_hash'])
-                for k in ('citizen_otp_code','citizen_otp_cids','citizen_otp_choices','citizen_otp_expires','citizen_otp_attempts'): request.session.pop(k, None)
+                for k in ('citizen_otp_code','citizen_otp_cids','citizen_otp_choices','citizen_otp_expires','citizen_otp_attempts','citizen_otp_pending'): request.session.pop(k, None)
                 request.session['bioas_flash_notice'] = f'Account recovered and password updated! Welcome back, {cand.full_name}.'
                 dtok = request.COOKIES.get('bioas_dev_tok') or secrets.token_urlsafe(32)
                 uas = request.META.get('HTTP_USER_AGENT', '')[:160]
