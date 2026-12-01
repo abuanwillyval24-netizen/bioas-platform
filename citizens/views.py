@@ -463,7 +463,7 @@ def citizen_home(request):
             try:
                 from django.core.mail import send_mail
                 from django.conf import settings as djs
-                send_mail(f"[{cands.barangay.name}] Account Recovery OTP: {code}", f"Accounts:{chr(10)}{acct_txt}{chr(10)}OTP (10 mins): {code}", getattr(djs, "DEFAULT_FROM_EMAIL", None), [rec_email], fail_silently=False)
+                send_mail(f"[{cands[0].barangay.name}] Account Recovery OTP: {code}", f"Accounts:{chr(10)}{acct_txt}{chr(10)}OTP (10 mins): {code}", getattr(djs, "DEFAULT_FROM_EMAIL", None), [rec_email], fail_silently=False)
             except Exception as me:
                 print("OTP_MAIL_ERR:", repr(me))
         notice = "6-digit OTP and account credentials sent to your email! Enter the OTP and your new password below."
@@ -1519,11 +1519,11 @@ def citizen_account_recovery(request):
             request.session['citizen_otp_choices'] = [{'qr': c.citizen_qr_id, 'user': c.portal_username or '', 'name': c.full_name} for c in cands]
             request.session['citizen_otp_expires'] = int(time.time()) + 600
             request.session['citizen_otp_attempts'] = 0
-            acct_txt = nl.join(f'- {c.full_name} | Ref: {c.citizen_qr_id} | User: {c.portal_username}' for c in cands)
+            acct_txt = chr(10).join(f'- {c.full_name} | Ref: {c.citizen_qr_id} | User: {c.portal_username}' for c in cands)
             try:
                 from django.core.mail import send_mail
                 from django.conf import settings as djs
-                send_mail(f'[{cands.barangay.name}] Account Recovery OTP: {code}', f'Accounts:{chr(10)}{acct_txt}{chr(10)}OTP (10 mins): {code}', getattr(djs, 'DEFAULT_FROM_EMAIL', None), [rec_email], fail_silently=False)
+                send_mail(f'[{cands[0].barangay.name}] Account Recovery OTP: {code}', f'Accounts:{chr(10)}{acct_txt}{chr(10)}OTP (10 mins): {code}', getattr(djs, 'DEFAULT_FROM_EMAIL', None), [rec_email], fail_silently=False)
             except Exception as me:
                 print('OTP_MAIL_ERR:', repr(me))
         notice = '6-digit OTP and account credentials sent to your email! Enter the OTP and your new password below.'
