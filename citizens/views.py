@@ -936,10 +936,14 @@ def citizen_home(request):
             if not bc_iv or not ans:
                 error = "Please write your detailed statement before submitting your interview response."
             else:
+                import re as _re
                 ts = timezone.localtime().strftime("%b %d, %Y %I:%M %p")
-                if ans not in (bc_iv.narrative_summary or ""):
-                    bc_iv.narrative_summary = (bc_iv.narrative_summary or "") + f"\n\n[Complainant Interview Statement — {citizen.full_name} ({ts})]:\n{ans}"
-                bc_iv.reopen_reason = f"[Interview Statement Submitted ({ts})] {ans[:180]}"
+                existing_ns = bc_iv.narrative_summary or ""
+                rev_num = len(_re.findall(r"\[Complainant Interview Statement", existing_ns)) + 1
+                rev_lbl = "Original Statement" if rev_num == 1 else f"Amended Revision #{rev_num}"
+                if not existing_ns.endswith(ans):
+                    bc_iv.narrative_summary = existing_ns + f"\n\n[Complainant Interview Statement — Revision #{rev_num} ({rev_lbl}) • {citizen.full_name} ({ts})]:\n{ans}"
+                bc_iv.reopen_reason = f"[Interview Statement Submitted — Rev #{rev_num} ({ts})] {ans}"
                 bc_iv.save()
                 SystemAuditLog.objects.create(barangay=citizen.barangay, action_type="BLOTTER_INTERVIEW_REPLIED", actor_name=citizen.full_name, actor_role="Citizen Portal", reference_code=bc_iv.case_number, details=f"Submitted detailed interview statement for {bc_iv.case_number}.")
                 notice = f"Your detailed interview statement for {bc_iv.case_number} has been sent directly to the Barangay Assessing Officer!"

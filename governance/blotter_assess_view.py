@@ -144,5 +144,5 @@ def blotter_assess_page(request, blotter_id):
 
     return render(request, "governance/blotter_assess.html", {
         "bc": bc, "brgy": brgy, "actor_name": actor_name, "actor_role": actor_role,
-        "notice": notice, "err_msg": err_msg, "residents": residents, "residents_json": residents_json, "comp_photo_src": ((getattr(bc.complainant_citizen, "photo_data_uri", "") or (bc.complainant_citizen.photo.url if bc.complainant_citizen and bc.complainant_citizen.photo else "")) if bc.complainant_citizen else ""), "summons_list": summons_list, "party_rows": party_rows,
+        "notice": notice, "err_msg": err_msg, "residents": residents, "residents_json": residents_json, "comp_photo_src": ((getattr(bc.complainant_citizen, "photo_data_uri", "") or (bc.complainant_citizen.photo.url if bc.complainant_citizen and bc.complainant_citizen.photo else "")) if bc.complainant_citizen else ""), "summons_list": summons_list, "party_rows": party_rows, "stmt_revisions_json": _json.dumps([{"rev": i+1, "header": m.group(1), "body": m.group(2).strip()} for i, m in enumerate(_re.finditer(r"\[(Complainant Interview Statement[^\]]+)\]:\s*(.*?)(?=\n\n\[|$)", bc.clean_narrative or "", flags=_re.S))]),
     })
