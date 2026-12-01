@@ -37,7 +37,7 @@
         </select>
         <label id="refCodeLabel">{% if role_type == "CITIZEN" %}System-Generated Reference Number *{% else %}Unique Official Code{% endif %}</label>
         <input name="ref_code" id="refCodeInput" autocapitalize="characters" autocorrect="off" spellcheck="false" value="{{ ref_code }}" placeholder="{% if role_type == 'CITIZEN' %}e.g., NUE-CAB-LAG-2026-00201{% else %}e.g., OFF-CAB-LAG-2026-0001{% endif %}" {% if role_type == "CITIZEN" %}required{% endif %}>
-        <label id="userLoginLabel">{% if role_type == "CITIZEN" %}Portal Username or Mobile Number *{% else %}Username *{% endif %}</label><input id="userLoginInput" name="username" value="{{ username_in }}" placeholder="{% if role_type == 'CITIZEN' %}Enter username or 09XX-XXX-XXXX{% else %}Enter username{% endif %}" autocapitalize="none" autocorrect="off" spellcheck="false" required autofocus>
+        <label>Username *</label><input name="username" value="{{ username_in }}" placeholder="Enter username" autocapitalize="none" autocorrect="off" spellcheck="false" required autofocus>
         <label>Password *</label><div style="position:relative;"><input id="loginPassInp" type="password" name="password" placeholder="Enter password" style="padding-right:42px;" required><button type="button" aria-label="Show or hide password" onclick="var i=document.getElementById('loginPassInp');i.type=i.type==='password'?'text':'password';this.textContent=i.type==='password'?'👁':'🙈';" style="position:absolute;right:8px;top:50%;transform:translateY(-50%);width:auto;margin:0;padding:4px 7px;background:transparent;color:#475569;border:0;font-size:1rem;cursor:pointer;">👁</button></div>
         <button type="submit">Sign In &rarr;</button>
       </form>
