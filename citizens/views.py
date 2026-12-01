@@ -799,6 +799,7 @@ def citizen_home(request):
                 citizen.save(update_fields=up_sq)
                 notice = "Secret Question & Masked Answer saved to your account profile!"
         elif act == "SEND_INPLACE_RESET_OTP":
+            active_tab = "tabAccountSettings"
             import random
             ems = list({x for x in [citizen.email_address, citizen.recovery_email] if x})
             if not ems: error = "No email or recovery email is linked to your account yet."
@@ -812,6 +813,7 @@ def citizen_home(request):
                 except Exception as me: print("OTP_ERR:", repr(me))
                 notice = f"6-digit OTP sent to {chr(44).join(ems)}. Enter it in Account Settings below."
         elif act == "VERIFY_INPLACE_RESET_OTP":
+            active_tab = "tabAccountSettings"
             import re
             if not request.session.get("inplace_reset_otp") or request.POST.get("otp_code","").strip()!=request.session.get("inplace_reset_otp"): request.session["inplace_reset_open"]=True; error="Invalid 6-digit OTP."
             elif request.POST.get("new_password","").strip()!=request.POST.get("confirm_password","").strip(): request.session["inplace_reset_open"]=True; error="Passwords do not match."
