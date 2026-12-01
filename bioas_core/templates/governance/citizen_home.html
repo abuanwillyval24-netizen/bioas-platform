@@ -111,7 +111,7 @@
       <div class="card" style="max-width:460px;margin:20px auto;border-top:5px solid #1e3a8a;">
         <h3 style="margin-top:0;color:#1e3a8a;">Account Recovery &amp; Password Reset</h3>
         <form method="post">{% csrf_token %}<input type="hidden" name="action" value="RESET_PASSWORD_OTP">
-          <label>6-Digit OTP Sent to Your Email *</label><input name="otp_code" maxlength="6" required><label style="margin-top:10px;">Citizen Reference ID or Username (Required if family shares email)</label><input name="target_ref_or_user" placeholder="e.g., NUE-CAB-LAG-2026-00222-9067 or username">
+          <label>6-Digit OTP Sent to Your Email *</label><input name="otp_code" maxlength="6" required>{% if citizen_otp_choices|length > 1 %}<label style="margin-top:10px;">Select Which Family Account to Reset *</label><select name="target_ref_or_user" required><option value="">-- Choose Your Account --</option>{% for ch in citizen_otp_choices %}<option value="{{ ch.qr }}">{{ ch.name }} ({{ ch.qr }} &bull; {{ ch.user }})</option>{% endfor %}</select>{% else %}<label style="margin-top:10px;">Citizen Reference ID or Username (Optional if single account)</label><input name="target_ref_or_user" placeholder="e.g., NUE-CAB-LAG-2026-00222-9067 or username">{% endif %}
           <label style="margin-top:10px;">New Password *</label><input type="password" name="new_password" minlength="8" required>
           <button type="submit" class="btn" style="width:100%;margin-top:14px;">Reset Password &amp; Sign In &rarr;</button>
         </form>

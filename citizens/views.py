@@ -431,7 +431,7 @@ def citizen_home(request):
     login_username = (request.POST.get("portal_username") or "").strip().lower()
     rec_qr_id = (request.POST.get("rec_qr_id") or "").strip().upper()
     rec_email = (request.POST.get("rec_email") or "").strip()
-    otp_stage, notice, error, citizen = "", "", "", None
+    otp_stage, notice, error, citizen = "", request.session.pop("bioas_flash_notice", ""), "", None
     if request.session.get("citizen_auth_id") and not request.GET.get("logout"):
         citizen = CitizenProfile.objects.select_related("barangay", "household").filter(id=request.session["citizen_auth_id"]).first()
         for k in list(request.session.keys()):
@@ -455,16 +455,17 @@ def citizen_home(request):
             code = str(random.randint(100000, 999999))
             request.session["citizen_otp_code"] = code
             request.session["citizen_otp_cids"] = [c.id for c in cands]
+            request.session["citizen_otp_choices"] = [{"qr": c.citizen_qr_id, "user": c.portal_username or "", "name": c.full_name} for c in cands]
             request.session["citizen_otp_expires"] = int(time.time()) + 600
             request.session["citizen_otp_attempts"] = 0
             acct_txt = chr(10).join(f"- {c.full_name} | Ref: {c.citizen_qr_id} | User: {c.portal_username}" for c in cands)
             try:
                 from django.core.mail import send_mail
                 from django.conf import settings as djs
-                send_mail(f"[{cands[0].barangay.name}] Account Recovery OTP: {code}", f"Accounts:{chr(10)}{acct_txt}{chr(10)}OTP (10 mins): {code}", getattr(djs, "DEFAULT_FROM_EMAIL", None), [rec_email], fail_silently=False)
+                send_mail(f"[{cands.barangay.name}] Account Recovery OTP: {code}", f"Accounts:{chr(10)}{acct_txt}{chr(10)}OTP (10 mins): {code}", getattr(djs, "DEFAULT_FROM_EMAIL", None), [rec_email], fail_silently=False)
             except Exception as me:
                 print("OTP_MAIL_ERR:", repr(me))
-        notice = "If an account matches that email, your Reference ID, Username, and 6-digit OTP were sent."
+        notice = "6-digit OTP and account credentials sent to your email! Enter the OTP and your new password below."
     elif top_act == "RESET_PASSWORD_OTP":
         import time, re, hashlib, secrets
         from governance.models import TrustedLoginDevice
@@ -475,9 +476,9 @@ def citizen_home(request):
         t_ref = re.sub(r"[\u2010-\u2015\s]+", "-", request.POST.get("target_ref_or_user", "").strip()).strip("-").upper()
         new_pw = request.POST.get("new_password", "").strip()
         if not request.session.get("citizen_otp_code") or time.time() > exp_t:
-            error = "Your 6-digit OTP expired (10-minute limit). Please request a new OTP."
+            error, otp_stage = "Your 6-digit OTP expired (10-minute limit). Please request a new OTP.", "VERIFY"
         elif att_n >= 5:
-            error = "Maximum 5 OTP attempts exceeded. Please request a new OTP."
+            error, otp_stage = "Maximum 5 OTP attempts exceeded. Please request a new OTP.", "VERIFY"
         elif request.POST.get("otp_code", "").strip() != request.session.get("citizen_otp_code"):
             request.session["citizen_otp_attempts"] = att_n + 1
             error, otp_stage = f"Invalid 6-digit OTP ({4 - att_n} attempt(s) left).", "VERIFY"
@@ -487,18 +488,21 @@ def citizen_home(request):
             qs_c = CitizenProfile.objects.filter(id__in=cids)
             cand = (qs_c.filter(citizen_qr_id__iexact=t_ref).first() or qs_c.filter(portal_username__iexact=t_ref).first()) if t_ref else (qs_c.first() if qs_c.count() == 1 else None)
             if not cand:
-                error, otp_stage = "Multiple accounts share this email. Enter your Citizen Reference ID or Username.", "VERIFY"
+                error, otp_stage = "Please select or enter which Citizen Account you are resetting.", "VERIFY"
             else:
                 cand.portal_password_hash = make_password(new_pw)
                 cand.save(update_fields=["portal_password_hash"])
-                for k in ("citizen_otp_code","citizen_otp_cids","citizen_otp_expires","citizen_otp_attempts"): request.session.pop(k, None)
+                for k in ("citizen_otp_code","citizen_otp_cids","citizen_otp_choices","citizen_otp_expires","citizen_otp_attempts"): request.session.pop(k, None)
                 request.session["citizen_auth_id"] = cand.id
+                request.session["bioas_flash_notice"] = f"Account recovered & password updated! Welcome back, {cand.full_name} ({cand.portal_username or cand.citizen_qr_id})."
                 dtok = request.COOKIES.get("bioas_dev_tok") or secrets.token_urlsafe(32)
                 uas = request.META.get("HTTP_USER_AGENT", "")[:160]
                 dh = hashlib.sha256(f"{dtok}|{uas[:80]}".encode("utf-8")).hexdigest()
                 TrustedLoginDevice.objects.update_or_create(account_key=f"CIT:{cand.id}", device_token_hash=dh, defaults={"device_label": uas, "ip_prefix": "RECOVERED"})
                 SystemAuditLog.objects.create(barangay=cand.barangay, action_type="CITIZEN_ACCOUNT_RECOVERED", actor_name=cand.full_name, actor_role="Citizen Recovery (Email OTP)", reference_code=cand.citizen_qr_id, details="Recovered account via Email OTP.")
-                citizen, notice = cand, f"Password updated! Signed in as {cand.portal_username or cand.citizen_qr_id}."
+                resp = redirect("/citizen-home/")
+                resp.set_cookie("bioas_dev_tok", dtok, max_age=7776000, httponly=True, samesite="Lax")
+                return resp
     elif top_act == "RECOVER_VIA_SECRET_QA":
         import re
         from django.core.cache import cache
@@ -997,7 +1001,7 @@ def citizen_home(request):
     resp = HttpResponse(tpl.render({
         "citizen": citizen, "qr_id": qr_id, "notice": notice, "error": error,
         "citizen_qr_uri": citizen_qr_uri, "family_members": family_members,
-        "recent_certs": recent_certs, "recent_reports": recent_reports, "my_blotter_cases": my_blotter_cases, "my_service_tickets": (list(__import__("governance.models", fromlist=["CitizenServiceTicket"]).CitizenServiceTicket.objects.filter(__import__("django.db.models", fromlist=["Q"]).Q(citizen=citizen) | __import__("django.db.models", fromlist=["Q"]).Q(id__in=request.session.get("my_anon_ticket_ids", []))).order_by("-id")[:25]) if citizen else []), "profile_201_unlocked": bool(request.session.get("bioas_201_unlocked")), "staging_unlocked": bool(request.session.get(f"stg_unlocked_{citizen.id}")) if citizen else False, "my_summons": list(citizen.received_summons.select_related("blotter_case").all()[:15]) if citizen else [], "my_reservations": list(citizen.facility_reservations.all()[:15]) if citizen else [], "active_sk_seat": __import__("sk_youth.models", fromlist=["SKOfficialSeat"]).SKOfficialSeat.objects.filter(citizen=citizen, term_status="ACTIVE").first() if citizen else None, "social_assistance_records": next((list(m.objects.filter(citizen=citizen).order_by("-id")[:15]) for m in __import__("django.apps", fromlist=["apps"]).apps.get_models() if "Social" in m.__name__ or "Aid" in m.__name__ or "Welfare" in m.__name__), []) if citizen else [], "blast_advisories": list(__import__("governance.models", fromlist=["BarangayBlastAdvisory"]).BarangayBlastAdvisory.objects.filter(barangay=citizen.barangay, target_purok__in=["ALL", citizen.purok])[:15]) if citizen else [], "theme": (citizen.barangay.get_active_theme() if (citizen and citizen.barangay and hasattr(citizen.barangay, "get_active_theme")) else None), "cascaded_directives": list(__import__("governance.models", fromlist=["HierarchicalAnnouncement"]).HierarchicalAnnouncement.objects.filter(cascade_to_citizens=True)[:10]) if citizen else [], "login_username": login_username, "rec_qr_id": rec_qr_id, "rec_email": rec_email, "otp_stage": otp_stage, "security_question_choices": CitizenProfile.SECURITY_QUESTION_CHOICES, "saved_security_answer": (citizen.get_security_answer() if citizen else ""), "recovery_email_usage_count": (CitizenProfile.objects.filter(__import__("django.db.models",fromlist=["Q"]).Q(email_address__iexact=citizen.recovery_email)|__import__("django.db.models",fromlist=["Q"]).Q(recovery_email__iexact=citizen.recovery_email)).count() if (citizen and citizen.recovery_email) else 0), "inplace_reset_open": bool(request.session.pop("inplace_reset_open", False)), "show_pw_session_choice": bool(request.session.pop("show_pw_session_choice", False)),
+        "recent_certs": recent_certs, "recent_reports": recent_reports, "my_blotter_cases": my_blotter_cases, "my_service_tickets": (list(__import__("governance.models", fromlist=["CitizenServiceTicket"]).CitizenServiceTicket.objects.filter(__import__("django.db.models", fromlist=["Q"]).Q(citizen=citizen) | __import__("django.db.models", fromlist=["Q"]).Q(id__in=request.session.get("my_anon_ticket_ids", []))).order_by("-id")[:25]) if citizen else []), "profile_201_unlocked": bool(request.session.get("bioas_201_unlocked")), "staging_unlocked": bool(request.session.get(f"stg_unlocked_{citizen.id}")) if citizen else False, "my_summons": list(citizen.received_summons.select_related("blotter_case").all()[:15]) if citizen else [], "my_reservations": list(citizen.facility_reservations.all()[:15]) if citizen else [], "active_sk_seat": __import__("sk_youth.models", fromlist=["SKOfficialSeat"]).SKOfficialSeat.objects.filter(citizen=citizen, term_status="ACTIVE").first() if citizen else None, "social_assistance_records": next((list(m.objects.filter(citizen=citizen).order_by("-id")[:15]) for m in __import__("django.apps", fromlist=["apps"]).apps.get_models() if "Social" in m.__name__ or "Aid" in m.__name__ or "Welfare" in m.__name__), []) if citizen else [], "blast_advisories": list(__import__("governance.models", fromlist=["BarangayBlastAdvisory"]).BarangayBlastAdvisory.objects.filter(barangay=citizen.barangay, target_purok__in=["ALL", citizen.purok])[:15]) if citizen else [], "theme": (citizen.barangay.get_active_theme() if (citizen and citizen.barangay and hasattr(citizen.barangay, "get_active_theme")) else None), "cascaded_directives": list(__import__("governance.models", fromlist=["HierarchicalAnnouncement"]).HierarchicalAnnouncement.objects.filter(cascade_to_citizens=True)[:10]) if citizen else [], "login_username": login_username, "rec_qr_id": rec_qr_id, "rec_email": rec_email, "otp_stage": otp_stage, "citizen_otp_choices": request.session.get("citizen_otp_choices", []), "security_question_choices": CitizenProfile.SECURITY_QUESTION_CHOICES, "saved_security_answer": (citizen.get_security_answer() if citizen else ""), "recovery_email_usage_count": (CitizenProfile.objects.filter(__import__("django.db.models",fromlist=["Q"]).Q(email_address__iexact=citizen.recovery_email)|__import__("django.db.models",fromlist=["Q"]).Q(recovery_email__iexact=citizen.recovery_email)).count() if (citizen and citizen.recovery_email) else 0), "inplace_reset_open": bool(request.session.pop("inplace_reset_open", False)), "show_pw_session_choice": bool(request.session.pop("show_pw_session_choice", False)),
     }, request))
     resp["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
     resp["Pragma"] = "no-cache"
