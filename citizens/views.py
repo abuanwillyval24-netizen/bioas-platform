@@ -1505,7 +1505,8 @@ def citizen_account_recovery(request):
     from django.core.cache import cache
     from governance.models import TrustedLoginDevice
     from audit_analytics.models import SystemAuditLog
-    otp_stage, notice, error = '', '', ''
+    _rn = request.session.pop('rec_flash_notice', '')
+    otp_stage, notice, error = ('VERIFY' if (request.method == 'GET' and request.session.get('citizen_otp_code') and time.time() < request.session.get('citizen_otp_expires', 0)) else ('SECRET_QA_RESET' if (request.method == 'GET' and request.session.get('sqa_verified_cid')) else '')), _rn, ''
     rec_email = (request.POST.get('rec_email') or '').strip()
     top_act = request.POST.get('action') if request.method == 'POST' else ''
     if top_act == 'SEND_RECOVERY_OTP':
@@ -1526,7 +1527,8 @@ def citizen_account_recovery(request):
                 send_mail(f'[{cands[0].barangay.name}] Account Recovery OTP: {code}', f'Accounts:{chr(10)}{acct_txt}{chr(10)}OTP (10 mins): {code}', getattr(djs, 'DEFAULT_FROM_EMAIL', None), [rec_email], fail_silently=False)
             except Exception as me:
                 print('OTP_MAIL_ERR:', repr(me))
-        notice = '6-digit OTP and account credentials sent to your email! Enter the OTP and your new password below.'
+        request.session['rec_flash_notice'] = '6-digit OTP and account credentials sent to your email! Enter the OTP and your new password below.'
+        return redirect('/recover-account/')
     elif top_act == 'RESET_PASSWORD_OTP':
         exp_t = request.session.get('citizen_otp_expires', 0)
         att_n = request.session.get('citizen_otp_attempts', 0)
@@ -1580,7 +1582,8 @@ def citizen_account_recovery(request):
                 cache.delete(bf_k)
                 request.session['sqa_verified_cid'] = cand.id
                 otp_stage = 'SECRET_QA_RESET'
-                notice = f'Identity verified for {cand.full_name}! Set your new strong password below.'
+                request.session['rec_flash_notice'] = f'Identity verified for {cand.full_name}! Set your new strong password below.'
+                return redirect('/recover-account/')
     elif top_act == 'RESET_PASSWORD_SECRET_QA':
         cid_v = request.session.get('sqa_verified_cid')
         new_pw = request.POST.get('new_password', '').strip()
