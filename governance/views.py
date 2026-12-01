@@ -116,7 +116,7 @@ def staff_login(request):
             elif not cand:
                 _rec_fail()
                 error = 'Portal Username does not match this Citizen Reference Number.'
-            elif not cand.portal_password_hash or not check_password(raw_pw, cand.portal_password_hash):
+            elif not cand.portal_password_hash or not (check_password(raw_pw, cand.portal_password_hash) or check_password(raw_pw.strip(), cand.portal_password_hash)):
                 _rec_fail()
                 error = 'Incorrect Password for this Citizen account. Check Caps/Auto-Capitalize or tap Forgot Password below.'
             else:

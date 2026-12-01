@@ -1533,7 +1533,10 @@ def citizen_account_recovery(request):
         cids = request.session.get('citizen_otp_cids') or []
         t_ref = re.sub(r'[\u2010-\u2015\s]+', '-', request.POST.get('target_ref_or_user', '').strip()).strip('-').upper()
         new_pw = request.POST.get('new_password', '').strip()
-        if not request.session.get('citizen_otp_code') or time.time() > exp_t:
+        cfm_pw = request.POST.get('confirm_password', '').strip()
+        if new_pw != cfm_pw:
+            error, otp_stage = 'New password and confirmation password do not match.', 'VERIFY'
+        elif not request.session.get('citizen_otp_code') or time.time() > exp_t:
             error, otp_stage = 'Your 6-digit OTP expired (10-minute limit). Please request a new OTP.', 'VERIFY'
         elif att_n >= 5:
             error, otp_stage = 'Maximum 5 OTP attempts exceeded. Please request a new OTP.', 'VERIFY'
