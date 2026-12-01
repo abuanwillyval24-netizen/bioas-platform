@@ -766,7 +766,7 @@ def command_dashboard(request):
                     dest_b = None
                     if ref_s.startswith("DEST_BRGY_ID:"):
                         did = ref_s.split("|",1)[0].replace("DEST_BRGY_ID:","").strip()
-                        dest_b = BarangayTenant.objects.filter(id=did, is_active=True).first() if did.isdigit() else None
+                        dest_b = BarangayTenant.objects.filter(id=did).exclude(status="SUSPENDED").first() if did.isdigit() else None
                     if dest_b:
                         old_bname = active_barangay.name
                         cit_t.barangay = dest_b
