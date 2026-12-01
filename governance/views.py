@@ -106,9 +106,16 @@ def staff_login(request):
             error = 'Security Lockout: Too many failed sign-in attempts. Please wait 15 minutes before trying again.'
         elif role_type == 'CITIZEN':
             cand = CitizenProfile.objects.filter(citizen_qr_id__iexact=ref_code, portal_username__iexact=username_in).first() if (ref_code and username_in) else None
+            if not cand and ref_code and username_in:
+                digs = ''.join(ch for ch in username_in if ch.isdigit())
+                if len(digs) >= 10:
+                    ref_c = CitizenProfile.objects.filter(citizen_qr_id__iexact=ref_code).first()
+                    c_digs = ''.join(ch for ch in (getattr(ref_c, 'mobile_number', '') or '') if ch.isdigit())
+                    if ref_c and len(c_digs) >= 10 and c_digs[-10:] == digs[-10:]:
+                        cand = ref_c
             if not cand or not cand.portal_password_hash or not check_password(request.POST.get('password', ''), cand.portal_password_hash):
                 _rec_fail()
-                error = 'Invalid Citizen Reference Number, Username, or Password.'
+                error = 'Invalid Citizen Reference Number, Username/Mobile Number, or Password.'
             else:
                 acct_key = f'CIT:{cand.id}'
                 tr = TrustedLoginDevice.objects.filter(account_key=acct_key, device_token_hash=dev_hash).first()
