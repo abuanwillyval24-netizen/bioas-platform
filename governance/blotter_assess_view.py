@@ -36,7 +36,7 @@ def blotter_assess_page(request, blotter_id):
 
     import json as _json
     import re as _re
-    residents = list(CitizenProfile.objects.filter(barangay=brgy, is_archived=False).order_by("last_name", "first_name")[:500])
+    residents = list(CitizenProfile.objects.filter(barangay=brgy, is_archived=False).order_by("last_name", "first_name")[:5000])
     _res_by_name = {r.full_name.strip().lower(): r for r in residents}
     _res_by_qr = {r.citizen_qr_id.strip().upper(): r for r in residents}
     if not bc.respondent_citizen and bc.respondent_name:
