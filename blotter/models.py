@@ -14,7 +14,9 @@ class BlotterCase(models.Model):
         ("CHILD_PROTECTION", "BCPC / Child Protection Case (Confidential)"),
     ]
     STAGE_CHOICES = [
-        ("MEDIATION_PB", "Mediation (Punong Barangay — First 15 Days)"),
+        ("FILED_INTAKE", "1. Filed — Pending Intake Assessment"),
+        ("SUMMONS_ISSUED", "2. Lupon Summons (Patawag) Issued"),
+        ("MEDIATION_PB", "3. Mediation (Punong Barangay — 15 Days)"),
         ("CONCILIATION_PANGKAT", "Conciliation (Pangkat ng Tagapagkasundo)"),
         ("ARBITRATION", "Arbitration Award"),
         ("SETTLED_AMICABLE", "Amicably Settled (Cleared)"),
