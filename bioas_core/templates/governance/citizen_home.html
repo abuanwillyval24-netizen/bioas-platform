@@ -158,9 +158,6 @@
           <nav class="side-nav">
             <div class="nav-grp-lbl">Services</div>
             <button type="button" class="tab-btn active" onclick="openCitTab('tabAdvisories',this)"><span>&#128226; Advisories &amp; Blast Feed</span><span class="badge" style="background:#1e3a8a;color:#fff;">{{ blast_advisories|length }}</span></button>
-            <button type="button" class="tab-btn" onclick="openCitTab('tabCerts',this)"><span>&#128220; Request Certificates</span><span class="badge">{{ recent_certs|length }}</span></button>
-            <button type="button" class="tab-btn" onclick="openCitTab('tabBlotter',this)"><span>⚖ File Formal Blotter</span><span class="badge" style="background:#dc2626;color:#fff;">{{ my_blotter_cases|length }}</span></button>
-            <button type="button" class="tab-btn" onclick="openCitTab('tabReports',this)"><span>&#9888; Report Concerns</span><span class="badge">{{ recent_reports|length }}</span></button>
             <button type="button" class="tab-btn" onclick="openCitTab('tabSocial',this)"><span>&#129309; My Social Assistance &amp; Programs</span><span class="badge">&bull;</span></button>
             <button type="button" class="tab-btn" onclick="openCitTab('tabReserve',this)"><span>&#127963; Reserve Facility &amp; Gear</span><span class="badge">{{ my_reservations|length }}</span></button>
             <button type="button" class="tab-btn" onclick="openCitTab('tabServiceDesk',this)"><span>📨 Service &amp; Comm Desk</span><span class="badge" style="background:#0f766e;color:#fff;">{{ my_service_tickets|length }}</span></button>
