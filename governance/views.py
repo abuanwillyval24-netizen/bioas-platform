@@ -752,7 +752,7 @@ def command_dashboard(request):
                     dev_obj.delete()
                     action_notice = f'Unapproved Workstation Rejected & Purged ({lbl_del}).'
         elif act == "EXECUTE_CITIZEN_201_TRANSFER" and active_barangay:
-            from .models import CitizenServiceTicket, BarangayTenant
+            from .models import CitizenServiceTicket
             from blotter.models import BlotterCase
             stkt = CitizenServiceTicket.objects.select_related("citizen").filter(barangay=active_barangay, id=request.POST.get("ticket_id")).first()
             if stkt and stkt.citizen:
