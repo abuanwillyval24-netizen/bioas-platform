@@ -105,10 +105,20 @@ def staff_login(request):
         elif _is_locked():
             error = 'Security Lockout: Too many failed sign-in attempts. Please wait 15 minutes before trying again.'
         elif role_type == 'CITIZEN':
-            cand = CitizenProfile.objects.filter(citizen_qr_id__iexact=ref_code, portal_username__iexact=username_in).first() if (ref_code and username_in) else None
-            if not cand or not cand.portal_password_hash or not check_password(request.POST.get('password', ''), cand.portal_password_hash):
+            ref_clean = __import__('re').sub(r'[\u2010-\u2015\s]+', '-', ref_code).strip('-').upper()
+            usr_clean = username_in.strip()
+            raw_pw = request.POST.get('password', '')
+            ref_cand = CitizenProfile.objects.filter(citizen_qr_id__iexact=ref_clean).first() if ref_clean else None
+            cand = ref_cand if (ref_cand and (ref_cand.portal_username or '').strip().lower() == usr_clean.lower()) else None
+            if not ref_cand:
                 _rec_fail()
-                error = 'Invalid Citizen Reference Number, Username, or Password.'
+                error = 'Invalid Citizen Reference Number. Please check your Barangay Citizen ID card.'
+            elif not cand:
+                _rec_fail()
+                error = 'Portal Username does not match this Citizen Reference Number.'
+            elif not cand.portal_password_hash or not check_password(raw_pw, cand.portal_password_hash):
+                _rec_fail()
+                error = 'Incorrect Password for this Citizen account. Check Caps/Auto-Capitalize or tap Forgot Password below.'
             else:
                 acct_key = f'CIT:{cand.id}'
                 tr = TrustedLoginDevice.objects.filter(account_key=acct_key, device_token_hash=dev_hash).first()
