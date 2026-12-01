@@ -937,7 +937,8 @@ def citizen_home(request):
                 error = "Please write your detailed statement before submitting your interview response."
             else:
                 ts = timezone.localtime().strftime("%b %d, %Y %I:%M %p")
-                bc_iv.narrative_summary = (bc_iv.narrative_summary or "") + f"\n\n[Complainant Interview Statement — {citizen.full_name} ({ts})]:\n{ans}"
+                if ans not in (bc_iv.narrative_summary or ""):
+                    bc_iv.narrative_summary = (bc_iv.narrative_summary or "") + f"\n\n[Complainant Interview Statement — {citizen.full_name} ({ts})]:\n{ans}"
                 bc_iv.reopen_reason = f"[Interview Statement Submitted ({ts})] {ans[:180]}"
                 bc_iv.save()
                 SystemAuditLog.objects.create(barangay=citizen.barangay, action_type="BLOTTER_INTERVIEW_REPLIED", actor_name=citizen.full_name, actor_role="Citizen Portal", reference_code=bc_iv.case_number, details=f"Submitted detailed interview statement for {bc_iv.case_number}.")
@@ -1557,7 +1558,8 @@ def citizen_live_sync_api(request):
     notif = []
     from blotter.models import BlotterCase as _BC
     for _iv in _BC.objects.filter(complainant_citizen=c, reopen_reason__startswith="[Interview Requested]").order_by("-updated_at")[:10]:
-        notif.append({"tab": "tabBlotter", "color": "#dc2626", "title": f"🗣️ Blotter Interview Requested ({_iv.case_number})", "status": "Action Required", "sub": (_iv.reopen_reason or "").replace("[Interview Requested]","").strip()[:110]})
+        _q_clean = (_iv.reopen_reason or "").replace("[Interview Requested]","").strip()
+        notif.append({"tab": "tabBlotter", "color": "#dc2626", "title": f"🗣️ Blotter Interview Requested ({_iv.case_number})", "status": "Action Required", "sub": _q_clean[:110], "bid": _iv.id, "cno": _iv.case_number, "parties": f"{_iv.complainant_name} vs. {_iv.respondent_name}", "q": _q_clean})
     for r in certs:
         notif.append({"tab": "tabCerts", "color": "#1d4ed8", "title": f"📜 {r.get_cert_type_display()} ({r.control_number})", "status": r.get_status_display(), "sub": f"Purpose: {r.purpose}"})
     for rp in reps:
