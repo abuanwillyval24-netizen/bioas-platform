@@ -70,10 +70,18 @@ class BlotterCase(models.Model):
         super().save(*args, **kwargs)
 
     @property
+    def extra_parties_text(self):
+        ns = self.narrative_summary or ""
+        if ns.startswith("[Additional Involved Parties: ") and "]" in ns:
+            return ns[29:ns.index("]")].strip()
+        return ""
+
+    @property
     def masked_title(self):
         if self.is_vawc_confidential:
             return f"{self.case_number} [SEALED VAWC / BCPC RECORD — RA 9262 CONFIDENTIAL]"
-        return f"{self.case_number} — {self.complainant_name} vs. {self.respondent_name}"
+        ex = f" (+ {self.extra_parties_text})" if self.extra_parties_text else ""
+        return f"{self.case_number} — {self.complainant_name} vs. {self.respondent_name}{ex}"
 
     def __str__(self):
         return self.masked_title
