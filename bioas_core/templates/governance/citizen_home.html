@@ -473,7 +473,9 @@
       if(!res.ok) return;
       var doc=new DOMParser().parseFromString(await res.text(),'text/html');
       var curMain=document.querySelector('main.cit-main'), newMain=doc.querySelector('main.cit-main');
-      if(curMain && newMain && curMain.innerHTML!==newMain.innerHTML){
+      var curAct=curMain?curMain.querySelector('.panel.active'):null;
+      var skipDomSwap=curAct && (curAct.id==='tabAccountSettings' || curAct.id==='tabProfile');
+      if(curMain && newMain && !skipDomSwap && curMain.innerHTML!==newMain.innerHTML){
         var actPanel=curMain.querySelector('.panel.active');
         var actId=actPanel?actPanel.id:'tabAdvisories';
         var st=curMain.scrollTop;
