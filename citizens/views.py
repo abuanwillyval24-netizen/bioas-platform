@@ -426,6 +426,7 @@ def citizen_portal(request):
 @never_cache
 def citizen_home(request):
     from django.contrib.auth.hashers import check_password, make_password
+    from audit_analytics.models import SystemAuditLog
     import random
     qr_id = (request.POST.get("qr_id") or request.GET.get("qr_id") or "").strip().upper()
     login_username = (request.POST.get("portal_username") or "").strip().lower()
