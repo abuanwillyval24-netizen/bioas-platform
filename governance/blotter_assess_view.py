@@ -33,7 +33,9 @@ def blotter_assess_page(request, blotter_id):
     notice = request.session.pop("bioas_blotter_assess_notice", "")
     err_msg = request.session.pop("bioas_blotter_assess_err", "")
 
-    residents = list(CitizenProfile.objects.filter(barangay=brgy, is_archived=False).order_by("last_name", "first_name")[:300])
+    import json as _json
+    residents = list(CitizenProfile.objects.filter(barangay=brgy, is_archived=False).order_by("last_name", "first_name")[:400])
+    residents_json = _json.dumps([{"id": r.id, "qr": r.citizen_qr_id, "name": r.full_name, "purok": r.purok or "Unassigned", "age": r.age, "sex": r.get_sex_display(), "photo": (getattr(r, "photo_data_uri", "") or (r.photo.url if r.photo else ""))} for r in residents])
     summons_list = list(bc.summons.select_related("recipient_citizen").order_by("-created_at"))
 
     if request.method == "POST":
@@ -115,5 +117,5 @@ def blotter_assess_page(request, blotter_id):
 
     return render(request, "governance/blotter_assess.html", {
         "bc": bc, "brgy": brgy, "actor_name": actor_name, "actor_role": actor_role,
-        "notice": notice, "err_msg": err_msg, "residents": residents, "summons_list": summons_list,
+        "notice": notice, "err_msg": err_msg, "residents": residents, "residents_json": residents_json, "comp_photo_src": ((getattr(bc.complainant_citizen, "photo_data_uri", "") or (bc.complainant_citizen.photo.url if bc.complainant_citizen and bc.complainant_citizen.photo else "")) if bc.complainant_citizen else ""), "summons_list": summons_list,
     })
