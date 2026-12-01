@@ -820,6 +820,7 @@ def citizen_home(request):
                 for k in ("inplace_reset_otp","inplace_reset_cid","inplace_reset_open"): request.session.pop(k,None)
                 request.session["show_pw_session_choice"] = True; notice = "Password reset via Email OTP!"
         elif act == "CHANGE_CITIZEN_PASSWORD":
+            active_tab = "tabAccountSettings"
             import re
             cur_pw, new_pw, cfm_pw = request.POST.get("current_password",""), request.POST.get("new_password","").strip(), request.POST.get("confirm_password","").strip()
             if not check_password(cur_pw, citizen.portal_password_hash or ""): error = "Current password is incorrect."
@@ -1638,3 +1639,15 @@ def citizen_reveal_secret_answer_api(request):
     if not cit:
         return JsonResponse({'ok': False, 'error': 'Session expired.'}, status=403)
     return JsonResponse({'ok': True, 'answer': cit.get_security_answer() or ''})
+
+@never_cache
+def citizen_verify_current_pw_api(request):
+    from django.http import JsonResponse
+    from django.contrib.auth.hashers import check_password
+    cid = request.session.get('citizen_auth_id')
+    if request.method != 'POST' or not cid:
+        return JsonResponse({'ok': False}, status=403)
+    cit = CitizenProfile.objects.filter(id=cid).first()
+    pw = request.POST.get('current_password') or ''
+    ok = bool(cit and pw and (check_password(pw, cit.portal_password_hash or '') or check_password(pw.strip(), cit.portal_password_hash or '')))
+    return JsonResponse({'ok': True, 'matched': ok})
