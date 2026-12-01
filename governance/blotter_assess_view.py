@@ -28,8 +28,9 @@ def blotter_assess_page(request, blotter_id):
         return HttpResponseForbidden("RA 9262 / BCPC Restricted: Confidential VAWC access required.")
 
     brgy = bc.barangay
-    actor_name = sp.full_name if sp else (request.user.get_full_name() or request.user.username)
-    actor_role = sp.get_role_display() if sp else "System Administrator"
+    sec_sp = sp or BarangayStaffProfile.objects.filter(barangay=brgy, role="SECRETARY", approval_status="ACTIVE").first()
+    actor_name = sec_sp.full_name if sec_sp else (request.user.get_full_name() or request.user.username)
+    actor_role = sec_sp.get_role_display() if sec_sp else "Barangay Secretary"
     notice = request.session.pop("bioas_blotter_assess_notice", "")
     err_msg = request.session.pop("bioas_blotter_assess_err", "")
 
@@ -54,7 +55,7 @@ def blotter_assess_page(request, blotter_id):
                 request.session["bioas_blotter_assess_err"] = "Please enter your intake interview questions for the Complainant."
             else:
                 ts = timezone.localtime().strftime("%b %d, %Y %I:%M %p")
-                bc.narrative_summary = (bc.narrative_summary or "") + f"\n\n[Barangay Intake Interview — {actor_name} ({ts})]:\n{q_txt}"
+                bc.narrative_summary = (bc.narrative_summary or "") + f"\n\n[Barangay Intake Interview — {actor_name} ({actor_role}) • {ts}]:\n{q_txt}"
                 bc.reopen_reason = f"[Interview Requested] {q_txt}"
                 bc.presiding_officer = actor_name
                 bc.save()
@@ -81,7 +82,7 @@ def blotter_assess_page(request, blotter_id):
                 if BlotterCase.objects.filter(case_number=blt_no).exclude(id=bc.id).exists():
                     blt_no = f"BLT-{timezone.now().year}-{secrets.randbelow(9000)+1000}-{secrets.token_hex(1).upper()}"
                 bc.case_number = blt_no
-                bc.narrative_summary = f"[Escalated to Formal KP Blotter from {old_no}]\n" + (bc.narrative_summary or "")
+                bc.narrative_summary = f"[Escalated to Formal KP Blotter from {old_no}]\n" + (bc.clean_narrative or "")
             bc.stage = "SUMMONS_ISSUED"
             bc.presiding_officer = actor_name
             if notes:

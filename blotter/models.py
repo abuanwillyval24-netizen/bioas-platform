@@ -77,6 +77,13 @@ class BlotterCase(models.Model):
         return ""
 
     @property
+    def clean_narrative(self):
+        ns = self.narrative_summary or ""
+        if ns.startswith("[Additional Involved Parties: ") and "]" in ns:
+            return ns[ns.index("]")+1:].lstrip("\r\n ")
+        return ns
+
+    @property
     def extra_parties_list(self):
         txt = self.extra_parties_text
         return [p.strip() for p in txt.split(",") if p.strip()] if txt else []
