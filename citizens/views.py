@@ -900,7 +900,7 @@ def citizen_home(request):
             except Exception as res_err:
                 error = str(res_err)
         elif act == "SUBMIT_MOVEOUT_TRANSFER":
-            active_tab = "tabProfile"
+            active_tab = "tabMoveOut"
             import secrets
             from django.utils import timezone
             from governance.models import BarangayTenant, CitizenServiceTicket
