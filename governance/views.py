@@ -415,6 +415,54 @@ def command_dashboard(request):
                 ex_r, ex_n = request.POST.getlist("extra_party_role[]"), request.POST.getlist("extra_party_name[]"); cc = [n.strip() for r, n in zip(ex_r, ex_n) if n.strip() and r == "CO_COMPLAINANT"]; cr = [n.strip() for r, n in zip(ex_r, ex_n) if n.strip() and r != "CO_COMPLAINANT"]; f_comp = (comp_name + (f" (+ Co-Complainants: {', '.join(cc)})" if cc else ""))[:150]; f_resp = (resp_name + (f" (+ Co-Respondents: {', '.join(cr)})" if cr else ""))[:150]; bc_new = BlotterCase.objects.create(barangay=active_barangay, case_number=c_no, category=cat, complainant_citizen=comp_cit, complainant_name=f_comp, respondent_citizen=resp_cit, respondent_name=f_resp, incident_location=loc, narrative_summary=narr, presiding_officer=actor_name)
                 SystemAuditLog.objects.create(barangay=active_barangay, action_type="BLOTTER_CASE_LOGGED", actor_name=actor_name, actor_role=actor_role, reference_code=c_no, details=f"Logged {bc_new.get_category_display()} ({c_no}): {comp_name} vs. {resp_name}.")
                 action_notice = f"Logged Blotter / Incident Case {c_no} ({comp_name} vs. {resp_name})."
+        elif act == "TRIAGE_INCIDENT_CASE" and active_barangay:
+            import secrets
+            bc_t = BlotterCase.objects.filter(barangay=active_barangay, id=request.POST.get("blotter_id")).first()
+            track = request.POST.get("triage_track", "").strip()
+            r_qr = request.POST.get("bind_respondent_qr", "").strip().upper()
+            t_note = request.POST.get("triage_notes", "").strip()
+            if bc_t and not bc_t.is_vawc_confidential:
+                if r_qr:
+                    rc_b = CitizenProfile.objects.filter(barangay=active_barangay, citizen_qr_id=r_qr, is_archived=False).first()
+                    if rc_b:
+                        bc_t.respondent_citizen, bc_t.respondent_name = rc_b, rc_b.full_name
+                if track == "TRACK_A_BLT":
+                    old_inc = bc_t.case_number
+                    blt_no = old_inc.replace("INC-", "BLT-", 1) if old_inc.startswith("INC-") else f"BLT-{timezone.now().year}-{secrets.randbelow(9000)+1000}"
+                    if BlotterCase.objects.filter(case_number=blt_no).exclude(id=bc_t.id).exists():
+                        blt_no = f"BLT-{timezone.now().year}-{secrets.randbelow(9000)+1000}-{secrets.token_hex(1).upper()}"
+                    bc_t.case_number = blt_no
+                    bc_t.stage = "SUMMONS_ISSUED"
+                    bc_t.presiding_officer = actor_name
+                    bc_t.narrative_summary = f"[Escalated to Formal KP Blotter from {old_inc}]\n" + (bc_t.narrative_summary or "")
+                    bc_t.save()
+                    SystemAuditLog.objects.create(barangay=active_barangay, action_type="INCIDENT_ESCALATED_BLT", actor_name=actor_name, actor_role=actor_role, reference_code=blt_no, details=f"Escalated {old_inc} -> {blt_no} (Track A: KP Blotter & e-Summon).")
+                    request.session["open_esummon_blt"] = blt_no
+                    request.session["open_esummon_rqr"] = (bc_t.respondent_citizen.citizen_qr_id if bc_t.respondent_citizen else "")
+                    action_notice = f"Track A Selected: {old_inc} escalated to Formal KP Blotter {blt_no} and routed to e-Summon (Patawag)."
+                elif track == "TRACK_B_INFORMAL":
+                    bc_t.stage = "INFORMAL_TALK"
+                    bc_t.presiding_officer = actor_name
+                    if t_note:
+                        bc_t.reopen_reason = f"[Moved to Informal Talk / Usapang Barangay] {t_note}"
+                    bc_t.save()
+                    SystemAuditLog.objects.create(barangay=active_barangay, action_type="INCIDENT_MOVED_INFORMAL", actor_name=actor_name, actor_role=actor_role, reference_code=bc_t.case_number, details=f"Moved {bc_t.case_number} to Informal Talk (Usapang Barangay).")
+                    action_notice = f"Track B Selected: {bc_t.case_number} moved to Informal Talk (Usapang Barangay) workspace."
+        elif act == "FINALIZE_INFORMAL_TALK" and active_barangay:
+            bc_i = BlotterCase.objects.filter(barangay=active_barangay, id=request.POST.get("blotter_id")).first()
+            outcome = request.POST.get("informal_outcome", "").strip()
+            notes = request.POST.get("informal_notes", "").strip()
+            if bc_i:
+                if outcome == "DISMISSED_INFORMAL" and not notes:
+                    action_error = "Mandatory written explanation notes are required to Dismiss / Close an Informal Talk case."
+                elif outcome in ("RESOLVED_INFORMAL", "DISMISSED_INFORMAL"):
+                    bc_i.stage = outcome
+                    bc_i.presiding_officer = actor_name
+                    lbl = "Resolved via Informal Talk (Settled)" if outcome == "RESOLVED_INFORMAL" else "Dismissed / Closed"
+                    bc_i.reopen_reason = f"[{lbl}] {notes or 'Settled amicably during Usapang Barangay.'}"
+                    bc_i.save()
+                    SystemAuditLog.objects.create(barangay=active_barangay, action_type="INFORMAL_TALK_CONCLUDED", actor_name=actor_name, actor_role=actor_role, reference_code=bc_i.case_number, details=f"{bc_i.case_number}: {lbl} — {notes}")
+                    action_notice = f"{bc_i.case_number} concluded: {lbl}."
         elif act == "UPDATE_BLOTTER_STAGE" and active_barangay:
             bc_u = BlotterCase.objects.filter(barangay=active_barangay, id=request.POST.get("blotter_id")).first()
             new_stg = request.POST.get("new_stage", "").strip()
@@ -1530,7 +1578,7 @@ def command_dashboard(request):
             _det = councilor_staff_list
         _c.detected_councilor = _det
     pending_or_certs = [c for c in certificates if c.status == "PENDING_OR"]
-    blotter_cases = BlotterCase.objects.filter(barangay=active_barangay) if active_barangay else BlotterCase.objects.none()
+    blotter_cases = BlotterCase.objects.select_related("complainant_citizen", "respondent_citizen").prefetch_related("summons").filter(barangay=active_barangay) if active_barangay else BlotterCase.objects.none()
     receipts = OfficialReceipt.objects.filter(barangay=active_barangay, is_voided=False) if active_barangay else OfficialReceipt.objects.none()
     abuloy_sheets = AbuloySheet.objects.filter(barangay=active_barangay) if active_barangay else AbuloySheet.objects.none()
     total_collections = receipts.aggregate(total=Sum("amount_paid"))["total"] or 0

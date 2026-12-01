@@ -14,8 +14,12 @@ class BlotterCase(models.Model):
         ("CHILD_PROTECTION", "BCPC / Child Protection Case (Confidential)"),
     ]
     STAGE_CHOICES = [
+        ("ASSESSING", "1. Assessing — Front-Desk Intake (INC)"),
+        ("INFORMAL_TALK", "Track B: Informal Talk (Usapang Barangay)"),
+        ("RESOLVED_INFORMAL", "Track B: Resolved via Informal Talk (Settled)"),
+        ("DISMISSED_INFORMAL", "Track B: Dismissed / Closed (With Explanation)"),
         ("FILED_INTAKE", "1. Filed — Pending Intake Assessment"),
-        ("SUMMONS_ISSUED", "2. Lupon Summons (Patawag) Issued"),
+        ("SUMMONS_ISSUED", "2. Track A: KP Blotter (BLT) — Scheduled for Patawag"),
         ("MEDIATION_PB", "3. Mediation (Punong Barangay — 15 Days)"),
         ("CONCILIATION_PANGKAT", "Conciliation (Pangkat ng Tagapagkasundo)"),
         ("ARBITRATION", "Arbitration Award"),
@@ -62,7 +66,7 @@ class BlotterCase(models.Model):
     def save(self, *args, **kwargs):
         if self.category in ("VAWC_RA9262", "CHILD_PROTECTION"):
             self.is_vawc_confidential = True
-        self.blocks_clearance = self.stage not in ("SETTLED_AMICABLE", "CLOSED_ARCHIVED")
+        self.blocks_clearance = self.stage not in ("ASSESSING", "INFORMAL_TALK", "RESOLVED_INFORMAL", "DISMISSED_INFORMAL", "SETTLED_AMICABLE", "CLOSED_ARCHIVED")
         super().save(*args, **kwargs)
 
     @property
