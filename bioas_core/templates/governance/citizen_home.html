@@ -258,6 +258,26 @@
               </form>
             </div>
             <div class="card"><h4 style="margin-top:0;">My Supporting Documents Vault ({{ citizen.repository_docs.all|length }}) <a href="/citizen-docs/{{ citizen.citizen_qr_id }}/" target="_blank" class="badge" style="float:right;text-decoration:none;background:#1e3a8a;color:#fff;">Open Shared Vault &amp; Add Docs &nearr;</a></h4><table><thead><tr><th>Document Title</th><th>Uploaded</th><th>Action</th></tr></thead><tbody>{% for d in citizen.repository_docs.all %}<tr><td><strong>{{ d.document_title|default:"Supporting Document" }}</strong></td><td>{{ d.uploaded_at|date:"M d, Y" }}</td><td><a href="/citizen-proof/{{ citizen.id }}/" target="_blank" class="badge" style="text-decoration:none;">View Master PDF &nearr;</a></td></tr>{% empty %}<tr><td colspan="3">No supporting documents uploaded yet.</td></tr>{% endfor %}</tbody></table></div></div>
+            <div class="card" style="border-top:4px solid #0369a1;margin-top:14px;">
+              <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+                <div><h3 style="margin:0;color:#0369a1;font-size:1rem;">🚚 Move-Out &amp; Inter-Barangay 201 Transfer Request</h3><p style="margin:3px 0 0;font-size:.79rem;color:#475569;">Transfer your verified 201 Master File to another BIOAS-connected Barangay or file an official Move-Out clearance.</p></div>
+                {% if active_blotter_holds_count %}<span class="badge badge-warn">⚠️ {{ active_blotter_holds_count }} Active Blotter Hold(s)</span>{% else %}<span class="badge" style="background:#dcfce7;color:#166534;">✓ Clearance Eligible (0 Holds)</span>{% endif %}
+              </div>
+              <form method="post" enctype="multipart/form-data" data-confirm-title="Confirm Move-Out / 201 Transfer Filing" data-confirm-msg="Submit this official Move-Out / Inter-Barangay 201 Transfer request to your current Barangay Office for clearance verification?">{% csrf_token %}<input type="hidden" name="action" value="SUBMIT_MOVEOUT_TRANSFER">
+                <div class="grid-2">
+                  <div><label>Transfer Destination Type *</label><select id="trfModeSel" name="transfer_mode" onchange="var b=this.value===String.fromCharCode(66,73,79,65,83,95,66,82,71,89);document.getElementById(String.fromCharCode(116,114,102,66,105,111,97,115,66,111,120)).style.display=b?String.fromCharCode(98,108,111,99,107):String.fromCharCode(110,111,110,101);document.getElementById(String.fromCharCode(116,114,102,69,120,116,66,111,120)).style.display=b?String.fromCharCode(110,111,110,101):String.fromCharCode(98,108,111,99,107);"><option value="BIOAS_BRGY">Transfer 201 to Another BIOAS Barangay</option><option value="EXTERNAL_MOVEOUT">Move-Out Outside BIOAS Network</option></select></div>
+                  <div id="trfBioasBox"><label>Destination BIOAS Barangay *</label><select name="dest_barangay_id"><option value="">-- Select Receiving Barangay --</option>{% for tb in available_transfer_barangays %}<option value="{{ tb.id }}">{{ tb.name }} ({{ tb.city_municipality }}, {{ tb.province }})</option>{% endfor %}</select></div>
+                  <div id="trfExtBox" style="display:none;"><label>Destination Barangay, City/Municipality &amp; Province *</label><input name="external_destination" placeholder="e.g., Brgy. San Isidro, Makati City, Metro Manila"></div>
+                </div>
+                <div class="grid-3" style="margin-top:8px;">
+                  <div><label>New Street / Purok Address *</label><input name="new_address" placeholder="New Purok, House No., Street" required></div>
+                  <div><label>Target Move-Out Date *</label><input type="date" name="effective_date" required></div>
+                  <div><label>Proof of New Residence / Request (Optional)</label><input type="file" name="transfer_proof" accept=".pdf,image/*"></div>
+                </div>
+                <div style="margin-top:8px;"><label>Reason for Move-Out / Transfer *</label><input name="transfer_reason" placeholder="e.g., Relocation / Employment / New Family Residence" required></div>
+                <button type="submit" class="btn" style="margin-top:10px;background:#0369a1;">File Move-Out &amp; 201 Transfer Request &rarr;</button>
+              </form>
+            </div>
           <div id="tabReserve" class="panel">
             <div class="card" style="border-top:4px solid #0f766e;"><h3 style="margin-top:0;color:#0f766e;font-size:1rem;">&#127963; Reserve Barangay Facility or Equipment (Auto Time-Slot Conflict Lock)</h3>
               <form method="post">{% csrf_token %}<input type="hidden" name="action" value="BOOK_FACILITY_EQUIPMENT">

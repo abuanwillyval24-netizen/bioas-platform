@@ -751,6 +751,42 @@ def command_dashboard(request):
                     lbl_del = dev_obj.device_label[:55]
                     dev_obj.delete()
                     action_notice = f'Unapproved Workstation Rejected & Purged ({lbl_del}).'
+        elif act == "EXECUTE_CITIZEN_201_TRANSFER" and active_barangay:
+            from .models import CitizenServiceTicket, BarangayTenant
+            from blotter.models import BlotterCase
+            stkt = CitizenServiceTicket.objects.select_related("citizen").filter(barangay=active_barangay, id=request.POST.get("ticket_id")).first()
+            if stkt and stkt.citizen:
+                cit_t = stkt.citizen
+                holds = BlotterCase.objects.filter(barangay=active_barangay, respondent_citizen=cit_t, blocks_clearance=True).count()
+                if holds:
+                    action_error = f"Transfer Blocked: {cit_t.full_name} has {holds} active KP Blotter hold(s) in {active_barangay.name}. Settle/clear blotter case first."
+                else:
+                    ref_s = stkt.location_or_ref or "'
+                    new_addr = next((ln.split(": ",1)[1].strip() for ln in (stkt.details or "').splitlines() if ln.startswith("New Address: ")), cit_t.residential_address)
+                    dest_b = None
+                    if ref_s.startswith("DEST_BRGY_ID:"):
+                        did = ref_s.split("|",1)[0].replace("DEST_BRGY_ID:","').strip()
+                        dest_b = BarangayTenant.objects.filter(id=did, is_active=True).first() if did.isdigit() else None
+                    if dest_b:
+                        old_bname = active_barangay.name
+                        cit_t.barangay = dest_b
+                        cit_t.residential_address = new_addr
+                        cit_t.purok = new_addr[:60] if new_addr else cit_t.purok
+                        cit_t.save(update_fields=["barangay", "residential_address", "purok"])
+                        stkt.status, stkt.handled_by = "RESOLVED_COMPLETED", actor_name
+                        stkt.office_reply = f"Approved & Transferred 201 Master File from {old_bname} to {dest_b.name} ({dest_b.city_municipality})."
+                        stkt.save(update_fields=["status", "office_reply", "handled_by", "updated_at"])
+                        SystemAuditLog.objects.create(barangay=active_barangay, action_type="CITIZEN_201_TRANSFERRED_OUT", actor_name=actor_name, actor_role=actor_role, reference_code=cit_t.citizen_qr_id, details=f"Transferred {cit_t.full_name} ({cit_t.citizen_qr_id}) -> {dest_b.name}")
+                        SystemAuditLog.objects.create(barangay=dest_b, action_type="CITIZEN_201_TRANSFERRED_IN", actor_name=actor_name, actor_role=actor_role, reference_code=cit_t.citizen_qr_id, details=f"Accepted 201 Transfer of {cit_t.full_name} ({cit_t.citizen_qr_id}) from {old_bname}")
+                        action_notice = f"Executed Inter-Barangay 201 Transfer for {cit_t.full_name} -> {dest_b.name}!"
+                    else:
+                        cit_t.status = "TRANSFERRED_OUT"
+                        cit_t.save(update_fields=["status"])
+                        stkt.status, stkt.handled_by = "RESOLVED_COMPLETED", actor_name
+                        stkt.office_reply = f"Move-Out Clearance Approved by {active_barangay.name}. Resident status updated to Transferred Out."
+                        stkt.save(update_fields=["status", "office_reply", "handled_by", "updated_at"])
+                        SystemAuditLog.objects.create(barangay=active_barangay, action_type="CITIZEN_MOVED_OUT", actor_name=actor_name, actor_role=actor_role, reference_code=cit_t.citizen_qr_id, details=f"Approved Move-Out Outside BIOAS for {cit_t.full_name} ({ref_s})")
+                        action_notice = f"Approved Move-Out Clearance for {cit_t.full_name} (Status: Transferred Out)."
         elif act == "UPDATE_SERVICE_TICKET" and active_barangay:
             from .models import CitizenServiceTicket
             stkt = CitizenServiceTicket.objects.filter(barangay=active_barangay, id=request.POST.get("ticket_id")).first()
