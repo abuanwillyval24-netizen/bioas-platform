@@ -254,7 +254,7 @@
       </details>
 
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px;">
-        {% if citizen.citizen_qr_id in rb.narrative_summary and 'Respondent Acknowledged Receipt' in rb.narrative_summary %}
+        {% if rb.is_acked_by_me %}
           <span style="background:#dcfce7;color:#166534;border:1px solid #86efac;border-radius:8px;padding:6px 11px;font-size:.75rem;font-weight:800;">✓ Receipt Acknowledged</span>
         {% else %}
           <form method="post" style="margin:0;">

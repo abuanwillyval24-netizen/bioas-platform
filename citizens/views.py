@@ -1121,6 +1121,8 @@ def citizen_home(request):
                 barangay=citizen.barangay,
             ).exclude(complainant_citizen=citizen).distinct().order_by("-id")[:25]
         )
+        for _rb_item in respondent_blotters:
+            _rb_item.is_acked_by_me = f"({citizen.citizen_qr_id}) •" in (_rb_item.narrative_summary or "") and "Respondent Acknowledged Receipt" in (_rb_item.narrative_summary or "")
     else:
         my_blotter_cases = []
         respondent_blotters = []
