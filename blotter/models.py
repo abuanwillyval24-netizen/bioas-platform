@@ -127,6 +127,19 @@ class BlotterCase(models.Model):
                 c_idx += 1
             else:
                 resp_entries.append((nm, "Co-Respondent", hit))
+        _seen_r_qrs2 = {c.citizen_qr_id.upper() for _, _, c in resp_entries if c}
+        _narr2 = self.narrative_summary or ""
+        _extra_qrs2 = []
+        _tm2 = re.search(r"\[Tagged 201 Respondents:\s*([^\]]+)\]", _narr2, flags=re.I)
+        if _tm2:
+            _extra_qrs2.extend([q.strip().upper() for q in _tm2.group(1).split(",") if q.strip()])
+        _extra_qrs2.extend([q.strip().upper() for q in re.findall(r"\[Respondent Acknowledged Receipt[^()]*\(([A-Z0-9-]+)\)", _narr2, flags=re.I)])
+        for _eqr2 in dict.fromkeys(_extra_qrs2):
+            if _eqr2 not in _seen_r_qrs2 and self.barangay_id:
+                _ecit2 = CitizenProfile.objects.filter(barangay_id=self.barangay_id, citizen_qr_id=_eqr2).first()
+                if _ecit2:
+                    _seen_r_qrs2.add(_eqr2)
+                    resp_entries.append((_ecit2.full_name, "Co-Respondent", _ecit2))
         _seen_r_qrs = {c.citizen_qr_id.upper() for _, _, c in resp_entries if c}
         _narr = self.narrative_summary or ""
         _extra_qrs = []
