@@ -71,7 +71,7 @@ def blotter_assess_page(request, blotter_id):
                     bc.internal_evidence_file = up_f
                     bc.internal_evidence_note = f"{up_f.name} (Merged by {actor_name} • {ts_m})"
                     bc.save()
-                    SystemAuditLog.objects.create(barangay=brgy, action_type="BLOTTER_INTERNAL_EVIDENCE_MERGED", actor_name=actor_name, actor_role=actor_role, reference_code=bc.case_number, details=f"Uploaded & merged internal file {up_f.name} into {bc.case_number}.")
+                    SystemAuditLog.objects.create(barangay=brgy, action_type="BLOTTER_ANNEX_MERGED", actor_name=actor_name, actor_role=actor_role, reference_code=bc.case_number, details=f"Uploaded & merged internal file {up_f.name} into {bc.case_number}.")
                     request.session["bioas_blotter_assess_notice"] = f"Uploaded & merged internal file ({up_f.name}) into {bc.case_number}!"
             elif act == "REMOVE_INTERNAL_EVIDENCE":
                 old_nm = bc.internal_evidence_note or "Internal Annex"
@@ -80,7 +80,7 @@ def blotter_assess_page(request, blotter_id):
                 bc.internal_evidence_file = None
                 bc.internal_evidence_note = ""
                 bc.save()
-                SystemAuditLog.objects.create(barangay=brgy, action_type="BLOTTER_INTERNAL_EVIDENCE_UNMERGED", actor_name=actor_name, actor_role=actor_role, reference_code=bc.case_number, details=f"Removed & unmerged internal file ({old_nm}) from {bc.case_number}.")
+                SystemAuditLog.objects.create(barangay=brgy, action_type="BLOTTER_ANNEX_UNMERGED", actor_name=actor_name, actor_role=actor_role, reference_code=bc.case_number, details=f"Removed & unmerged internal file ({old_nm}) from {bc.case_number}.")
                 request.session["bioas_blotter_assess_notice"] = f"Removed & unmerged internal attachment from {bc.case_number}."
             return redirect(request.get_full_path())
         r_qr = request.POST.get("bind_respondent_qr", "").strip().upper()
