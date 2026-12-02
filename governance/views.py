@@ -630,7 +630,7 @@ def command_dashboard(request):
                 or_num = request.POST.get("official_receipt_number", "").strip()
                 has_derog = BlotterCase.objects.filter(barangay=active_barangay, blocks_clearance=True, respondent_name__icontains=cit.last_name).exists()
                 if has_derog and ctype in ("BARANGAY_CLEARANCE", "GOOD_MORAL", "BUSINESS_CLEARANCE"):
-                    action_notice = f"DEROGATORY HOLD: {cit.full_name} has an active blocking Blotter/Lupon case. Clearance blocked."
+                    action_notice = f"KP MEDIATION HOLD: {cit.full_name} has an active blocking Blotter/Lupon case. Clearance blocked."
                 else:
                     st = "READY_TO_PRINT" if (exempt or or_num or not active_barangay.fee_collection_enabled) else "PENDING_OR"
                     c_new = CertificateRequest.objects.create(
@@ -690,9 +690,9 @@ def command_dashboard(request):
                 has_derog = BlotterCase.objects.filter(barangay=active_barangay, blocks_clearance=True, respondent_name__icontains=c_obj.citizen.last_name).exists()
                 if has_derog and c_obj.cert_type in ("BARANGAY_CLEARANCE", "GOOD_MORAL", "BUSINESS_CLEARANCE"):
                     c_obj.status = "REJECTED_HOLD"
-                    c_obj.hold_or_delay_reason = "Active Derogatory / Lupon Record Hold"
+                    c_obj.hold_or_delay_reason = "Pending KP Mediation / Unsettled Lupon Case Hold"
                     c_obj.save(update_fields=["status", "hold_or_delay_reason"])
-                    action_notice = f"DEROGATORY HOLD: {c_obj.control_number} placed on Hold due to active Blotter/Lupon record."
+                    action_notice = f"KP MEDIATION HOLD: {c_obj.control_number} placed on Hold due to pending KP Mediation / Lupon case."
                 else:
                     cid = request.POST.get("assigned_councilor_id", "").strip()
                     c_staff = BarangayStaffProfile.objects.filter(barangay=active_barangay, id=cid).first() if cid else None
@@ -1703,7 +1703,7 @@ def command_dashboard(request):
             search_index.append({"module_label": "03. Certificates", "title": f"{cert.control_number} — {cert.get_cert_type_display()}", "detail": f"Citizen: {cert.citizen.full_name} ({cert.citizen.citizen_qr_id}) | Purpose: {getattr(cert, 'purpose', '-')} | Fee: P{getattr(cert, 'fee_amount', 0)} | {cert.get_status_display()}", "url": "?tier=BARANGAY&module=CERTIFICATES"})
     if "BLOTTER" in visible_modules:
         for b in blotter_cases:
-            search_index.append({"module_label": "04. Derogatory Record Flag", "title": f"{b.case_number} - {b.complainant_name} vs {b.respondent_name}", "detail": f"{getattr(b, 'category', '-')} | {getattr(b, 'status', '-')}", "url": "/?tier=BARANGAY&module=BLOTTER"})
+            search_index.append({"module_label": "04. KP Blotter & Mediation Vault", "title": f"{b.case_number} - {b.complainant_name} vs {b.respondent_name}", "detail": f"{getattr(b, 'category', '-')} | {getattr(b, 'status', '-')}", "url": "/?tier=BARANGAY&module=BLOTTER"})
     if "TREASURY" in visible_modules:
         for r in receipts:
             dt = getattr(r, "issued_date", None) or getattr(r, "created_at", "")

@@ -57,10 +57,10 @@ def certificate_assess_page(request, cert_id):
             request.session["bioas_cert_assess_notice"] = f"Mirrored to Citizen Portal: {cert.control_number} marked as Returned for Correction / Missing Docs."
         elif dec == "DEROGATORY_HOLD":
             cert.status = "REJECTED_HOLD"
-            cert.hold_or_delay_reason = cert.assessment_remarks or "Derogatory / Active Blotter & Lupon Record Hold"
+            cert.hold_or_delay_reason = cert.assessment_remarks or "Pending KP Mediation / Unsettled Lupon Case Hold"
             cert.save(update_fields=["assessment_tags", "assessment_remarks", "assessed_by", "status", "hold_or_delay_reason"])
-            SystemAuditLog.objects.create(barangay=brgy, action_type="CERT_DEROGATORY_HOLD", actor_name=actor_name, actor_role=actor_role, reference_code=cert.control_number, details=f"Placed {cert.control_number} on Derogatory Hold: {cert.hold_or_delay_reason}")
-            request.session["bioas_cert_assess_notice"] = f"Derogatory Hold Recorded & Mirrored to Citizen Portal for {cert.control_number}."
+            SystemAuditLog.objects.create(barangay=brgy, action_type="CERT_DEROGATORY_HOLD", actor_name=actor_name, actor_role=actor_role, reference_code=cert.control_number, details=f"Placed {cert.control_number} on KP Mediation Hold: {cert.hold_or_delay_reason}")
+            request.session["bioas_cert_assess_notice"] = f"KP Mediation Hold Recorded & Mirrored to Citizen Portal for {cert.control_number}."
         else:
             ov_icn = request.POST.get("override_icn", "").strip().upper()
             if blocking_blotters and not ov_icn:

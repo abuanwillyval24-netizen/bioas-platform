@@ -320,12 +320,12 @@
       <div class="grid-3">
         <div class="item"><div class="lbl">Resident Status</div><div class="val">{{ c.get_status_display }}</div></div>
         <div class="item">
-          <div class="lbl">Derogatory Record Flag</div>
+          <div class="lbl">KP Mediation &amp; Blotter Status</div>
           <div class="val">
             {% if derogatory_cases %}
-              <span style="color:#991b1b;font-weight:900;">&#9888; FLAGGED ({{ derogatory_cases|length }} Active Hold)</span>
+              <span style="color:#991b1b;font-weight:900;">&#9888; ACTIVE KP HOLD ({{ derogatory_cases|length }} Unsettled Case)</span>
             {% else %}
-              <span style="color:#166534;font-weight:800;">&#10003; CLEAR (No Derogatory Record)</span>
+              <span style="color:#166534;font-weight:800;">&#10003; CLEAR (No Active KP Mediation / Lupon Case)</span>
             {% endif %}
           </div>
         </div>
