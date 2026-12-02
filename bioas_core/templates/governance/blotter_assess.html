@@ -17,7 +17,7 @@ var mSt=esc.match(/(\n-+\n(?:III|IV)\. CHRONOLOGICAL STATEMENT[^\n]+\n-+\n)([\s\
 var htmlBody=mSt?(esc.slice(0,mSt.index)+mSt[1]+"<div class=stmt>"+mSt[2].trim()+"</div>"+mSt[3]+esc.slice(mSt.index+mSt[0].length)):esc;
 var pad=sz==="letter"?"10mm 13mm":"13mm 15mm";
 var fSz=sz==="letter"?"10.5px":"11.5px";
-var w=window.open("","_blank");
+var w=window.open("","kp7_"+Date.now());
 if(!w){alert("Please allow pop-ups to print KP Form No. 7.");return;}
 var css="@page{size:"+sz+" portrait;margin:0}body{margin:0;padding:"+pad+";font-family:Georgia,serif;color:#111;box-sizing:border-box}.hdr{display:flex;align-items:center;justify-content:space-between;border-bottom:2px solid #111;padding-bottom:8px;margin-bottom:8px}.htxt{text-align:center;line-height:1.28}.title{text-align:center;font-weight:700;font-size:12px;letter-spacing:.4px;margin:6px 0 8px}.body{white-space:pre-wrap;font-family:monospace;font-size:"+fSz+";line-height:1.36}.stmt{white-space:normal;text-align:justify;text-justify:inter-word;font-family:Georgia,serif;font-size:12px;line-height:1.45;padding:4px 0}";
 var hdr="<div class=hdr>"+lImg+"<div class=htxt><div style=font-weight:700;font-size:13px>REPUBLIC OF THE PHILIPPINES</div><div style=font-size:11.5px>PROVINCE OF "+d.prov+"</div><div style=font-size:11.5px>CITY OF "+cName+"</div><div style=font-weight:700;font-size:12.5px>BARANGAY "+bName+"</div><div style=font-weight:700;font-size:11px>OFFICE OF THE LUPONG TAGAPAMAYAPA</div></div>"+rImg+"</div><div class=title>OFFICIAL BARANGAY BLOTTER / KATARUNGANG PAMBARANGAY RECORD (KP FORM NO. 7)</div><div class=body>"+htmlBody+"</div>";
@@ -27,23 +27,32 @@ var psEl=document.querySelector("script[src*=pdf]");
 if(window.pdfjsLib&&psEl){pdfjsLib.GlobalWorkerOptions.workerSrc=psEl.src.replace("pdf.min.js","pdf.worker.min.js");}
 for(var idx=0;idx<items.length;idx++){
   var el=items[idx],u=el.dataset.url,t=el.dataset.title,isImg=el.dataset.isImg==="1",isPdf=el.dataset.isPdf==="1";
-  if(isPdf&&window.pdfjsLib){
-    var pdf=await pdfjsLib.getDocument({url:u,withCredentials:true,disableWorker:true}).promise;
-    for(var p=1;p<=pdf.numPages;p++){
-      var page=await pdf.getPage(p),vp=page.getViewport({scale:1.6}),cv=document.createElement("canvas");
-      cv.width=vp.width;cv.height=vp.height;
-      await page.render({canvasContext:cv.getContext("2d"),viewport:vp}).promise;
-      var dUrl=cv.toDataURL("image/png");
-      var pg=w.document.createElement("div");
-      pg.style.pageBreakBefore="always";
-      pg.innerHTML="<div style=border-bottom:2px solid #111;padding-bottom:4px;margin-bottom:6px;font-family:Arial,sans-serif;font-size:11px;font-weight:700;display:flex;justify-content:space-between><span>ANNEX #"+(idx+1)+" - "+t+" (Page "+p+" of "+pdf.numPages+")</span><span>BARANGAY ARCHIVE COPY</span></div><img src="+JSON.stringify(dUrl)+" style=max-width:100%;max-height:240mm;object-fit:contain;display:block;margin:0 auto>";
-      w.document.body.appendChild(pg);
+  try{
+    if(isPdf&&window.pdfjsLib){
+      var resp=await fetch(u,{credentials:"same-origin"});
+      var buf=await resp.arrayBuffer();
+      var pdf=await pdfjsLib.getDocument({data:buf,disableWorker:true}).promise;
+      for(var p=1;p<=pdf.numPages;p++){
+        var page=await pdf.getPage(p),vp=page.getViewport({scale:1.6}),cv=document.createElement("canvas");
+        cv.width=vp.width;cv.height=vp.height;
+        await page.render({canvasContext:cv.getContext("2d"),viewport:vp}).promise;
+        var dUrl=cv.toDataURL("image/png");
+        var pg=w.document.createElement("div");
+        pg.style.pageBreakBefore="always";
+        pg.innerHTML="<div style=border-bottom:2px solid #111;padding-bottom:4px;margin-bottom:6px;font-family:Arial,sans-serif;font-size:11px;font-weight:700;display:flex;justify-content:space-between><span>ANNEX #"+(idx+1)+" - "+t+" (Page "+p+" of "+pdf.numPages+")</span><span>BARANGAY ARCHIVE COPY</span></div><img src="+JSON.stringify(dUrl)+" style=max-width:100%;max-height:240mm;object-fit:contain;display:block;margin:0 auto>";
+        w.document.body.appendChild(pg);
+      }
+    }else if(isImg){
+      var pg2=w.document.createElement("div");
+      pg2.style.pageBreakBefore="always";
+      pg2.innerHTML="<div style=border-bottom:2px solid #111;padding-bottom:4px;margin-bottom:8px;font-family:Arial,sans-serif;font-size:11px;font-weight:700;display:flex;justify-content:space-between><span>ANNEX #"+(idx+1)+" - "+t+"</span><span>BARANGAY ARCHIVE COPY</span></div><img src="+JSON.stringify(u)+" style=max-width:100%;max-height:240mm;object-fit:contain;display:block;margin:0 auto>";
+      w.document.body.appendChild(pg2);
     }
-  }else if(isImg){
-    var pg2=w.document.createElement("div");
-    pg2.style.pageBreakBefore="always";
-    pg2.innerHTML="<div style=border-bottom:2px solid #111;padding-bottom:4px;margin-bottom:8px;font-family:Arial,sans-serif;font-size:11px;font-weight:700;display:flex;justify-content:space-between><span>ANNEX #"+(idx+1)+" - "+t+"</span><span>BARANGAY ARCHIVE COPY</span></div><img src="+JSON.stringify(u)+" style=max-width:100%;max-height:240mm;object-fit:contain;display:block;margin:0 auto>";
-    w.document.body.appendChild(pg2);
+  }catch(axErr){
+    var pgF=w.document.createElement("div");
+    pgF.style.pageBreakBefore="always";
+    pgF.innerHTML="<div style=border-bottom:2px solid #111;padding-bottom:4px;margin-bottom:8px;font-family:Arial,sans-serif;font-size:11px;font-weight:700>ANNEX #"+(idx+1)+" - "+t+"</div><iframe src="+JSON.stringify(u)+" style=width:100%;height:240mm;border:0></iframe>";
+    w.document.body.appendChild(pgF);
   }
 }
 w.focus();setTimeout(function(){w.print();},450);
