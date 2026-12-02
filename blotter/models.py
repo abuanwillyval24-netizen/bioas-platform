@@ -127,6 +127,19 @@ class BlotterCase(models.Model):
                 c_idx += 1
             else:
                 resp_entries.append((nm, "Co-Respondent", hit))
+        _seen_r_qrs = {c.citizen_qr_id.upper() for _, _, c in resp_entries if c}
+        _narr = self.narrative_summary or ""
+        _extra_qrs = []
+        _tm = re.search(r"\[Tagged 201 Respondents:\s*([^\]]+)\]", _narr, flags=re.I)
+        if _tm:
+            _extra_qrs.extend([q.strip().upper() for q in _tm.group(1).split(",") if q.strip()])
+        _extra_qrs.extend([q.strip().upper() for q in re.findall(r"\[Respondent Acknowledged Receipt[^()]*\(([A-Z0-9-]+)\)", _narr, flags=re.I)])
+        for _eqr in dict.fromkeys(_extra_qrs):
+            if _eqr not in _seen_r_qrs and self.barangay_id:
+                _ecit = CitizenProfile.objects.filter(barangay_id=self.barangay_id, citizen_qr_id=_eqr).first()
+                if _ecit:
+                    _seen_r_qrs.add(_eqr)
+                    resp_entries.append((_ecit.full_name, "Co-Respondent", _ecit))
         hold_tag = "201 MATCHED — CLEARANCE HOLD" if self.blocks_clearance else "201 MATCHED — PENDING INTAKE"
         resp_lines = []
         for idx, (r_nm, r_role, r_cit) in enumerate(resp_entries, start=1):
