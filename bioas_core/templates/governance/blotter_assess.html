@@ -164,20 +164,6 @@ function openAssessModal(ev, frm, mode){
       ok.onclick = function(){ m.style.display = "none"; if(inp) inp.click(); };
       m.style.display = "flex"; return false;
     }
-    var names = Array.from(inp.files).map(function(f){ return f.name; }).join(", ");
-    box.style.borderTopColor = "#0f766e"; ic.textContent = "📎"; ti.textContent = "Confirm Upload & Merge";
-    ms.textContent = "Merge " + inp.files.length + " file(s) (" + names + ") into this formal Blotter record? Once the case is Closed, Resolved, or Dismissed, all internal attachments will be permanently locked.";
-    ok.style.background = "#0f766e"; ok.textContent = "Yes, Upload & Merge";
-    ok.onclick = function(){ m.style.display = "none"; _bamForm.dataset.bamConfirmed = "1"; _bamForm.submit(); };
-  } else {
-    box.style.borderTopColor = "#dc2626"; ic.textContent = "🗑️"; ti.textContent = "Remove & Unmerge Document?";
-    ms.textContent = "Remove and unmerge this internal Barangay attachment from the formal Blotter record? This action will be recorded in the audit log.";
-    ok.style.background = "#dc2626"; ok.textContent = "Yes, Remove & Unmerge";
-    ok.onclick = function(){ m.style.display = "none"; _bamForm.dataset.bamConfirmed = "1"; _bamForm.submit(); };
-  }
-  m.style.display = "flex";
-  return false;
-}
 </script>
 </body></html>
 </script>
