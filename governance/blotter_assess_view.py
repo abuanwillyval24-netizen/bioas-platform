@@ -83,6 +83,10 @@ def blotter_assess_page(request, blotter_id):
                         if ax.file:
                             ax.file.delete(save=False)
                         ax.delete()
+                        if not bc.internal_annexes.exists():
+                            bc.internal_evidence_file = None
+                            bc.internal_evidence_note = ""
+                            bc.save()
                         SystemAuditLog.objects.create(barangay=brgy, action_type="BLOTTER_ANNEX_UNMERGED", actor_name=actor_name, actor_role=actor_role, reference_code=bc.case_number, details=f"Unmerged annex ({nm}) from {bc.case_number}.")
                         request.session["bioas_blotter_assess_notice"] = f"Removed & unmerged ({nm}) from {bc.case_number}."
                 else:
