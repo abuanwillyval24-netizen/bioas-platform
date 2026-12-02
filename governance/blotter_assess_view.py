@@ -45,8 +45,12 @@ def blotter_assess_page(request, blotter_id):
             bc.respondent_citizen = _m1
     _tag_m = _re.search(r"\[Tagged 201 Respondents:\s*([^\]]+)\]", bc.narrative_summary or "", flags=_re.I)
     _tagged_qr_list = [q.strip().upper() for q in _tag_m.group(1).split(",") if q.strip()] if _tag_m else []
-    _p1_name = bc.respondent_citizen.full_name if bc.respondent_citizen else (bc.respondent_name.split(",")[0].strip() if "," in (bc.respondent_name or "") else bc.respondent_name)
+    _raw_rnames = [x.strip() for x in _re.split(r"[,;\n]+", bc.respondent_name or "") if x.strip()] or [bc.respondent_name or ""]
+    _p1_name = bc.respondent_citizen.full_name if bc.respondent_citizen else _raw_rnames[0]
     party_rows = [{"idx": 1, "role": "Primary Respondent", "raw_name": _p1_name, "matched": bc.respondent_citizen}]
+    for _extra_rn in _raw_rnames[1:]:
+        _em = _res_by_name.get(_extra_rn.lower())
+        party_rows.append({"idx": len(party_rows) + 1, "role": "Co-Respondent", "raw_name": _extra_rn, "matched": _em})
     _seen_qrs = {bc.respondent_citizen.citizen_qr_id.upper()} if bc.respondent_citizen else set()
     for _i, _ep in enumerate(bc.extra_parties_list, start=2):
         _role = "Co-Complainant" if "CO_COMPLAINANT" in _ep.upper() else "Co-Respondent"
@@ -63,6 +67,8 @@ def blotter_assess_page(request, blotter_id):
             _tc = _res_by_qr[_tqr]
             _seen_qrs.add(_tqr)
             party_rows.append({"idx": len(party_rows) + 1, "role": "Co-Respondent", "raw_name": _tc.full_name, "matched": _tc})
+    for _r_idx, _pr in enumerate(party_rows, start=1):
+        _pr["idx"] = _r_idx
     _ack_map = dict(_re.findall(r"\[Respondent Acknowledged Receipt[^()]*\(([A-Z0-9-]+)\)\s*•\s*([^\]]+)\]", bc.narrative_summary or "", flags=_re.I))
     for _pr in party_rows:
         _mqr = (_pr["matched"].citizen_qr_id or "").strip().upper() if _pr.get("matched") else ""
