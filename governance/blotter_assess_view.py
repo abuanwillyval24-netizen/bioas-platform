@@ -314,3 +314,135 @@ def blotter_print_page(request, case_id):
         "before_stmt": before_stmt, "stmt_text": stmt_text, "after_stmt": after_stmt,
         "annex_pages": annex_pages,
     })
+
+
+@xframe_options_sameorigin
+@login_required
+def blotter_merged_pdf(request, case_id):
+    import io, re, textwrap
+    from django.http import HttpResponse
+    from django.shortcuts import get_object_or_404
+    from PIL import Image, ImageDraw, ImageFont, ImageOps
+    from pypdf import PdfReader, PdfWriter
+
+    bc = get_object_or_404(BlotterCase, id=case_id)
+    brgy = bc.barangay
+    paper = request.GET.get("paper", "A4").strip()
+    W, H = (1700, 2200) if paper == "letter" else (1654, 2339)
+    ML, MR, MT, MB = 115, 115, 105, 110
+    CW = W - ML - MR
+
+    def _fnt(sz, b=False, m=False):
+        paths = (
+            ["C:/Windows/Fonts/courbd.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf"] if (m and b) else
+            ["C:/Windows/Fonts/cour.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf"] if m else
+            ["C:/Windows/Fonts/timesbd.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf"] if b else
+            ["C:/Windows/Fonts/times.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf"]
+        )
+        for p in paths:
+            try:
+                return ImageFont.truetype(p, sz)
+            except Exception:
+                pass
+        return ImageFont.load_default()
+
+    fh_b, fh, ft = _fnt(27, True), _fnt(23), _fnt(23, True)
+    fm, fm_b, fb = _fnt(19, False, True), _fnt(19, True, True), _fnt(22)
+    _lh = brgy.letterheads.filter(is_current=True).first() or brgy.letterheads.order_by("-id").first() if hasattr(brgy, "letterheads") else None
+    _cm = getattr(brgy, "city_municipality", None)
+    _pv = getattr(brgy, "province", None) or getattr(_cm, "province", None)
+    prov_n = (getattr(_pv, "name", str(_pv)) if _pv else "").upper()
+    city_n = re.sub(r"(^CITY\s+OF\s+|\s+CITY$)", "", (getattr(_cm, "name", str(_cm)) if _cm else ""), flags=re.I).strip().upper()
+    brgy_n = re.sub(r"^BARANGAY\s+", "", (brgy.name or ""), flags=re.I).strip().upper()
+
+    def _seal(im_dst, fld, x, y, lbl):
+        try:
+            with fld.open("rb") as fh_s:
+                im = ImageOps.contain(Image.open(fh_s).convert("RGBA"), (132, 132))
+            im_dst.paste(im, (x + (132 - im.width) // 2, y + (132 - im.height) // 2), im)
+            return
+        except Exception:
+            pass
+        d = ImageDraw.Draw(im_dst)
+        d.ellipse([x, y, x + 132, y + 132], outline="#475569", width=3)
+        d.text((x + 66, y + 66), lbl, fill="#334155", font=fm_b, anchor="mm")
+
+    pages = []
+    cur = Image.new("RGB", (W, H), "white")
+    draw = ImageDraw.Draw(cur)
+    _seal(cur, (_lh.city_logo if (_lh and _lh.city_logo) else getattr(_cm, "official_seal", None)), ML, MT, "LGU\nSEAL")
+    _seal(cur, (_lh.barangay_logo if (_lh and _lh.barangay_logo) else None), W - MR - 132, MT, "BRGY\nSEAL")
+    hy = MT + 6
+    for t_s, f_s, st_s in [("REPUBLIC OF THE PHILIPPINES", fh_b, 32), (f"PROVINCE OF {prov_n}", fh, 28), (f"CITY OF {city_n}", fh, 28), (f"BARANGAY {brgy_n}", fh_b, 30), ("OFFICE OF THE LUPONG TAGAPAMAYAPA", ft, 30)]:
+        draw.text((W // 2, hy), t_s, fill="#111111", font=f_s, anchor="ma")
+        hy += st_s
+    y = max(MT + 145, hy + 10)
+    draw.line([(ML, y), (W - MR, y)], fill="#111111", width=4)
+    y += 16
+    draw.text((W // 2, y), "OFFICIAL BARANGAY BLOTTER / KATARUNGANG PAMBARANGAY RECORD (KP FORM NO. 7)", fill="#111111", font=ft, anchor="ma")
+    y += 38
+
+    def _next_pg():
+        nonlocal cur, draw, y
+        pages.append(cur)
+        cur = Image.new("RGB", (W, H), "white")
+        draw = ImageDraw.Draw(cur)
+        y = MT + 30
+        draw.line([(ML, MT + 20), (W - MR, MT + 20)], fill="#111111", width=2)
+
+    raw = bc.formal_blotter_document
+    bs = raw.find("DOCKET / INCIDENT")
+    btxt = re.sub(r"^=+\s*$", "", (raw[bs:] if bs != -1 else raw), flags=re.M).strip()
+    for line in btxt.splitlines():
+        if set(line.strip()) == {"-"} and len(line.strip()) >= 10:
+            if y + 14 > H - MB:
+                _next_pg()
+            draw.line([(ML, y + 6), (W - MR, y + 6)], fill="#64748b", width=2)
+            y += 14
+            continue
+        is_s = bool(re.match(r"^(I|II|III|IV|V|VI)\.\s+", line.strip()))
+        for wl in (textwrap.wrap(line, width=95) if line.strip() else [""]):
+            if y + 25 > H - MB:
+                _next_pg()
+            draw.text((ML, y), wl, fill="#111111", font=(fm_b if is_s else fm))
+            y += 24
+    pages.append(cur)
+
+    kb = io.BytesIO()
+    pages[0].save(kb, format="PDF", resolution=200.0, save_all=True, append_images=pages[1:])
+    kb.seek(0)
+    writer = PdfWriter()
+    for p in PdfReader(kb).pages:
+        writer.add_page(p)
+
+    for idx, ax in enumerate(bc.internal_annexes.all(), start=1):
+        rb = bytes(ax.file_data) if ax.file_data else (ax.file.read() if (ax.file and ax.file.storage.exists(ax.file.name)) else None)
+        if not rb:
+            continue
+        if ax.is_pdf:
+            try:
+                for p in PdfReader(io.BytesIO(rb)).pages:
+                    writer.add_page(p)
+            except Exception:
+                pass
+        elif ax.is_image:
+            try:
+                im = ImageOps.contain(Image.open(io.BytesIO(rb)).convert("RGB"), (CW, H - MT - MB - 60))
+                pg_i = Image.new("RGB", (W, H), "white")
+                di = ImageDraw.Draw(pg_i)
+                di.text((ML, MT), f"ANNEX #{idx} - {ax.title}", fill="#111111", font=ft)
+                di.line([(ML, MT + 32), (W - MR, MT + 32)], fill="#111111", width=3)
+                pg_i.paste(im, (ML + (CW - im.width) // 2, MT + 48))
+                ib = io.BytesIO()
+                pg_i.save(ib, format="PDF", resolution=200.0)
+                ib.seek(0)
+                for p in PdfReader(ib).pages:
+                    writer.add_page(p)
+            except Exception:
+                pass
+
+    fb_out = io.BytesIO()
+    writer.write(fb_out)
+    resp = HttpResponse(fb_out.getvalue(), content_type="application/pdf")
+    resp["Content-Disposition"] = f"inline; filename=KP7_{bc.case_number}.pdf"
+    return resp
