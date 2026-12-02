@@ -91,9 +91,9 @@ class BlotterCase(models.Model):
         _brgy = self.barangay
         _cm = getattr(_brgy, "city_municipality", None)
         _prov_obj = getattr(_brgy, "province", None) or getattr(_cm, "province", None)
-        brgy_title = getattr(_brgy, "name", "Barangay") if _brgy else "Barangay"
+        brgy_title = re.sub(r"^barangay\s+", "", getattr(_brgy, "name", "Barangay") if _brgy else "Barangay", flags=re.I).strip()
         b_name = brgy_title.upper()
-        city_raw = getattr(_cm, "name", str(_cm)) if _cm else "City / Municipality"
+        city_raw = re.sub(r"(^city\s+of\s+|\s+city$)", "", getattr(_cm, "name", str(_cm)) if _cm else "City", flags=re.I).strip()
         city = city_raw.upper()
         prov_raw = getattr(_prov_obj, "name", str(_prov_obj)) if _prov_obj else "Province"
         prov = prov_raw.upper()
