@@ -222,6 +222,7 @@ def blotter_assess_page(request, blotter_id):
 @login_required
 def blotter_annex_serve(request, annex_id):
     from django.http import HttpResponse, Http404
+    from django.shortcuts import get_object_or_404
     ax = get_object_or_404(BlotterInternalAnnex, id=annex_id)
     if ax.file_data:
         resp = HttpResponse(bytes(ax.file_data), content_type=ax.content_type or "application/octet-stream")
