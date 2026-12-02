@@ -63,8 +63,6 @@ def blotter_assess_page(request, blotter_id):
             party_rows.append({"idx": len(party_rows) + 1, "role": "Co-Respondent", "raw_name": _extra_rn, "matched": _em})
     for _i, _ep in enumerate(bc.extra_parties_list, start=2):
         _is_cocomp = "CO_COMPLAINANT" in _ep.upper()
-        if _tagged_qr_list and not _is_cocomp:
-            continue
         _role = "Co-Complainant" if _is_cocomp else "Co-Respondent"
         _clean = _re.sub(r"^(CO_RESPONDENT|CO_COMPLAINANT)\s*:\s*", "", _ep, flags=_re.I)
         _qr_m = _re.search(r"\(QR:\s*([^)]+)\)", _clean, flags=_re.I)
@@ -79,11 +77,7 @@ def blotter_assess_page(request, blotter_id):
             _seen_qrs.add(_matched.citizen_qr_id.upper())
         _seen_names.add(_nm.lower())
         party_rows.append({"idx": len(party_rows) + 1, "role": _role, "raw_name": _nm, "matched": _matched})
-    for _tqr in _tagged_qr_list:
-        if _tqr not in _seen_qrs and _tqr in _res_by_qr:
-            _tc = _res_by_qr[_tqr]
-            _seen_qrs.add(_tqr)
-            party_rows.append({"idx": len(party_rows) + 1, "role": "Co-Respondent", "raw_name": _tc.full_name, "matched": _tc})
+
     for _r_idx, _pr in enumerate(party_rows, start=1):
         _pr["idx"] = _r_idx
     _ack_map = dict(_re.findall(r"\[Respondent Acknowledged Receipt[^()]*\(([A-Z0-9-]+)\)\s*•\s*([^\]]+)\]", bc.narrative_summary or "", flags=_re.I))
