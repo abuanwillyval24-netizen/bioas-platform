@@ -88,18 +88,21 @@ class BlotterCase(models.Model):
         import hashlib, re
         from django.utils import timezone
         from citizens.models import CitizenProfile
-        b_name = (self.barangay.name if self.barangay else "BARANGAY").upper()
-        prov_raw = str(getattr(self.barangay, "province", None) or getattr(getattr(self.barangay, "city_municipality", None), "province", None) or "Nueva Ecija")
-        prov = prov_raw.upper()
-        city_raw = str(getattr(self.barangay, "city_municipality", None) or "Cabanatuan City")
+        _brgy = self.barangay
+        _cm = getattr(_brgy, "city_municipality", None)
+        _prov_obj = getattr(_brgy, "province", None) or getattr(_cm, "province", None)
+        brgy_title = getattr(_brgy, "name", "Barangay") if _brgy else "Barangay"
+        b_name = brgy_title.upper()
+        city_raw = getattr(_cm, "name", str(_cm)) if _cm else "City / Municipality"
         city = city_raw.upper()
+        prov_raw = getattr(_prov_obj, "name", str(_prov_obj)) if _prov_obj else "Province"
+        prov = prov_raw.upper()
         filed_dt = timezone.localtime(self.created_at) if getattr(self, "created_at", None) else timezone.localtime()
         filed_str = filed_dt.strftime("%B %d, %Y at %I:%M %p (PST)")
         ts_exact = filed_dt.strftime("%Y-%m-%d %H:%M:%S Asia/Manila")
         c = self.complainant_citizen
         c_qr = c.citizen_qr_id if c else "WALK-IN / UNLINKED"
         c_purok = (c.purok or "Unassigned Purok") if c else (self.incident_location or "N/A")
-        brgy_title = self.barangay.name if self.barangay else "Barangay"
         channel = "BIOAS Citizen Portal (Multi-Party Group Blotter)" if (c and self.extra_parties_list) else ("BIOAS Citizen Portal" if c else "Barangay Front-Desk Walk-In")
         comp_lines = [f"   1. {self.complainant_name.upper()}", f"      201 QR ID : {c_qr}", f"      Address   : {c_purok}, Barangay {brgy_title}, {city_raw}"]
         resp_entries = [(self.respondent_name, "Primary Respondent", self.respondent_citizen)]
