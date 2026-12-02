@@ -80,7 +80,12 @@ def blotter_assess_page(request, blotter_id):
 
     for _r_idx, _pr in enumerate(party_rows, start=1):
         _pr["idx"] = _r_idx
-    _ack_map = dict(_re.findall(r"\[Respondent Acknowledged Receipt[^()]*\(([A-Z0-9-]+)\)\s*•\s*([^\]]+)\]", bc.narrative_summary or "", flags=_re.I))
+    _ack_map = dict(_re.findall(r"\[Respondent Acknowledged Receipt[^()]*\(([A-Z0-9-]+)\)[^\]]*?([A-Z][a-z]{2}\s+\d{2},\s+\d{4}[^\]]+)\]", bc.narrative_summary or "", flags=_re.I))
+    for _ack_qr in _ack_map:
+        if _ack_qr not in _seen_qrs and _ack_qr in _res_by_qr:
+            _ac = _res_by_qr[_ack_qr]
+            _seen_qrs.add(_ack_qr)
+            party_rows.append({"idx": len(party_rows) + 1, "role": "Co-Respondent", "raw_name": _ac.full_name, "matched": _ac})
     for _pr in party_rows:
         _mqr = (_pr["matched"].citizen_qr_id or "").strip().upper() if _pr.get("matched") else ""
         _pr["ack_ts"] = _ack_map.get(_mqr, "")
@@ -197,7 +202,12 @@ def blotter_assess_page(request, blotter_id):
             bc.respondent_citizen = tagged_cits[0]
             bc.respondent_name = tagged_cits[0].full_name
             _co_comps = [ep for ep in bc.extra_parties_list if "CO_COMPLAINANT" in ep.upper()]
-            _co_resps = [f"CO_RESPONDENT: {c.full_name} (QR: {c.citizen_qr_id})" for c in tagged_cits[1:]]
+            _existing_co_resps = [ep for ep in bc.extra_parties_list if "CO_COMPLAINANT" not in ep.upper()]
+            _co_resps = []
+            for _idx_r, _c_obj in enumerate(tagged_cits[1:]):
+                _co_resps.append(f"CO_RESPONDENT: {_c_obj.full_name} (QR: {_c_obj.citizen_qr_id})")
+            if len(_existing_co_resps) > len(_co_resps):
+                _co_resps.extend(_existing_co_resps[len(_co_resps):])
             bc.additional_parties = "\n".join(_co_comps + _co_resps)
             _qr_tag = "[Tagged 201 Respondents: " + ", ".join(c.citizen_qr_id for c in tagged_cits) + "]"
             old_no = bc.case_number
