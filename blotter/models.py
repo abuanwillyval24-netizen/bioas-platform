@@ -238,6 +238,8 @@ class BlotterInternalAnnex(models.Model):
     blotter_case = models.ForeignKey(BlotterCase, on_delete=models.CASCADE, related_name="internal_annexes")
     title = models.CharField(max_length=160, default="Barangay Internal Document")
     file = models.FileField(upload_to="blotter_internal_evidence/%Y/%m/")
+    file_data = models.BinaryField(blank=True, null=True)
+    content_type = models.CharField(max_length=120, blank=True)
     uploaded_by = models.CharField(max_length=160, blank=True)
     uploaded_at = models.DateTimeField(auto_now_add=True)
 

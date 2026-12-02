@@ -69,7 +69,9 @@ def blotter_assess_page(request, blotter_id):
                     request.session["bioas_blotter_assess_err"] = "Select one or more files (Minutes, Agreement, ID, PDF/JPG/PNG) to upload and merge."
                 else:
                     for f_item in files:
-                        BlotterInternalAnnex.objects.create(blotter_case=bc, title=doc_lbl or f_item.name, file=f_item, uploaded_by=f"{actor_name} ({actor_role})")
+                        _raw_b = f_item.read()
+                        f_item.seek(0)
+                        BlotterInternalAnnex.objects.create(blotter_case=bc, title=doc_lbl or f_item.name, file=f_item, file_data=_raw_b, content_type=getattr(f_item, "content_type", "application/octet-stream") or "application/octet-stream", uploaded_by=f"{actor_name} ({actor_role})")
                     SystemAuditLog.objects.create(barangay=brgy, action_type="BLOTTER_ANNEX_MERGED", actor_name=actor_name, actor_role=actor_role, reference_code=bc.case_number, details=f"Merged {len(files)} internal file(s) into {bc.case_number}.")
                     request.session["bioas_blotter_assess_notice"] = f"Uploaded & merged {len(files)} internal document(s) into {bc.case_number}!"
             elif act == "REMOVE_INTERNAL_EVIDENCE":
@@ -216,3 +218,15 @@ def blotter_assess_page(request, blotter_id):
         "is_case_locked": bc.stage in ("SETTLED_MEDIATION", "SETTLED_CONCILIATION", "CFA_ISSUED", "DISMISSED"),
         "notice": notice, "err_msg": err_msg, "residents": residents, "residents_json": residents_json, "comp_photo_src": ((getattr(bc.complainant_citizen, "photo_data_uri", "") or (bc.complainant_citizen.photo.url if bc.complainant_citizen and bc.complainant_citizen.photo else "")) if bc.complainant_citizen else ""), "summons_list": summons_list, "party_rows": party_rows, "stmt_revisions_json": _json.dumps([{"rev": i+1, "header": m.group(1), "body": m.group(2).strip()} for i, m in enumerate(_re.finditer(r"\[(Complainant Interview Statement[^\]]+)\]:\s*(.*?)(?=\n\n\[|$)", bc.clean_narrative or "", flags=_re.S))]),
     })
+
+@login_required
+def blotter_annex_serve(request, annex_id):
+    from django.http import HttpResponse, Http404
+    ax = get_object_or_404(BlotterInternalAnnex, id=annex_id)
+    if ax.file_data:
+        resp = HttpResponse(bytes(ax.file_data), content_type=ax.content_type or "application/octet-stream")
+        resp["Content-Disposition"] = f"inline; filename={ax.file.name.split(chr(47))[-1]}"
+        return resp
+    if ax.file and ax.file.storage.exists(ax.file.name):
+        return HttpResponse(ax.file.read(), content_type=ax.content_type or "application/octet-stream")
+    raise Http404("Annex file not found")
