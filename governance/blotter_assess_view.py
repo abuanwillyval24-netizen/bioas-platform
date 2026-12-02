@@ -265,6 +265,68 @@ def blotter_assess_page(request, blotter_id):
             SystemAuditLog.objects.create(barangay=brgy, action_type="TRACK_B_CONCLUDED", actor_name=actor_name, actor_role=actor_role, reference_code=bc.case_number, details=f"{bc.case_number} -> {lbl}: {notes}")
             request.session["bioas_blotter_assess_notice"] = f"{bc.case_number} concluded as {lbl} & mirrored live to Citizen Portal."
 
+        elif act == "ISSUE_KP_ESUMMON":
+            from blotter.models import LuponSummonNotice
+            h_date = request.POST.get("hearing_date", "").strip()
+            h_time = request.POST.get("hearing_time", "").strip()
+            venue = request.POST.get("venue", "").strip() or "Barangay Lupon Session Hall"
+            raw_targets = request.POST.getlist("summon_target")
+            if not h_date or not h_time:
+                request.session["bioas_blotter_assess_err"] = "Please set both Hearing Date and Hearing Time before issuing KP Form No. 9 e-Summons."
+                return redirect("blotter_assess", case_id=bc.id)
+            created_cnt = 0
+            for item in raw_targets:
+                if ":" not in item:
+                    continue
+                role_code, cid_str = item.split(":", 1)
+                if not cid_str.isdigit():
+                    continue
+                cit_obj = CitizenProfile.objects.filter(id=int(cid_str), barangay=brgy).first()
+                if not cit_obj:
+                    continue
+                scode = f"SUM-{bc.case_number}-{cit_obj.id}"
+                LuponSummonNotice.objects.update_or_create(
+                    blotter_case=bc, recipient_citizen=cit_obj,
+                    defaults={"barangay": brgy, "summon_code": scode, "party_role": role_code[:25], "hearing_date": h_date, "hearing_time": h_time, "venue": venue, "issued_by": f"{actor_name} ({actor_role})"}
+                )
+                created_cnt += 1
+            if created_cnt == 0:
+                request.session["bioas_blotter_assess_err"] = "Select at least one participant (Respondent, Complainant, Official, Lupon, or Witness) to issue an e-Summon."
+                return redirect("blotter_assess", case_id=bc.id)
+            if bc.stage in ("ASSESSING", "MLEDIATION_PB"):
+                bc.stage = "SUMMONS_ISSUED"
+                bc.save()
+            SystemAuditLog.objects.create(barangay=brgy, action_type="KP_ESUMMON_ISSUED", actor_name=actor_name, actor_role=actor_role, reference_code=bc.case_number, details=f"Issued KP Form No. 9 e-Summon to {created_cnt} participant(s) for {h_date} {h_time} at {venue}.")
+            request.session["bioas_blotter_assess_notice"] = f"KP Form No. 9 e-Summon dispatched to {created_cnt} selected participant(s) Verified e-Summon Inbox!"
+            return redirect("blotter_assess", case_id=bc.id)
+        elif act == "ISSUE_KP_ESUMMON":
+            from blotter.models import LuponSummonNotice
+            h_date = request.POST.get("hearing_date", "").strip()
+            h_time = request.POST.get("hearing_time", "").strip()
+            venue = request.POST.get("venue", "").strip() or "Barangay Lupon Session Hall"
+            raw_targets = request.POST.getlist("summon_target")
+            if not h_date or not h_time:
+                request.session["bioas_blotter_assess_err"] = "Please set both Hearing Date and Hearing Time before issuing KP Form No. 9 e-Summons."
+                return redirect("blotter_assess", case_id=bc.id)
+            created_cnt = 0
+            for item in raw_targets:
+                if ":" not in item: continue
+                role_code, cid_str = item.split(":", 1)
+                if not cid_str.isdigit(): continue
+                cit_obj = CitizenProfile.objects.filter(id=int(cid_str), barangay=brgy).first()
+                if not cit_obj: continue
+                scode = f"SUM-{bc.case_number}-{cit_obj.id}"
+                LuponSummonNotice.objects.update_or_create(blotter_case=bc, recipient_citizen=cit_obj, defaults={"barangay": brgy, "summon_code": scode, "party_role": role_code[:25], "hearing_date": h_date, "hearing_time": h_time, "venue": venue, "issued_by": f"{actor_name} ({actor_role})"})
+                created_cnt += 1
+            if created_cnt == 0:
+                request.session["bioas_blotter_assess_err"] = "Select at least one participant to issue an e-Summon."
+                return redirect("blotter_assess", case_id=bc.id)
+            if bc.stage in ("ASSESSING", "MEDIATION_PB"):
+                bc.stage = "SUMMONS_ISSUED"
+                bc.save()
+            SystemAuditLog.objects.create(barangay=brgy, action_type="KP_ESUMMON_ISSUED", actor_name=actor_name, actor_role=actor_role, reference_code=bc.case_number, details=f"Issued KP Form No. 9 e-Summon to {created_cnt} participant(s) for {h_date} {h_time} at {venue}.")
+            request.session["bioas_blotter_assess_notice"] = f"KP Form No. 9 e-Summon dispatched to {created_cnt} selected participant(s) Verified e-Summon Inbox!"
+            return redirect("blotter_assess", case_id=bc.id)
         elif act == "UPDATE_KP_STAGE":
             nstg = request.POST.get("new_stage", "").strip()
             if nstg in {k for k, _ in BlotterCase.STAGE_CHOICES if k != "REOPENED_REVIEW"}:
@@ -288,7 +350,7 @@ def blotter_assess_page(request, blotter_id):
     return render(request, "governance/blotter_assess.html", {
         "city_logo_url": city_logo_url, "brgy_logo_url": brgy_logo_url, "lgu_prov_name": lgu_prov_name, "lgu_city_name": lgu_city_name,
         "bc": bc, "brgy": brgy, "actor_name": actor_name, "actor_role": actor_role,
-        "annexes": list(bc.internal_annexes.all()),
+        "annexes": list(bc.internal_annexes.all()), "issued_summons": list(bc.summons.select_related("recipient_citizen").order_by("id")), "issued_summons": list(bc.summons.select_related("recipient_citizen").order_by("id")),
         "is_case_locked": bc.stage in ("SETTLED_MEDIATION", "SETTLED_CONCILIATION", "CFA_ISSUED", "DISMISSED"),
         "notice": notice, "err_msg": err_msg, "residents": residents, "residents_json": residents_json, "comp_photo_src": ((getattr(bc.complainant_citizen, "photo_data_uri", "") or (bc.complainant_citizen.photo.url if bc.complainant_citizen and bc.complainant_citizen.photo else "")) if bc.complainant_citizen else ""), "summons_list": summons_list, "party_rows": party_rows, "stmt_revisions_json": _json.dumps([{"rev": i+1, "header": m.group(1), "body": m.group(2).strip()} for i, m in enumerate(_re.finditer(r"\[(Complainant Interview Statement[^\]]+)\]:\s*(.*?)(?=\n\n\[|$)", bc.clean_narrative or "", flags=_re.S))]),
     })

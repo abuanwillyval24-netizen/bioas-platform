@@ -241,7 +241,7 @@ class LuponSummonNotice(models.Model):
     blotter_case = models.ForeignKey(BlotterCase, on_delete=models.CASCADE, related_name="summons")
     recipient_citizen = models.ForeignKey(CitizenProfile, on_delete=models.CASCADE, related_name="received_summons")
     summon_code = models.CharField(max_length=36, unique=True)
-    party_role = models.CharField(max_length=20, choices=[("COMPLAINANT", "Complainant"), ("RESPONDENT", "Respondent")], default="RESPONDENT")
+    party_role = models.CharField(max_length=25, choices=[("COMPLAINANT", "Complainant"), ("RESPONDENT", "Respondent"), ("WITNESS", "Witness"), ("LUPON_MEMBER", "Lupon Member / Justice"), ("PRESIDING_OFFICIAL", "Punong Barangay / Presiding Official")], default="RESPONDENT")
     hearing_date = models.DateField()
     hearing_time = models.TimeField()
     venue = models.CharField(max_length=150, default="Barangay Lupon Session Hall")
