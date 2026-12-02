@@ -369,7 +369,7 @@
     <h4 style="margin:0;color:#991b1b;">&#9878; Official Barangay Blotter Notices Against You ({{ respondent_blotters|length }})</h4>
     <span style="background:#fee2e2;color:#991b1b;font-size:.7rem;font-weight:800;padding:3px 9px;border-radius:999px;">Action / Acknowledgment Required</span>
   </div>
-  <p style="margin:0 0 12px;font-size:.78rem;color:#7f1d1d;">You have been named as a Respondent in the Barangay blotter record(s) below. You may view the full blotter statement, acknowledge receipt of this notice, or send a direct apology / amicable settlement proposal to resolve the matter peacefully.</p>
+  <p style="margin:0 0 12px;font-size:.78rem;color:#7f1d1d;">You have been named as a Respondent in the Barangay blotter record(s) below. Please review the full blotter statement and tap Acknowledge to confirm you have received this official notice.</p>
   <div style="display:grid;gap:12px;">
     {% for rb in respondent_blotters %}
     <div style="background:#fff;border:1px solid #fecaca;border-left:5px solid #dc2626;border-radius:11px;padding:13px;">
@@ -389,29 +389,18 @@
         <summary style="cursor:pointer;font-size:.77rem;font-weight:800;color:#1e3a8a;">&#128065; View Full Blotter Statement &amp; Case Updates</summary>
         <pre style="margin:8px 0 0;white-space:pre-wrap;font-family:inherit;font-size:.77rem;line-height:1.45;color:#1e293b;">{{ rb.clean_narrative }}</pre>
       </details>
-      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px;">
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px;">
         {% if citizen.citizen_qr_id in rb.narrative_summary and 'Respondent Acknowledged Receipt' in rb.narrative_summary %}
-          <span style="background:#dcfce7;color:#166534;border:1px solid #86efac;border-radius:8px;padding:6px 11px;font-size:.75rem;font-weight:800;">&#10003; Receipt Acknowledged</span>
+          <span style="background:#dcfce7;color:#166534;border:1px solid #86efac;border-radius:8px;padding:7px 14px;font-size:.82rem;font-weight:800;">&#10003; Acknowledged</span>
         {% else %}
           <form method="post" style="margin:0;">
             {% csrf_token %}
             <input type="hidden" name="action" value="RESPONDENT_ACK_SUMMON">
             <input type="hidden" name="blotter_id" value="{{ rb.id }}">
-            <button type="submit" style="background:#1e3a8a;color:#fff;border:0;border-radius:8px;padding:7px 12px;font-size:.76rem;font-weight:800;cursor:pointer;">&#10003; Acknowledge Receipt of Blotter Notice</button>
+            <button type="submit" style="background:#1e3a8a;color:#fff;border:0;border-radius:8px;padding:8px 16px;font-size:.84rem;font-weight:800;cursor:pointer;">&#10003; Acknowledge</button>
           </form>
         {% endif %}
-        <button type="button" onclick="var el=document.getElementById('respSettleBox_{{ rb.id }}');el.style.display=el.style.display==='none'?'grid':'none';" style="background:#0f766e;color:#fff;border:0;border-radius:8px;padding:7px 12px;font-size:.76rem;font-weight:800;cursor:pointer;">&#129309; Request Amicable Settlement / Apology</button>
       </div>
-      <form id="respSettleBox_{{ rb.id }}" method="post" style="display:none;gap:7px;margin-top:9px;background:#f0fdfa;border:1px solid #99f6e4;border-radius:9px;padding:10px;">
-        {% csrf_token %}
-        <input type="hidden" name="action" value="RESPONDENT_SETTLEMENT_OFFER">
-        <input type="hidden" name="blotter_id" value="{{ rb.id }}">
-        <label style="margin:0;font-size:.75rem;font-weight:800;color:#115e59;">Apology / Amicable Settlement Message to Complainant &amp; Lupon Tagapamayapa:</label>
-        <textarea name="settlement_note" rows="3" placeholder="Write your sincere apology, explanation, or request for peaceful verbal dialogue / mediation..." style="font-size:.8rem;padding:8px;background:#fff;" required></textarea>
-        <div style="display:flex;justify-content:flex-end;">
-          <button type="submit" style="background:#0f766e;color:#fff;border:0;border-radius:7px;padding:7px 14px;font-size:.76rem;font-weight:800;cursor:pointer;">Send Settlement / Apology Message &rarr;</button>
-        </div>
-      </form>
     </div>
     {% endfor %}
   </div>

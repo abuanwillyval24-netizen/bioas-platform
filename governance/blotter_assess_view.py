@@ -63,6 +63,10 @@ def blotter_assess_page(request, blotter_id):
             _tc = _res_by_qr[_tqr]
             _seen_qrs.add(_tqr)
             party_rows.append({"idx": len(party_rows) + 1, "role": "Co-Respondent", "raw_name": _tc.full_name, "matched": _tc})
+    _ack_map = dict(_re.findall(r"\[Respondent Acknowledged Receipt[^()]*\(([A-Z0-9-]+)\)\s*•\s*([^\]]+)\]", bc.narrative_summary or "", flags=_re.I))
+    for _pr in party_rows:
+        _mqr = (_pr["matched"].citizen_qr_id or "").strip().upper() if _pr.get("matched") else ""
+        _pr["ack_ts"] = _ack_map.get(_mqr, "")
     residents_json = _json.dumps([{"id": r.id, "qr": r.citizen_qr_id, "name": r.full_name, "purok": r.purok or "Unassigned", "age": r.age, "sex": r.get_sex_display(), "photo": (getattr(r, "photo_data_uri", "") or (r.photo.url if r.photo else ""))} for r in residents])
     summons_list = list(bc.summons.select_related("recipient_citizen").order_by("-created_at"))
 
