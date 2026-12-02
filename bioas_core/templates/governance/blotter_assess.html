@@ -28,7 +28,7 @@ if(window.pdfjsLib&&psEl){pdfjsLib.GlobalWorkerOptions.workerSrc=psEl.src.replac
 for(var idx=0;idx<items.length;idx++){
   var el=items[idx],u=el.dataset.url,t=el.dataset.title,isImg=el.dataset.isImg==="1",isPdf=el.dataset.isPdf==="1";
   if(isPdf&&window.pdfjsLib){
-    var pdf=await pdfjsLib.getDocument({url:u,withCredentials:true}).promise;
+    var pdf=await pdfjsLib.getDocument({url:u,withCredentials:true,disableWorker:true}).promise;
     for(var p=1;p<=pdf.numPages;p++){
       var page=await pdf.getPage(p),vp=page.getViewport({scale:1.6}),cv=document.createElement("canvas");
       cv.width=vp.width;cv.height=vp.height;
