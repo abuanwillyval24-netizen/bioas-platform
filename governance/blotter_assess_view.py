@@ -71,7 +71,7 @@ def blotter_assess_page(request, blotter_id):
                     for f_item in files:
                         _raw_b = f_item.read()
                         f_item.seek(0)
-                        BlotterInternalAnnex.objects.create(blotter_case=bc, title=doc_lbl or f_item.name, file=f_item, file_data=_raw_b, content_type=getattr(f_item, "content_type", "application/octet-stream") or "application/octet-stream", uploaded_by=f"{actor_name} ({actor_role})")
+                        BlotterInternalAnnex.objects.create(blotter_case=bc, title=(f"{doc_lbl} — {f_item.name}" if (doc_lbl and len(files) > 1) else (doc_lbl or f_item.name)), file=f_item, file_data=_raw_b, content_type=getattr(f_item, "content_type", "application/octet-stream") or "application/octet-stream", uploaded_by=f"{actor_name} ({actor_role})")
                     SystemAuditLog.objects.create(barangay=brgy, action_type="BLOTTER_ANNEX_MERGED", actor_name=actor_name, actor_role=actor_role, reference_code=bc.case_number, details=f"Merged {len(files)} internal file(s) into {bc.case_number}.")
                     request.session["bioas_blotter_assess_notice"] = f"Uploaded & merged {len(files)} internal document(s) into {bc.case_number}!"
             elif act == "REMOVE_INTERNAL_EVIDENCE":
