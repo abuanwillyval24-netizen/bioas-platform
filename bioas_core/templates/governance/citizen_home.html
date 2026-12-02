@@ -225,14 +225,14 @@
     <h4 style="margin:0;color:#991b1b;">⚖️ Official Barangay Blotter &amp; KP e-Summon Notices Against You ({{ respondent_blotters|length }})</h4>
     <span style="background:#fee2e2;color:#991b1b;font-size:.7rem;font-weight:800;padding:3px 9px;border-radius:999px;">Action / Acknowledgment Required</span>
   </div>
-  <p style="margin:0 0 12px;font-size:.78rem;color:#7f1d1d;">You have been named as a Respondent in the Barangay record(s) below. You may view the full blotter notice, acknowledge receipt of an e-Summon (Patawag), or send a direct apology / amicable settlement proposal to resolve the matter peacefully.</p>
+  <p style="margin:0 0 14px;font-size:.93rem;line-height:1.6;color:#7f1d1d;">You have been named as a Respondent in the Barangay record(s) below. You may view the full blotter notice, acknowledge receipt of an e-Summon (Patawag), or send a direct apology / amicable settlement proposal to resolve the matter peacefully.</p>
   <div style="display:grid;gap:12px;">
     {% for rb in respondent_blotters %}
     <div style="background:#fff;border:1px solid #fecaca;border-left:5px solid #dc2626;border-radius:11px;padding:13px;">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;">
         <div>
           <strong style="font-size:.92rem;color:#0f172a;">{{ rb.case_number }} &mdash; {{ rb.get_category_display }}</strong>
-          <div style="font-size:.77rem;color:#475569;margin-top:2px;">Filed by Complainant: <strong style="color:#1e3a8a;">{{ rb.complainant_name }}</strong> &bull; Incident Date: {{ rb.incident_date|date:"M d, Y" }}</div>
+          <div style="font-size:.9rem;color:#334155;margin-top:4px;">Filed by Complainant: <strong style="color:#1e3a8a;">{{ rb.complainant_name }}</strong> &bull; Incident Date: {{ rb.incident_date|date:"M d, Y" }}</div>
         </div>
         <span class="badge" style="{% if rb.stage == 'SUMMONS_ISSUED' %}background:#dbeafe;color:#1e3a8a;{% elif rb.stage == 'SETTLED_MEDIATION' or rb.stage == 'SETTLED_CONCILIATION' or rb.stage == 'RESOLVED_INFORMAL' %}background:#dcfce7;color:#166534;{% else %}background:#fef3c7;color:#92400e;{% endif %}">{{ rb.get_stage_display }}</span>
       </div>
@@ -244,8 +244,8 @@
       {% endfor %}
 
       <details style="margin-top:9px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:8px 11px;">
-        <summary style="cursor:pointer;font-size:.77rem;font-weight:800;color:#1e3a8a;">👁 View Full Blotter Statement &amp; Case Updates</summary>
-        <pre style="margin:9px 0 0;white-space:pre-wrap;font-family:inherit;font-size:.88rem;line-height:1.65;color:#0f172a;background:#fff;border:1px solid #cbd5e1;border-radius:8px;padding:12px 14px;min-height:160px;max-height:360px;overflow-y:auto;">{{ rb.clean_narrative }}</pre>
+        <summary style="cursor:pointer;font-size:.92rem;font-weight:800;color:#1e3a8a;">👁 View Full Blotter Statement &amp; Case Updates</summary>
+        <pre style="margin:10px 0 0;white-space:pre-wrap;font-family:inherit;font-size:1.05rem;line-height:1.75;color:#0f172a;background:#fff;border:1.5px solid #94a3b8;border-radius:10px;padding:16px 18px;min-height:220px;max-height:460px;overflow-y:auto;">{{ rb.clean_narrative }}</pre>
       </details>
 
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px;">
