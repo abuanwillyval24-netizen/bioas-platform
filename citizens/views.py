@@ -1122,7 +1122,7 @@ def citizen_home(request):
             ).exclude(complainant_citizen=citizen).distinct().order_by("-id")[:25]
         )
         for _rb_item in respondent_blotters:
-            _rb_item.is_acked_by_me = f"({citizen.citizen_qr_id}) •" in (_rb_item.narrative_summary or "") and "Respondent Acknowledged Receipt" in (_rb_item.narrative_summary or "")
+            _rb_item.is_acked_by_me = bool(__import__("re").search(r"\[Respondent Acknowledged Receipt[^\]]*\(" + __import__("re").escape(citizen.citizen_qr_id) + r"\)", _rb_item.narrative_summary or "", flags=__import__("re").I))
     else:
         my_blotter_cases = []
         respondent_blotters = []
