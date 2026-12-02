@@ -44,7 +44,7 @@ def blotter_assess_page(request, blotter_id):
         if _m1:
             bc.respondent_citizen = _m1
     _tag_m = _re.search(r"\[Tagged 201 Respondents:\s*([^\]]+)\]", bc.narrative_summary or "", flags=_re.I)
-    _tagged_qr_list = [q.strip().upper() for q in _tag_m.group(1).split(",") if q.strip()] if _tag_m else []
+    _tagged_qr_list = list(dict.fromkeys([q.strip().upper() for q in _tag_m.group(1).split(",") if q.strip()])) if _tag_m else []
     _raw_rnames = [x.strip() for x in _re.split(r"[,;\n]+", bc.respondent_name or "") if x.strip()] or [bc.respondent_name or ""]
     _p1_name = bc.respondent_citizen.full_name if bc.respondent_citizen else _raw_rnames[0]
     party_rows = [{"idx": 1, "role": "Primary Respondent", "raw_name": _p1_name, "matched": bc.respondent_citizen}]
@@ -62,7 +62,10 @@ def blotter_assess_page(request, blotter_id):
             _seen_names.add(_extra_rn.strip().lower())
             party_rows.append({"idx": len(party_rows) + 1, "role": "Co-Respondent", "raw_name": _extra_rn, "matched": _em})
     for _i, _ep in enumerate(bc.extra_parties_list, start=2):
-        _role = "Co-Complainant" if "CO_COMPLAINANT" in _ep.upper() else "Co-Respondent"
+        _is_cocomp = "CO_COMPLAINANT" in _ep.upper()
+        if _tagged_qr_list and not _is_cocomp:
+            continue
+        _role = "Co-Complainant" if _is_cocomp else "Co-Respondent"
         _clean = _re.sub(r"^(CO_RESPONDENT|CO_COMPLAINANT)\s*:\s*", "", _ep, flags=_re.I)
         _qr_m = _re.search(r"\(QR:\s*([^)]+)\)", _clean, flags=_re.I)
         _q_hit = _res_by_qr.get(_qr_m.group(1).strip().upper()) if _qr_m else None
@@ -210,8 +213,11 @@ def blotter_assess_page(request, blotter_id):
                     blt_no = f"BLT-{timezone.now().year}-{secrets.randbelow(9000)+1000}-{secrets.token_hex(1).upper()}"
                 bc.case_number = blt_no
                 bc.narrative_summary = f"[Escalated to Formal KP Blotter from {old_no}]\n{_qr_tag}\n" + (bc.clean_narrative or "")
-            elif _qr_tag not in (bc.narrative_summary or ""):
-                bc.narrative_summary = f"{_qr_tag}\n" + (bc.narrative_summary or "")
+            else:
+                if _re.search(r"\[Tagged 201 Respondents:[^\]]*\]", bc.narrative_summary or "", flags=_re.I):
+                    bc.narrative_summary = _re.sub(r"\[Tagged 201 Respondents:[^\]]*\]", _qr_tag, bc.narrative_summary or "", count=1, flags=_re.I)
+                else:
+                    bc.narrative_summary = f"{_qr_tag}\n" + (bc.narrative_summary or "")
             bc.stage = "FILED_INTAKE"
             bc.presiding_officer = actor_name
             bc.reopen_reason = f"[Escalated to KP Blotter ({bc.case_number}) — Routed to Lupon / Punong Barangay for Patawag] {notes}".strip()
