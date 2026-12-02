@@ -170,6 +170,7 @@ class BlotterCase(models.Model):
             "",
             "--------------------------------------------------------------------------------",
             "IV. INTERNAL BARANGAY ATTACHMENTS & MERGED ANNEXES",
+            "--------------------------------------------------------------------------------",
         ] + ([f"   [MERGED ANNEX] {self.internal_evidence_note}", ""] if self.internal_evidence_note else ["   No internal Barangay annex merged.", ""]) + [
             "--------------------------------------------------------------------------------",
             "V. ELECTRONIC FILING ATTESTATION & AUTO-STAMPED RECORD FOOTER",
