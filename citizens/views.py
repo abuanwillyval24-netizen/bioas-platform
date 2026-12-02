@@ -1072,6 +1072,7 @@ def citizen_home(request):
         if not target_bc:
             error = "Unable to locate that Barangay Blotter / e-Summon record."
         else:
+            from django.utils import timezone
             ts = timezone.localtime().strftime("%b %d, %Y %I:%M %p")
             if top_act == "RESPONDENT_ACK_SUMMON":
                 ack_line = f"[Respondent Acknowledged Receipt — {citizen.full_name} ({citizen.citizen_qr_id}) • {ts}]"
