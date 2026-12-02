@@ -39,7 +39,14 @@ def staff_login(request):
     if request.session.get('citizen_auth_id') and not request.GET.get('logout'):
         request.session.pop('bioas_2fa_pending', None)
         return redirect('/citizen-home/')
-    error, notice, otp_pending, otp_masked_email = '', '', False, ''
+    error = request.session.pop('bioas_login_err', '')
+    notice = request.session.pop('bioas_login_notice', '')
+    _pend = request.session.get('bioas_2fa_pending') or {}
+    if request.GET.get('reset_2fa') == '1' or (_pend and time.time() > float(_pend.get('expires_at', 0))):
+        request.session.pop('bioas_2fa_pending', None)
+        _pend = {}
+    otp_pending = bool(_pend)
+    otp_masked_email = _pend.get('masked_email', '') if otp_pending else ''
     role_type = (request.POST.get('role_type') or request.GET.get('role') or 'OFFICIAL').strip().upper()
     ref_code = (request.POST.get('ref_code') or '').strip().upper()
     username_in = (request.POST.get('username') or '').strip()
@@ -128,7 +135,8 @@ def staff_login(request):
                 _can_send_mail = bool(getattr(_st, 'EMAIL_HOST_USER', '').strip() or (getattr(_st, 'ANYMAIL', {}) or {}).get('BREVO_API_KEY'))
                 if cand.email_address and _can_send_mail:
                     otp_masked_email = _trigger_2fa(acct_key, 'CITIZEN', cand.id, cand.email_address, cand.full_name)
-                    otp_pending, notice = True, f'New device detected. A 6-digit verification OTP has been sent to {otp_masked_email} (expires in 5 minutes).'
+                    request.session['bioas_login_notice'] = f'New device detected. A 6-digit verification OTP has been sent to {otp_masked_email} (expires in 5 minutes).'
+                    return redirect('/login/?role=CITIZEN')
                 elif cand.is_verified:
                     return _finish_login(acct_key, 'CITIZEN', cand.id)
                 else:
