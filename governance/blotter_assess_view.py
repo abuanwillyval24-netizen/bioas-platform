@@ -149,8 +149,13 @@ def blotter_assess_page(request, blotter_id):
             if bc.is_vawc_confidential:
                 request.session["bioas_blotter_assess_err"] = "RA 9262 Prohibition: KP mediation / e-Summon cannot be issued on VAWC or Child Protection cases."
                 return redirect(request.get_full_path())
-            tagged_qrs = [q.strip().upper() for q in request.POST.getlist("tagged_respondent_qrs") if q.strip()]
-            if bc.respondent_citizen and bc.respondent_citizen.citizen_qr_id not in tagged_qrs:
+            _comp_qr = (bc.complainant_citizen.citizen_qr_id or "").strip().upper() if bc.complainant_citizen else ""
+            raw_qrs = [q.strip().upper() for q in request.POST.getlist("tagged_respondent_qrs") if q.strip()]
+            if _comp_qr and _comp_qr in raw_qrs:
+                request.session["bioas_blotter_assess_err"] = "Invalid Respondent Tag: The Complainant cannot be tagged as a Respondent in their own blotter. A Counter-Blotter must be filed as a separate transaction."
+                return redirect(request.get_full_path())
+            tagged_qrs = list(dict.fromkeys(raw_qrs))
+            if bc.respondent_citizen and bc.respondent_citizen.citizen_qr_id not in tagged_qrs and bc.respondent_citizen.citizen_qr_id != _comp_qr:
                 tagged_qrs.insert(0, bc.respondent_citizen.citizen_qr_id)
             tagged_cits = [CitizenProfile.objects.filter(barangay=brgy, citizen_qr_id=q, is_archived=False).first() for q in tagged_qrs]
             tagged_cits = [c for c in tagged_cits if c]
