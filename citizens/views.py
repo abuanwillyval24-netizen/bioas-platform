@@ -1609,6 +1609,16 @@ def citizen_live_sync_api(request):
     tkts = list(c.service_tickets.order_by("-created_at")[:15]) if hasattr(c, "service_tickets") else []
     notif = []
     from blotter.models import BlotterCase as _BC
+    from django.db.models import Q as _Q
+    for _rb in _BC.objects.filter(_Q(respondent_citizen=c) | _Q(narrative_summary__icontains=c.citizen_qr_id), barangay=c.barangay).exclude(complainant_citizen=c).distinct().order_by("-updated_at")[:10]:
+        _has_sm = _rb.summons.exists()
+        notif.append({
+            "tab": "tabBlotter",
+            "color": "#dc2626",
+            "title": f"⚖️ {'KP e-Summon (Patawag)' if _has_sm else 'Official Blotter Notice'} ({_rb.case_number})",
+            "status": _rb.get_stage_display(),
+            "sub": f"Complainant: {_rb.complainant_name} — Tap to view notice, acknowledge receipt, or request amicable settlement.",
+        })
     for _iv in _BC.objects.filter(complainant_citizen=c, reopen_reason__startswith="[Interview Requested]").order_by("-updated_at")[:10]:
         _q_clean = (_iv.reopen_reason or "").replace("[Interview Requested]","").strip()
         notif.append({"tab": "tabBlotter", "color": "#dc2626", "title": f"🗣️ Blotter Interview Requested ({_iv.case_number})", "status": "Action Required", "sub": _q_clean[:110], "bid": _iv.id, "cno": _iv.case_number, "parties": f"{_iv.complainant_name} vs. {_iv.respondent_name}", "q": _q_clean})
