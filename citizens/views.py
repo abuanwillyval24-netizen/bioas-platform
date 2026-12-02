@@ -1613,9 +1613,9 @@ def citizen_live_sync_api(request):
     for _rb in _BC.objects.filter(_Q(respondent_citizen=c) | _Q(narrative_summary__icontains=c.citizen_qr_id), barangay=c.barangay).exclude(complainant_citizen=c).distinct().order_by("-updated_at")[:10]:
         _has_sm = _rb.summons.exists()
         notif.append({
-            "tab": "tabSummons",
+            "tab": "tabSummons" if _has_sm else "tabBlotterNotices",
             "color": "#dc2626",
-            "title": f"⚖️ {'KP e-Summon (Patawag)' if _has_sm else 'Official Blotter Notice'} ({_rb.case_number})",
+            "title": f"⚖️ {'KP e-Summon (Patawag)' if _has_sm else 'Official Blotter Notice Against You'} ({_rb.case_number})",
             "status": _rb.get_stage_display(),
             "sub": f"Complainant: {_rb.complainant_name} — Tap to view notice, acknowledge receipt, or request amicable settlement.",
         })
