@@ -50,6 +50,8 @@ class BlotterCase(models.Model):
     reopen_requested_by = models.CharField(max_length=150, blank=True)
     reopen_request_letter = models.FileField(upload_to="blotter_reopen_letters/", blank=True, null=True)
     reopen_reason = models.TextField(blank=True)
+    internal_evidence_file = models.FileField(upload_to="blotter_internal_evidence/%Y/%m/", blank=True, null=True)
+    internal_evidence_note = models.CharField(max_length=255, blank=True)
 
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -167,7 +169,10 @@ class BlotterCase(models.Model):
             self.clean_narrative,
             "",
             "--------------------------------------------------------------------------------",
-            "IV. ELECTRONIC FILING ATTESTATION & AUTO-STAMPED RECORD FOOTER",
+            "IV. INTERNAL BARANGAY ATTACHMENTS & MERGED ANNEXES",
+        ] + ([f"   [MERGED ANNEX] {self.internal_evidence_note}", ""] if self.internal_evidence_note else ["   No internal Barangay annex merged.", ""]) + [
+            "--------------------------------------------------------------------------------",
+            "V. ELECTRONIC FILING ATTESTATION & AUTO-STAMPED RECORD FOOTER",
             "--------------------------------------------------------------------------------",
             "Filed & Digitally Attested By:",
             "",
