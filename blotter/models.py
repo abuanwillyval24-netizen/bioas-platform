@@ -85,60 +85,103 @@ class BlotterCase(models.Model):
 
     @property
     def formal_blotter_document(self):
-        import hashlib
+        import hashlib, re
         from django.utils import timezone
+        from citizens.models import CitizenProfile
         b_name = (self.barangay.name if self.barangay else "BARANGAY").upper()
-        prov = getattr(self.barangay, "province", "Nueva Ecija") or "Nueva Ecija"
-        city = getattr(self.barangay, "city_municipality", "Cabanatuan City") or "Cabanatuan City"
+        prov_raw = str(getattr(self.barangay, "province", None) or getattr(getattr(self.barangay, "city_municipality", None), "province", None) or "Nueva Ecija")
+        prov = prov_raw.upper()
+        city_raw = str(getattr(self.barangay, "city_municipality", None) or "Cabanatuan City")
+        city = city_raw.upper()
         filed_dt = timezone.localtime(self.created_at) if getattr(self, "created_at", None) else timezone.localtime()
-        filed_str = filed_dt.strftime("%B %d, %Y | %I:%M %p")
-        ts_exact = filed_dt.strftime("%Y-%m-%d %H:%M:%S")
+        filed_str = filed_dt.strftime("%B %d, %Y at %I:%M %p (PST)")
+        ts_exact = filed_dt.strftime("%Y-%m-%d %H:%M:%S Asia/Manila")
         c = self.complainant_citizen
         c_qr = c.citizen_qr_id if c else "WALK-IN / UNLINKED"
         c_purok = (c.purok or "Unassigned Purok") if c else (self.incident_location or "N/A")
-        c_demo = f"{c.age} yrs old / {c.get_sex_display()} / {c.get_civil_status_display()}" if c else "Walk-In Party"
-        c_phone = (c.mobile_number or "Not Provided") if c else "Not Provided"
-        extra_lines = "\n".join(f"   - {ep}" for ep in self.extra_parties_list)
-        resp_block = f"   Primary Respondent : {self.respondent_name}" + (f"\n{extra_lines}" if extra_lines else "")
-        audit_hash = hashlib.sha256(f"{self.case_number}|{self.complainant_name}|{ts_exact}".encode()).hexdigest()[:16].upper()
-        officer = self.presiding_officer or "Pending Desk Attestation"
-        return "\n".join([
-            "REPUBLIC OF THE PHILIPPINES",
-            f"Province of {prov} | {city}",
-            f"BARANGAY {b_name}",
-            "OFFICE OF THE PUNONG BARANGAY / LUPON TAGAPAMAYAPA",
-            "====================================================================",
-            "OFFICIAL BARANGAY BLOTTER AND INCIDENT RECORD",
-            "====================================================================",
-            "1. DOCKET AND FILING METADATA",
-            f"   Control / Docket No. : {self.case_number}",
-            f"   Classification       : {self.get_category_display()}",
-            f"   Date and Time Filed  : {filed_str}",
-            f"   Incident Date/Site   : {self.incident_date.strftime('%B %d, %Y')} - {self.incident_location}",
+        brgy_title = self.barangay.name if self.barangay else "Barangay"
+        channel = "BIOAS Citizen Portal (Multi-Party Group Blotter)" if (c and self.extra_parties_list) else ("BIOAS Citizen Portal" if c else "Barangay Front-Desk Walk-In")
+        comp_lines = [f"   1. {self.complainant_name.upper()}", f"      201 QR ID : {c_qr}", f"      Address   : {c_purok}, Barangay {brgy_title}, {city_raw}"]
+        resp_entries = [(self.respondent_name, "Primary Respondent", self.respondent_citizen)]
+        c_idx = 2
+        for ep in self.extra_parties_list:
+            is_cc = "CO_COMPLAINANT" in ep.upper()
+            clean_ep = re.sub(r"^(CO_RESPONDENT|CO_COMPLAINANT)\s*:\s*", "", ep, flags=re.I)
+            qr_m = re.search(r"\(QR:\s*([^)]+)\)", clean_ep, flags=re.I)
+            nm = re.sub(r"\s*\(QR:[^)]*\)", "", clean_ep, flags=re.I).strip()
+            hit = None
+            if self.barangay_id:
+                if qr_m:
+                    hit = CitizenProfile.objects.filter(barangay_id=self.barangay_id, citizen_qr_id=qr_m.group(1).strip().upper()).first()
+                if not hit and nm:
+                    parts = nm.split()
+                    if len(parts) >= 2:
+                        hit = CitizenProfile.objects.filter(barangay_id=self.barangay_id, first_name__iexact=parts[0], last_name__iexact=parts[-1]).first()
+            if is_cc:
+                comp_lines.extend(["", f"   {c_idx}. {nm.upper()} (Co-Complainant)", f"      201 QR ID : {hit.citizen_qr_id if hit else 'UNREGISTERED / MANUAL'}", f"      Address   : {(hit.purok if hit and hit.purok else self.incident_location)}, Barangay {brgy_title}"])
+                c_idx += 1
+            else:
+                resp_entries.append((nm, "Co-Respondent", hit))
+        hold_tag = "201 MATCHED — CLEARANCE HOLD" if self.blocks_clearance else "201 MATCHED — PENDING INTAKE"
+        resp_lines = []
+        for idx, (r_nm, r_role, r_cit) in enumerate(resp_entries, start=1):
+            if not r_cit and self.barangay_id and r_nm:
+                ps = r_nm.split()
+                if len(ps) >= 2:
+                    r_cit = CitizenProfile.objects.filter(barangay_id=self.barangay_id, first_name__iexact=ps[0], last_name__iexact=ps[-1]).first()
+            qr_line = f"{r_cit.citizen_qr_id} [{hold_tag}]" if r_cit else "UNREGISTERED / MANUAL SUMMONS REQUIRED"
+            addr_line = f"{r_cit.purok or self.incident_location}, Barangay {brgy_title}" if r_cit else f"{self.incident_location}, Barangay {brgy_title}"
+            resp_lines.extend([f"   {idx}. {r_nm.upper()} ({r_role})", f"      201 QR ID : {qr_line}", f"      Address   : {addr_line}", ""])
+        total_str = f"{c_idx-1} Complainant" + ("s" if c_idx > 2 else "") + f" vs. {len(resp_entries)} Respondent" + ("s" if len(resp_entries) != 1 else "")
+        audit_hash = hashlib.sha256(f"{self.case_number}|{self.complainant_name}|{ts_exact}".encode()).hexdigest()[:12].upper()
+        officer = self.presiding_officer or "Barangay Secretary / Lupon Secretary"
+        out = [
+            "================================================================================",
+            "                       REPUBLIC OF THE PHILIPPINES",
+            f"                     PROVINCE OF {prov}",
+            f"                     CITY OF {city}",
+            f"                     BARANGAY {b_name}",
+            "               OFFICE OF THE LUPONG TAGAPAMAYAPA",
+            "================================================================================",
+            "OFFICIAL BARANGAY BLOTTER / KATARUNGANG PAMBARANGAY RECORD (KP FORM NO. 7)",
+            "--------------------------------------------------------------------------------",
+            f"DOCKET / INCIDENT NO. : {self.case_number}",
+            f"CASE CLASSIFICATION   : {self.get_category_display()}",
+            f"DATE & TIME FILED     : {filed_str}",
+            f"INCIDENT LOCATION     : {self.incident_location}, Barangay {brgy_title}",
+            f"FILING CHANNEL        : {channel}",
+            f"TOTAL INVOLVED        : {total_str}",
+            "--------------------------------------------------------------------------------",
             "",
-            "2. PARTY I - COMPLAINANT (VERIFIED 201 RESIDENT RECORD)",
-            f"   Full Legal Name      : {self.complainant_name}",
-            f"   201 QR Reference ID  : {c_qr}",
-            f"   Demographics         : {c_demo}",
-            f"   Residential Address  : {c_purok}, Brgy. {b_name}, {city}",
-            f"   Contact Number       : {c_phone}",
+            "I. COMPLAINANT (FIRST PARTY — AUTO-FILLED FROM 201 MASTER PROFILE)",
+        ] + comp_lines + [
             "",
-            "3. PARTY II - RESPONDENT(S) AND INVOLVED PARTIES",
-            resp_block,
-            "",
-            "4. CHRONOLOGICAL STATEMENT OF FACTS (SALAYSAY NG REKLAMO)",
-            "--------------------------------------------------------------------",
+            "II. RESPONDENTS (SECOND PARTIES — NUMBERED ROSTER & INDIVIDUAL 201 LINKS)",
+        ] + resp_lines + [
+            "--------------------------------------------------------------------------------",
+            "III. CHRONOLOGICAL STATEMENT OF FACTS & RELIEF SOUGHT (VERBATIM CITIZEN ENTRY)",
+            "--------------------------------------------------------------------------------",
             self.clean_narrative,
-            "--------------------------------------------------------------------",
             "",
-            "5. DIGITAL ATTESTATION AND SIGNATURE FOOTER",
-            f"   Complainant Signature: {self.complainant_name.upper()} (Digitally Signed)",
-            "   Filing Verification  : Filed electronically via BIOAS Citizen Portal",
-            f"                          by {self.complainant_name} | 201 ID: {c_qr}",
-            f"                          Timestamp: {ts_exact} | Audit Hash: {audit_hash}",
-            f"   Attested / Received  : {officer} (Barangay Desk / Lupon Secretariat)",
-            "====================================================================",
-        ])
+            "--------------------------------------------------------------------------------",
+            "IV. ELECTRONIC FILING ATTESTATION & AUTO-STAMPED RECORD FOOTER",
+            "--------------------------------------------------------------------------------",
+            "Filed & Digitally Attested By:",
+            "",
+            f"   {self.complainant_name.upper()}",
+            "   Complainant Printed Name (Auto-Stamped From 201 Masterlist)",
+            f"   201 Ref ID : {c_qr}",
+            f"   Timestamp  : {ts_exact}",
+            f"   Audit Hash : SHA256-{audit_hash}",
+            "",
+            "Received & Logged For Barangay Assessment By:",
+            "",
+            "   __________________________________________________",
+            f"   {officer}",
+            f"   Barangay {brgy_title}, {city_raw}, {prov_raw}",
+            "================================================================================",
+        ]
+        return "\n".join(out)
 
     @property
     def extra_parties_list(self):
