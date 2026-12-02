@@ -113,7 +113,18 @@
 
   <script>
     window.addEventListener("load", function () {
-      if (window.self === window.top) { setTimeout(function () { window.print(); }, 450); }
+      var media = Array.from(document.querySelectorAll(".annex-sheet img, .annex-sheet embed, .annex-sheet iframe"));
+      var waits = media.map(function (el) {
+        return new Promise(function (resolve) {
+          if (el.tagName === "IMG" && el.complete) return resolve();
+          el.addEventListener("load", resolve, { once: true });
+          el.addEventListener("error", resolve, { once: true });
+          setTimeout(resolve, 1800);
+        });
+      });
+      Promise.all(waits).then(function () {
+        setTimeout(function () { window.print(); }, 250);
+      });
     });
   </script>
 </body>
