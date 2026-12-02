@@ -253,6 +253,7 @@ def blotter_annex_serve(request, annex_id):
     return resp
 
 
+@xframe_options_sameorigin
 @login_required
 def blotter_print_page(request, case_id):
     import io, re

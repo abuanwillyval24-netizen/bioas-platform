@@ -113,7 +113,7 @@
 
   <script>
     window.addEventListener("load", function () {
-      setTimeout(function () { window.print(); }, 500);
+      if (window.self === window.top) { setTimeout(function () { window.print(); }, 450); }
     });
   </script>
 </body>
