@@ -7,7 +7,7 @@ from django.conf import settings
 from django.views.static import serve
 from governance.views import command_dashboard, theme_settings, staff_login, staff_logout
 from governance.cert_assess_view import certificate_assess_page
-from governance.blotter_assess_view import blotter_assess_page, blotter_annex_serve
+from governance.blotter_assess_view import blotter_assess_page, blotter_annex_serve, blotter_print_page
 from governance.template_studio import template_studio_page
 from governance.supervisory_auth import supervisory_login, activate_official_invite, download_inter_tier_vault
 from governance.portal_info import portal_info
@@ -47,6 +47,7 @@ urlpatterns = [
     path("certificate-assess/<int:cert_id>/", certificate_assess_page, name="certificate_assess_page"),
     path("blotter-assess/<int:blotter_id>/", blotter_assess_page, name="blotter_assess_page"),
     path("blotter-annex/<int:annex_id>/", blotter_annex_serve, name="blotter_annex_serve"),
+    path("blotter-print/<int:case_id>/", blotter_print_page, name="blotter_print_page"),
     path("template-studio/<int:tpl_id>/", template_studio_page, name="template_studio_page"),
     path("certificate/<str:control_number>/", print_certificate, name="print_certificate"),
     path("treasury-export/", export_treasury_excel, name="export_treasury_excel"),

@@ -225,13 +225,88 @@ def blotter_assess_page(request, blotter_id):
 
 @login_required
 def blotter_annex_serve(request, annex_id):
-    from django.http import HttpResponse, Http404
+    import io
+    from django.http import HttpResponse
     from django.shortcuts import get_object_or_404
     ax = get_object_or_404(BlotterInternalAnnex, id=annex_id)
-    if ax.file_data:
-        resp = HttpResponse(bytes(ax.file_data), content_type=ax.content_type or "application/octet-stream")
-        resp["Content-Disposition"] = f"inline; filename={ax.file.name.split(chr(47))[-1]}"
-        return resp
-    if ax.file and ax.file.storage.exists(ax.file.name):
-        return HttpResponse(ax.file.read(), content_type=ax.content_type or "application/octet-stream")
-    return HttpResponse("<div style=font-family:sans-serif;padding:24px;max-width:520px;margin:40px auto;border:1px solid #fecaca;background:#fef2f2;color:#991b1b;border-radius:12px><strong>Legacy Pre-Migration Attachment Cleared on Server Deploy</strong><p>Please close this tab, click <b>Unmerge</b> on the old entry, and re-upload the document so it is saved permanently in the BIOAS PostgreSQL database.</p></div>", status=200)
+    raw_bytes = bytes(ax.file_data) if ax.file_data else (ax.file.read() if (ax.file and ax.file.storage.exists(ax.file.name)) else None)
+    if not raw_bytes:
+        return HttpResponse("<div style=font-family:sans-serif;padding:24px;max-width:520px;margin:40px auto;border:1px solid #fecaca;background:#fef2f2;color:#991b1b;border-radius:12px><strong>Legacy Pre-Migration Attachment Cleared on Server Deploy</strong><p>Please close this tab, click <b>Unmerge</b> on the old entry, and re-upload the document so it is saved permanently in the BIOAS PostgreSQL database.</p></div>", status=200)
+    pg_param = request.GET.get("page", "").strip()
+    if pg_param.isdigit() and ax.is_pdf:
+        from pypdf import PdfReader, PdfWriter
+        reader = PdfReader(io.BytesIO(raw_bytes))
+        pg_idx = int(pg_param) - 1
+        if 0 <= pg_idx < len(reader.pages):
+            writer = PdfWriter()
+            writer.add_page(reader.pages[pg_idx])
+            out_buf = io.BytesIO()
+            writer.write(out_buf)
+            resp = HttpResponse(out_buf.getvalue(), content_type="application/pdf")
+            resp["Content-Disposition"] = f"inline; filename=page_{pg_param}_{ax.file.name.split(chr(47))[-1]}"
+            return resp
+    resp = HttpResponse(raw_bytes, content_type=ax.content_type or "application/octet-stream")
+    resp["Content-Disposition"] = f"inline; filename={ax.file.name.split(chr(47))[-1]}"
+    return resp
+
+
+@login_required
+def blotter_print_page(request, case_id):
+    import io, re
+    from django.shortcuts import get_object_or_404
+    brgy = _get_active_brgy(request)
+    bc = get_object_or_404(BlotterCase, id=case_id, barangay=brgy)
+    paper = request.GET.get("paper", "A4").strip()
+    if paper not in ("A4", "letter"):
+        paper = "A4"
+    _lh = brgy.letterheads.filter(is_current=True).first() or brgy.letterheads.order_by("-id").first() if hasattr(brgy, "letterheads") else None
+    _cm = getattr(brgy, "city_municipality", None)
+    _pv = getattr(brgy, "province", None) or getattr(_cm, "province", None)
+    city_logo_url = (_lh.city_logo.url if (_lh and _lh.city_logo) else (_cm.official_seal.url if (_cm and getattr(_cm, "official_seal", None)) else ""))
+    brgy_logo_url = (_lh.barangay_logo.url if (_lh and _lh.barangay_logo) else "")
+    prov_name = (getattr(_pv, "name", str(_pv)) if _pv else "").upper()
+    city_name = re.sub(r"(^CITY\s+OF\s+|\s+CITY$)", "", (getattr(_cm, "name", str(_cm)) if _cm else ""), flags=re.I).strip().upper()
+    brgy_name = re.sub(r"^BARANGAY\s+", "", (brgy.name or ""), flags=re.I).strip().upper()
+    raw = bc.formal_blotter_document
+    b_start = raw.find("DOCKET / INCIDENT")
+    body_txt = re.sub(r"^=+\s*$", "", (raw[b_start:] if b_start != -1 else raw), flags=re.M).strip()
+    _h_st = body_txt.find("CHRONOLOGICAL STATEMENT")
+    if _h_st != -1:
+        _line_end = body_txt.find("\n", _h_st)
+        _rule_end = body_txt.find("\n", _line_end + 1)
+        _next_sec = body_txt.find("INTERNAL BARANGAY", _rule_end)
+        if _next_sec == -1:
+            _next_sec = body_txt.find("ELECTRONIC FILING", _rule_end)
+        _prev_rule = body_txt.rfind("\n", 0, _next_sec - 2) if _next_sec != -1 else -1
+        if _rule_end != -1 and _prev_rule > _rule_end:
+            before_stmt = body_txt[:_rule_end + 1]
+            stmt_text = body_txt[_rule_end + 1:_prev_rule].strip()
+            after_stmt = body_txt[_prev_rule:]
+        else:
+            before_stmt, stmt_text, after_stmt = body_txt, "", ""
+    else:
+        before_stmt, stmt_text, after_stmt = body_txt, "", ""
+    annex_pages = []
+    for idx, ax in enumerate(bc.internal_annexes.all(), start=1):
+        if ax.is_pdf:
+            raw_b = bytes(ax.file_data) if ax.file_data else (ax.file.read() if (ax.file and ax.file.storage.exists(ax.file.name)) else None)
+            num_p = 1
+            if raw_b:
+                try:
+                    from pypdf import PdfReader
+                    num_p = max(1, len(PdfReader(io.BytesIO(raw_b)).pages))
+                except Exception:
+                    num_p = 1
+            for p in range(1, num_p + 1):
+                annex_pages.append({"num": idx, "title": ax.title, "page": p, "total": num_p, "kind": "pdf", "url": f"/blotter-annex/{ax.id}/?page={p}"})
+        elif ax.is_image:
+            annex_pages.append({"num": idx, "title": ax.title, "page": 1, "total": 1, "kind": "img", "url": f"/blotter-annex/{ax.id}/"})
+        else:
+            annex_pages.append({"num": idx, "title": ax.title, "page": 1, "total": 1, "kind": "doc", "url": f"/blotter-annex/{ax.id}/"})
+    return render(request, "governance/blotter_print.html", {
+        "bc": bc, "brgy": brgy, "paper": paper,
+        "city_logo_url": city_logo_url, "brgy_logo_url": brgy_logo_url,
+        "prov_name": prov_name, "city_name": city_name, "brgy_name": brgy_name,
+        "before_stmt": before_stmt, "stmt_text": stmt_text, "after_stmt": after_stmt,
+        "annex_pages": annex_pages,
+    })

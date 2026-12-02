@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>KP Form No. 7 - {{ bc.case_number }}</title>
+<style>
+  @page { size: {{ paper }} portrait; margin: 0; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: #e2e8f0;
+    font-family: "Times New Roman", Georgia, serif;
+    color: #111;
+  }
+  .no-print {
+    position: sticky; top: 0; z-index: 50;
+    background: #0f172a; color: #fff;
+    padding: 10px 18px;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    font-family: system-ui, -apple-system, sans-serif; font-size: 13px;
+  }
+  .sheet {
+    background: #fff;
+    width: {% if paper == 'letter' %}215.9mm{% else %}210mm{% endif %};
+    min-height: {% if paper == 'letter' %}279.4mm{% else %}297mm{% endif %};
+    margin: 14px auto;
+    padding: {% if paper == 'letter' %}10mm 13mm{% else %}12mm 15mm{% endif %};
+    box-shadow: 0 8px 28px rgba(15,23,42,.18);
+  }
+  .annex-sheet { page-break-before: always; }
+  .hdr {
+    display: flex; align-items: center; justify-content: space-between;
+    border-bottom: 2px solid #111; padding-bottom: 7px; margin-bottom: 7px;
+  }
+  .seal {
+    width: 64px; height: 64px; border-radius: 50%; object-fit: contain;
+  }
+  .seal-ph {
+    width: 64px; height: 64px; border-radius: 50%; border: 1.5px solid #475569;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 8.5px; font-weight: 700; text-align: center; color: #334155;
+  }
+  .htxt { text-align: center; line-height: 1.25; }
+  .title {
+    text-align: center; font-weight: 700; font-size: 11.5px; letter-spacing: .3px;
+    margin: 5px 0 7px;
+  }
+  .mono {
+    white-space: pre-wrap;
+    font-family: "Courier New", Courier, monospace;
+    font-size: {% if paper == 'letter' %}9.8px{% else %}10.5px{% endif %};
+    line-height: 1.28;
+    margin: 0;
+  }
+  .stmt {
+    text-align: justify;
+    text-justify: inter-word;
+    font-family: "Times New Roman", Georgia, serif;
+    font-size: {% if paper == 'letter' %}11px{% else %}11.5px{% endif %};
+    line-height: 1.38;
+    padding: 3px 0;
+  }
+  @media print {
+    body { background: #fff; }
+    .no-print { display: none !important; }
+    .sheet { margin: 0; box-shadow: none; width: auto; min-height: auto; }
+  }
+</style>
+</head>
+<body>
+  <div class="no-print">
+    <div><strong>OFFICIAL BARANGAY ARCHIVE PRINT</strong> &bull; {{ bc.case_number }} ({{ paper|upper }} Portrait{% if annex_pages %} + {{ annex_pages|length }} Annex Page(s){% endif %})</div>
+    <div style="display:flex;align-items:center;gap:8px;">
+      <a href="?paper=A4" style="padding:5px 10px;border-radius:6px;text-decoration:none;font-weight:700;{% if paper == 'A4' %}background:#2563eb;color:#fff;{% else %}background:#1e293b;color:#cbd5e1;{% endif %}">A4 (Default)</a>
+      <a href="?paper=letter" style="padding:5px 10px;border-radius:6px;text-decoration:none;font-weight:700;{% if paper == 'letter' %}background:#2563eb;color:#fff;{% else %}background:#1e293b;color:#cbd5e1;{% endif %}">Short Bond</a>
+      <button type="button" onclick="window.print()" style="background:#16a34a;color:#fff;border:0;border-radius:6px;padding:6px 14px;font-weight:800;cursor:pointer;">🖨️ Print Now</button>
+    </div>
+  </div>
+
+  <div class="sheet">
+    <div class="hdr">
+      {% if city_logo_url %}<img src="{{ city_logo_url }}" class="seal" alt="LGU Seal">{% else %}<div class="seal-ph">LGU<br>SEAL</div>{% endif %}
+      <div class="htxt">
+        <div style="font-weight:700;font-size:12.5px;">REPUBLIC OF THE PHILIPPINES</div>
+        <div style="font-size:11px;">PROVINCE OF {{ prov_name }}</div>
+        <div style="font-size:11px;">CITY OF {{ city_name }}</div>
+        <div style="font-weight:700;font-size:12px;">BARANGAY {{ brgy_name }}</div>
+        <div style="font-weight:700;font-size:10.5px;">OFFICE OF THE LUPONG TAGAPAMAYAPA</div>
+      </div>
+      {% if brgy_logo_url %}<img src="{{ brgy_logo_url }}" class="seal" alt="Barangay Seal">{% else %}<div class="seal-ph">BRGY<br>SEAL</div>{% endif %}
+    </div>
+    <div class="title">OFFICIAL BARANGAY BLOTTER / KATARUNGANG PAMBARANGAY RECORD (KP FORM NO. 7)</div>
+    <pre class="mono">{{ before_stmt }}</pre>
+    {% if stmt_text %}<div class="stmt">{{ stmt_text }}</div>{% endif %}
+    {% if after_stmt %}<pre class="mono">{{ after_stmt }}</pre>{% endif %}
+  </div>
+
+  {% for ap in annex_pages %}
+  <div class="sheet annex-sheet">
+    <div style="border-bottom:2px solid #111;padding-bottom:4px;margin-bottom:8px;font-family:Arial,sans-serif;font-size:10.5px;font-weight:700;display:flex;justify-content:space-between;">
+      <span>ANNEX #{{ ap.num }} &mdash; {{ ap.title }}{% if ap.total > 1 %} (Page {{ ap.page }} of {{ ap.total }}){% endif %}</span>
+      <span>OFFICIAL BARANGAY ARCHIVE COPY</span>
+    </div>
+    {% if ap.kind == 'img' %}
+      <img src="{{ ap.url }}" style="max-width:100%;max-height:242mm;object-fit:contain;display:block;margin:0 auto;">
+    {% elif ap.kind == 'pdf' %}
+      <embed src="{{ ap.url }}#toolbar=0&navpanes=0&scrollbar=0" type="application/pdf" style="width:100%;height:242mm;border:0;">
+    {% else %}
+      <div style="padding:18px;border:1px solid #94a3b8;font-size:12px;">Attached File: {{ ap.title }} &mdash; <a href="{{ ap.url }}" target="_blank">Open Document</a></div>
+    {% endif %}
+  </div>
+  {% endfor %}
+
+  <script>
+    window.addEventListener("load", function () {
+      setTimeout(function () { window.print(); }, 500);
+    });
+  </script>
+</body>
+</html>
