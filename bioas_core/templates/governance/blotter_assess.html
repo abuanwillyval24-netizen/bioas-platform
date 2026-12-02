@@ -132,6 +132,71 @@ function clearCustomFileBox(){
   syncCustomFileBox(inp);
 }
 </script>
+<div id="bioasAssessModal" onclick="if(event.target===this)this.style.display='none'" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,.62);backdrop-filter:blur(3px);z-index:9999;align-items:center;justify-content:center;padding:16px">
+  <div id="bamBox" style="background:#fff;max-width:440px;width:100%;border-radius:16px;padding:22px;box-shadow:0 24px 48px rgba(15,23,42,.28);border-top:5px solid #0f766e">
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
+      <span id="bamIcon" style="font-size:1.35rem">📎</span>
+      <h3 id="bamTitle" style="margin:0;font-size:1.02rem;font-weight:800;color:#0f172a">Confirm Action</h3>
+    </div>
+    <p id="bamMsg" style="margin:0 0 16px;font-size:.84rem;color:#475569;line-height:1.5;word-break:break-word"></p>
+    <div style="display:flex;gap:8px;justify-content:flex-end">
+      <button type="button" id="bamCancel" onclick="document.getElementById('bioasAssessModal').style.display='none'" style="background:#e2e8f0;color:#334155;border:0;padding:8px 14px;border-radius:8px;font-weight:800;font-size:.82rem;cursor:pointer">Cancel</button>
+      <button type="button" id="bamOk" style="background:#0f766e;color:#fff;border:0;padding:8px 16px;border-radius:8px;font-weight:800;font-size:.82rem;cursor:pointer">Confirm &rarr;</button>
+    </div>
+  </div>
+</div>
+<script>
+var _bamForm = null;
+function openAssessModal(ev, frm, mode){
+  if(frm && frm.dataset.bamConfirmed === "1"){
+    frm.dataset.bamConfirmed = "";
+    return true;
+  }
+  if(ev) ev.preventDefault();
+  var m = document.getElementById("bioasAssessModal"),
+      box = document.getElementById("bamBox"),
+      ic = document.getElementById("bamIcon"),
+      ti = document.getElementById("bamTitle"),
+      ms = document.getElementById("bamMsg"),
+      ok = document.getElementById("bamOk"),
+      ca = document.getElementById("bamCancel");
+  _bamForm = frm;
+  ca.style.display = "inline-block";
+  if(mode === 1){
+    var inp = document.getElementById("intEvInp");
+    if(!inp || !inp.files || !inp.files.length){
+      box.style.borderTopColor = "#d97706";
+      ic.textContent = "⚠️";
+      ti.textContent = "No File Selected";
+      ms.textContent = "Please choose at least one file (PDF, JPG, PNG, DOCX) before clicking Upload & Merge.";
+      ca.style.display = "none";
+      ok.style.background = "#d97706";
+      ok.textContent = "OK, Choose File";
+      ok.onclick = function(){ m.style.display = "none"; if(inp) inp.click(); };
+      m.style.display = "flex";
+      return false;
+    }
+    var names = Array.from(inp.files).map(function(f){ return f.name; }).join(", ");
+    box.style.borderTopColor = "#0f766e";
+    ic.textContent = "📎";
+    ti.textContent = "Confirm Upload & Merge";
+    ms.textContent = "Merge " + inp.files.length + " file(s) (" + names + ") into this formal Blotter record? Once the case is Closed, Resolved, or Dismissed, all internal attachments will be permanently locked.";
+    ok.style.background = "#0f766e";
+    ok.textContent = "Yes, Upload & Merge";
+    ok.onclick = function(){ m.style.display = "none"; _bamForm.dataset.bamConfirmed = "1"; _bamForm.submit(); };
+  } else {
+    box.style.borderTopColor = "#dc2626";
+    ic.textContent = "🗑️";
+    ti.textContent = "Remove & Unmerge Document?";
+    ms.textContent = "Remove and unmerge this internal Barangay attachment from the formal Blotter record? This action will be recorded in the audit log.";
+    ok.style.background = "#dc2626";
+    ok.textContent = "Yes, Remove & Unmerge";
+    ok.onclick = function(){ m.style.display = "none"; _bamForm.dataset.bamConfirmed = "1"; _bamForm.submit(); };
+  }
+  m.style.display = "flex";
+  return false;
+}
+</script>
 </body></html>");w.document.close();
 var items=Array.from(document.querySelectorAll(".merged-annex-item"));
 var psEl=document.querySelector("script[src*=pdf]");
