@@ -1060,6 +1060,47 @@ def citizen_home(request):
             )
             notice = f"Certificate Requested! Control No.: {cert.control_number} ({cert.get_status_display()})."
 
+    if request.method == "POST" and citizen and top_act in ("RESPONDENT_ACK_SUMMON", "RESPONDENT_SETTLEMENT_OFFER"):
+        from blotter.models import BlotterCase
+        from django.db.models import Q
+        b_id = request.POST.get("blotter_id", "").strip()
+        target_bc = BlotterCase.objects.filter(
+            Q(respondent_citizen=citizen) | Q(narrative_summary__icontains=citizen.citizen_qr_id),
+            id=b_id,
+            barangay=citizen.barangay,
+        ).first() if b_id.isdigit() else None
+        if not target_bc:
+            error = "Unable to locate that Barangay Blotter / e-Summon record."
+        else:
+            ts = timezone.localtime().strftime("%b %d, %Y %I:%M %p")
+            if top_act == "RESPONDENT_ACK_SUMMON":
+                ack_line = f"[Respondent Acknowledged Receipt — {citizen.full_name} ({citizen.citizen_qr_id}) • {ts}]"
+                if ack_line not in (target_bc.narrative_summary or ""):
+                    target_bc.narrative_summary = (target_bc.narrative_summary or "") + f"\n\n{ack_line}"
+                    target_bc.save(update_fields=["narrative_summary"])
+                SystemAuditLog.objects.create(
+                    barangay=citizen.barangay, action_type="RESPONDENT_SUMMON_ACKNOWLEDGED",
+                    actor_name=citizen.full_name, actor_role="CITIZEN_RESPONDENT",
+                    reference_code=target_bc.case_number,
+                    details=f"Respondent {citizen.full_name} ({citizen.citizen_qr_id}) acknowledged receipt of blotter/e-summon notice.",
+                )
+                notice = f"Receipt acknowledged for Blotter Case {target_bc.case_number}. The Barangay Lupon Desk has been notified."
+            elif top_act == "RESPONDENT_SETTLEMENT_OFFER":
+                s_note = (request.POST.get("settlement_note") or "").strip()
+                if not s_note:
+                    error = "Please enter your apology or amicable settlement message before sending."
+                else:
+                    prop_line = f"[Respondent Apology / Amicable Settlement Proposal — {citizen.full_name} ({citizen.citizen_qr_id}) • {ts}]:\n{s_note}"
+                    target_bc.narrative_summary = (target_bc.narrative_summary or "") + f"\n\n{prop_line}"
+                    target_bc.save(update_fields=["narrative_summary"])
+                    SystemAuditLog.objects.create(
+                        barangay=citizen.barangay, action_type="RESPONDENT_SETTLEMENT_PROPOSED",
+                        actor_name=citizen.full_name, actor_role="CITIZEN_RESPONDENT",
+                        reference_code=target_bc.case_number,
+                        details=f"Respondent {citizen.full_name} submitted apology/settlement proposal: {s_note[:140]}",
+                    )
+                    notice = f"Your apology / amicable settlement message for {target_bc.case_number} has been transmitted to the Barangay Lupon & Complainant."
+
     if request.method == "POST" and notice:
         request.session["bioas_cit_notice"] = notice
         return redirect("/citizen-home/")
@@ -1072,16 +1113,23 @@ def citizen_home(request):
     if citizen:
         from django.db.models import Q
         from blotter.models import BlotterCase
-        my_blotter_cases = list(BlotterCase.objects.filter(Q(complainant_citizen=citizen) | Q(respondent_citizen=citizen)).order_by("-id")[:25])
+        my_blotter_cases = list(BlotterCase.objects.filter(complainant_citizen=citizen).order_by("-id")[:25])
+        respondent_blotters = list(
+            BlotterCase.objects.filter(
+                Q(respondent_citizen=citizen) | Q(narrative_summary__icontains=citizen.citizen_qr_id),
+                barangay=citizen.barangay,
+            ).exclude(complainant_citizen=citizen).distinct().order_by("-id")[:25]
+        )
     else:
         my_blotter_cases = []
+        respondent_blotters = []
 
     html_path = Path(__file__).resolve().parent.parent / "bioas_core" / "templates" / "governance" / "citizen_home.html"
     tpl = engines["django"].from_string(html_path.read_text(encoding="utf-8"))
     resp = HttpResponse(tpl.render({
         "citizen": citizen, "qr_id": qr_id, "notice": notice, "error": error,
         "citizen_qr_uri": citizen_qr_uri, "family_members": family_members,
-        "recent_certs": recent_certs, "recent_reports": recent_reports, "my_blotter_cases": my_blotter_cases, "my_service_tickets": (list(__import__("governance.models", fromlist=["CitizenServiceTicket"]).CitizenServiceTicket.objects.filter(__import__("django.db.models", fromlist=["Q"]).Q(citizen=citizen) | __import__("django.db.models", fromlist=["Q"]).Q(id__in=request.session.get("my_anon_ticket_ids", []))).order_by("-id")[:25]) if citizen else []), "profile_201_unlocked": bool(request.session.get("bioas_201_unlocked")), "staging_unlocked": bool(request.session.get(f"stg_unlocked_{citizen.id}")) if citizen else False, "my_summons": list(citizen.received_summons.select_related("blotter_case").all()[:15]) if citizen else [], "my_reservations": list(citizen.facility_reservations.all()[:15]) if citizen else [], "active_sk_seat": __import__("sk_youth.models", fromlist=["SKOfficialSeat"]).SKOfficialSeat.objects.filter(citizen=citizen, term_status="ACTIVE").first() if citizen else None, "social_assistance_records": next((list(m.objects.filter(citizen=citizen).order_by("-id")[:15]) for m in __import__("django.apps", fromlist=["apps"]).apps.get_models() if "Social" in m.__name__ or "Aid" in m.__name__ or "Welfare" in m.__name__), []) if citizen else [], "blast_advisories": list(__import__("governance.models", fromlist=["BarangayBlastAdvisory"]).BarangayBlastAdvisory.objects.filter(barangay=citizen.barangay, target_purok__in=["ALL", citizen.purok])[:15]) if citizen else [], "theme": (citizen.barangay.get_active_theme() if (citizen and citizen.barangay and hasattr(citizen.barangay, "get_active_theme")) else None), "cascaded_directives": list(__import__("governance.models", fromlist=["HierarchicalAnnouncement"]).HierarchicalAnnouncement.objects.filter(cascade_to_citizens=True)[:10]) if citizen else [], "login_username": login_username, "rec_qr_id": rec_qr_id, "rec_email": rec_email, "otp_stage": otp_stage, "active_tab": active_tab, "is_flash_notice": is_flash_notice, "citizen_otp_choices": request.session.get("citizen_otp_choices", []), "security_question_choices": CitizenProfile.SECURITY_QUESTION_CHOICES, "saved_security_answer": (citizen.get_security_answer() if citizen else ""), "recovery_email_usage_count": (CitizenProfile.objects.filter(__import__("django.db.models",fromlist=["Q"]).Q(email_address__iexact=citizen.recovery_email)|__import__("django.db.models",fromlist=["Q"]).Q(recovery_email__iexact=citizen.recovery_email)).count() if (citizen and citizen.recovery_email) else 0), "last_pw_changed_at": (__import__("audit_analytics.models", fromlist=["SystemAuditLog"]).SystemAuditLog.objects.filter(reference_code=citizen.citizen_qr_id, action_type__in=["CITIZEN_PASSWORD_CHANGED", "CITIZEN_ACCOUNT_RECOVERED"]).order_by("-id").values_list("timestamp", flat=True).first() if citizen else None), "available_transfer_barangays": (list(__import__("governance.models", fromlist=["BarangayTenant"]).BarangayTenant.objects.exclude(status="SUSPENDED").exclude(id=citizen.barangay_id).select_related("city_municipality","city_municipality__province").order_by("city_municipality__province__name","city_municipality__name","name")) if citizen else []), "pending_blotter_interviews_count": (__import__("blotter.models", fromlist=["BlotterCase"]).BlotterCase.objects.filter(complainant_citizen=citizen, reopen_reason__startswith="[Interview Requested]").count() if citizen else 0), "active_blotter_holds_count": (__import__("blotter.models", fromlist=["BlotterCase"]).BlotterCase.objects.filter(barangay=citizen.barangay, respondent_citizen=citizen, blocks_clearance=True).count() if citizen else 0), "inplace_reset_open": bool(request.session.pop("inplace_reset_open", False)), "show_pw_session_choice": bool(request.session.pop("show_pw_session_choice", False)),
+        "recent_certs": recent_certs, "recent_reports": recent_reports, "my_blotter_cases": my_blotter_cases, "respondent_blotters": respondent_blotters, "my_service_tickets": (list(__import__("governance.models", fromlist=["CitizenServiceTicket"]).CitizenServiceTicket.objects.filter(__import__("django.db.models", fromlist=["Q"]).Q(citizen=citizen) | __import__("django.db.models", fromlist=["Q"]).Q(id__in=request.session.get("my_anon_ticket_ids", []))).order_by("-id")[:25]) if citizen else []), "profile_201_unlocked": bool(request.session.get("bioas_201_unlocked")), "staging_unlocked": bool(request.session.get(f"stg_unlocked_{citizen.id}")) if citizen else False, "my_summons": list(citizen.received_summons.select_related("blotter_case").all()[:15]) if citizen else [], "my_reservations": list(citizen.facility_reservations.all()[:15]) if citizen else [], "active_sk_seat": __import__("sk_youth.models", fromlist=["SKOfficialSeat"]).SKOfficialSeat.objects.filter(citizen=citizen, term_status="ACTIVE").first() if citizen else None, "social_assistance_records": next((list(m.objects.filter(citizen=citizen).order_by("-id")[:15]) for m in __import__("django.apps", fromlist=["apps"]).apps.get_models() if "Social" in m.__name__ or "Aid" in m.__name__ or "Welfare" in m.__name__), []) if citizen else [], "blast_advisories": list(__import__("governance.models", fromlist=["BarangayBlastAdvisory"]).BarangayBlastAdvisory.objects.filter(barangay=citizen.barangay, target_purok__in=["ALL", citizen.purok])[:15]) if citizen else [], "theme": (citizen.barangay.get_active_theme() if (citizen and citizen.barangay and hasattr(citizen.barangay, "get_active_theme")) else None), "cascaded_directives": list(__import__("governance.models", fromlist=["HierarchicalAnnouncement"]).HierarchicalAnnouncement.objects.filter(cascade_to_citizens=True)[:10]) if citizen else [], "login_username": login_username, "rec_qr_id": rec_qr_id, "rec_email": rec_email, "otp_stage": otp_stage, "active_tab": active_tab, "is_flash_notice": is_flash_notice, "citizen_otp_choices": request.session.get("citizen_otp_choices", []), "security_question_choices": CitizenProfile.SECURITY_QUESTION_CHOICES, "saved_security_answer": (citizen.get_security_answer() if citizen else ""), "recovery_email_usage_count": (CitizenProfile.objects.filter(__import__("django.db.models",fromlist=["Q"]).Q(email_address__iexact=citizen.recovery_email)|__import__("django.db.models",fromlist=["Q"]).Q(recovery_email__iexact=citizen.recovery_email)).count() if (citizen and citizen.recovery_email) else 0), "last_pw_changed_at": (__import__("audit_analytics.models", fromlist=["SystemAuditLog"]).SystemAuditLog.objects.filter(reference_code=citizen.citizen_qr_id, action_type__in=["CITIZEN_PASSWORD_CHANGED", "CITIZEN_ACCOUNT_RECOVERED"]).order_by("-id").values_list("timestamp", flat=True).first() if citizen else None), "available_transfer_barangays": (list(__import__("governance.models", fromlist=["BarangayTenant"]).BarangayTenant.objects.exclude(status="SUSPENDED").exclude(id=citizen.barangay_id).select_related("city_municipality","city_municipality__province").order_by("city_municipality__province__name","city_municipality__name","name")) if citizen else []), "pending_blotter_interviews_count": (__import__("blotter.models", fromlist=["BlotterCase"]).BlotterCase.objects.filter(complainant_citizen=citizen, reopen_reason__startswith="[Interview Requested]").count() if citizen else 0), "active_blotter_holds_count": (__import__("blotter.models", fromlist=["BlotterCase"]).BlotterCase.objects.filter(barangay=citizen.barangay, respondent_citizen=citizen, blocks_clearance=True).count() if citizen else 0), "inplace_reset_open": bool(request.session.pop("inplace_reset_open", False)), "show_pw_session_choice": bool(request.session.pop("show_pw_session_choice", False)),
     }, request))
     resp["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
     resp["Pragma"] = "no-cache"

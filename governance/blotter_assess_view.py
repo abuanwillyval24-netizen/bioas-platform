@@ -158,18 +158,35 @@ def blotter_assess_page(request, blotter_id):
                 request.session["bioas_blotter_assess_err"] = "Tag at least one verified Respondent 201 Profile before escalating to KP Blotter (BLT)."
                 return redirect(request.get_full_path())
             bc.respondent_citizen = tagged_cits[0]
-            bc.respondent_name = tagged_cits[0].full_name
+            bc.respondent_name = ", ".join(c.full_name for c in tagged_cits)
+            _qr_tag = "[Tagged 201 Respondents: " + ", ".join(c.citizen_qr_id for c in tagged_cits) + "]"
             old_no = bc.case_number
             if not old_no.startswith("BLT-"):
                 blt_no = old_no.replace("INC-", "BLT-", 1).replace("KP-", "BLT-", 1) if (old_no.startswith("INC-") or old_no.startswith("KP-")) else f"BLT-{timezone.now().year}-{secrets.randbelow(9000)+1000}"
                 if BlotterCase.objects.filter(case_number=blt_no).exclude(id=bc.id).exists():
                     blt_no = f"BLT-{timezone.now().year}-{secrets.randbelow(9000)+1000}-{secrets.token_hex(1).upper()}"
                 bc.case_number = blt_no
-                bc.narrative_summary = f"[Escalated to Formal KP Blotter from {old_no}]\n" + (bc.clean_narrative or "")
+                bc.narrative_summary = f"[Escalated to Formal KP Blotter from {old_no}]\n{_qr_tag}\n" + (bc.clean_narrative or "")
+            elif _qr_tag not in (bc.narrative_summary or ""):
+                bc.narrative_summary = f"{_qr_tag}\n" + (bc.narrative_summary or "")
             bc.stage = "FILED_INTAKE"
             bc.presiding_officer = actor_name
             bc.reopen_reason = f"[Escalated to KP Blotter ({bc.case_number}) — Routed to Lupon / Punong Barangay for Patawag] {notes}".strip()
             bc.save()
+            for _rc in tagged_cits:
+                if _rc.email_address:
+                    try:
+                        from django.core.mail import send_mail
+                        from django.conf import settings as _djs
+                        send_mail(
+                            f"[{brgy.name}] Official Barangay Blotter / KP Notice ({bc.case_number})",
+                            f"Good day {_rc.full_name},\n\nYou have been named as a Respondent in Barangay Blotter Case {bc.case_number} filed by {bc.complainant_name}. Please log in to your BIOAS Citizen Portal to view the notice, acknowledge receipt, or coordinate with the Lupon Tagapamayapa for amicable settlement.\n\nBarangay {brgy.name}",
+                            getattr(_djs, "DEFAULT_FROM_EMAIL", None),
+                            [_rc.email_address],
+                            fail_silently=True,
+                        )
+                    except Exception:
+                        pass
             for _rc in tagged_cits:
                 SystemAuditLog.objects.create(barangay=brgy, action_type="201_DEROGATORY_BLOTTER_LINKED", actor_name=actor_name, actor_role=actor_role, reference_code=_rc.citizen_qr_id, details=f"201 Tagged: Blottered by {bc.complainant_name} in {bc.case_number} (Endorsed to Lupon/Punong Barangay).")
             SystemAuditLog.objects.create(barangay=brgy, action_type="TRACK_A_BLT_ESCALATED", actor_name=actor_name, actor_role=actor_role, reference_code=bc.case_number, details=f"Front-Desk tagged {len(tagged_cits)} Respondent 201 Profile(s) & escalated {old_no} -> {bc.case_number} to Lupon / Punong Barangay.")
