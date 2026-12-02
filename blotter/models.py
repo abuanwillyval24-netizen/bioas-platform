@@ -84,6 +84,63 @@ class BlotterCase(models.Model):
         return ns
 
     @property
+    def formal_blotter_document(self):
+        import hashlib
+        from django.utils import timezone
+        b_name = (self.barangay.name if self.barangay else "BARANGAY").upper()
+        prov = getattr(self.barangay, "province", "Nueva Ecija") or "Nueva Ecija"
+        city = getattr(self.barangay, "city_municipality", "Cabanatuan City") or "Cabanatuan City"
+        filed_dt = timezone.localtime(self.created_at) if getattr(self, "created_at", None) else timezone.localtime()
+        filed_str = filed_dt.strftime("%B %d, %Y | %I:%M %p")
+        ts_exact = filed_dt.strftime("%Y-%m-%d %H:%M:%S")
+        c = self.complainant_citizen
+        c_qr = c.citizen_qr_id if c else "WALK-IN / UNLINKED"
+        c_purok = (c.purok or "Unassigned Purok") if c else (self.incident_location or "N/A")
+        c_demo = f"{c.age} yrs old / {c.get_sex_display()} / {c.get_civil_status_display()}" if c else "Walk-In Party"
+        c_phone = (c.mobile_number or "Not Provided") if c else "Not Provided"
+        extra_lines = "\n".join(f"   - {ep}" for ep in self.extra_parties_list)
+        resp_block = f"   Primary Respondent : {self.respondent_name}" + (f"\n{extra_lines}" if extra_lines else "")
+        audit_hash = hashlib.sha256(f"{self.case_number}|{self.complainant_name}|{ts_exact}".encode()).hexdigest()[:16].upper()
+        officer = self.presiding_officer or "Pending Desk Attestation"
+        return "\n".join([
+            "REPUBLIC OF THE PHILIPPINES",
+            f"Province of {prov} | {city}",
+            f"BARANGAY {b_name}",
+            "OFFICE OF THE PUNONG BARANGAY / LUPON TAGAPAMAYAPA",
+            "====================================================================",
+            "OFFICIAL BARANGAY BLOTTER AND INCIDENT RECORD",
+            "====================================================================",
+            "1. DOCKET AND FILING METADATA",
+            f"   Control / Docket No. : {self.case_number}",
+            f"   Classification       : {self.get_category_display()}",
+            f"   Date and Time Filed  : {filed_str}",
+            f"   Incident Date/Site   : {self.incident_date.strftime('%B %d, %Y')} - {self.incident_location}",
+            "",
+            "2. PARTY I - COMPLAINANT (VERIFIED 201 RESIDENT RECORD)",
+            f"   Full Legal Name      : {self.complainant_name}",
+            f"   201 QR Reference ID  : {c_qr}",
+            f"   Demographics         : {c_demo}",
+            f"   Residential Address  : {c_purok}, Brgy. {b_name}, {city}",
+            f"   Contact Number       : {c_phone}",
+            "",
+            "3. PARTY II - RESPONDENT(S) AND INVOLVED PARTIES",
+            resp_block,
+            "",
+            "4. CHRONOLOGICAL STATEMENT OF FACTS (SALAYSAY NG REKLAMO)",
+            "--------------------------------------------------------------------",
+            self.clean_narrative,
+            "--------------------------------------------------------------------",
+            "",
+            "5. DIGITAL ATTESTATION AND SIGNATURE FOOTER",
+            f"   Complainant Signature: {self.complainant_name.upper()} (Digitally Signed)",
+            "   Filing Verification  : Filed electronically via BIOAS Citizen Portal",
+            f"                          by {self.complainant_name} | 201 ID: {c_qr}",
+            f"                          Timestamp: {ts_exact} | Audit Hash: {audit_hash}",
+            f"   Attested / Received  : {officer} (Barangay Desk / Lupon Secretariat)",
+            "====================================================================",
+        ])
+
+    @property
     def extra_parties_list(self):
         txt = self.extra_parties_text
         return [p.strip() for p in txt.split(",") if p.strip()] if txt else []
