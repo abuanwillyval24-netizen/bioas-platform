@@ -254,8 +254,8 @@ def blotter_annex_serve(request, annex_id):
 def blotter_print_page(request, case_id):
     import io, re
     from django.shortcuts import get_object_or_404
-    brgy = _get_active_brgy(request)
-    bc = get_object_or_404(BlotterCase, id=case_id, barangay=brgy)
+    bc = get_object_or_404(BlotterCase, id=case_id)
+    brgy = bc.barangay
     paper = request.GET.get("paper", "A4").strip()
     if paper not in ("A4", "letter"):
         paper = "A4"
