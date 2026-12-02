@@ -216,8 +216,7 @@ def blotter_assess_page(request, blotter_id):
                 if BlotterCase.objects.filter(case_number=blt_no).exclude(id=bc.id).exists():
                     blt_no = f"BLT-{timezone.now().year}-{secrets.randbelow(9000)+1000}-{secrets.token_hex(1).upper()}"
                 bc.case_number = blt_no
-                bc.narrative_summary = f"[Escalated to Formal KP Blotter from {old_no}]\n{_qr_tag}\n" + (bc.clean_narrative or "")
-            else:
+                bc.narrative_summary = f"[Escalated to Formal KP Blotter {blt_no} & KP Form No. 9 e-Summon Issued from {old_no}]" + chr(10) + (bc.clean_narrative or "")
                 if _re.search(r"\[Tagged 201 Respondents:[^\]]*\]", bc.narrative_summary or "", flags=_re.I):
                     bc.narrative_summary = _re.sub(r"\[Tagged 201 Respondents:[^\]]*\]", _qr_tag, bc.narrative_summary or "", count=1, flags=_re.I)
                 else:
@@ -251,7 +250,8 @@ def blotter_assess_page(request, blotter_id):
             bc.reopen_reason = f"[Moved to Informal Talk / Usapang Barangay] {notes or 'Scheduled for non-KP informal dialogue.'}"
             bc.save()
             SystemAuditLog.objects.create(barangay=brgy, action_type="TRACK_B_INFORMAL_MOVE", actor_name=actor_name, actor_role=actor_role, reference_code=bc.case_number, details=f"Moved {bc.case_number} to Informal Talk (Usapang Barangay): {notes}")
-            request.session["bioas_blotter_assess_notice"] = f"Track B Selected: {bc.case_number} moved to Informal Talk (Usapang Barangay) & mirrored to Citizen Portal."
+            request.session["bioas_action_notice"] = f"Track B Selected: {bc.case_number} moved to Informal Talk (Usapang Barangay) in 04D."
+            return redirect("/?tier=BARANGAY&module=BLOTTER&b04_tab=D")
 
         elif act in ("TRACK_B_RESOLVED", "TRACK_B_DISMISSED"):
             if act == "TRACK_B_DISMISSED" and not notes:
@@ -265,49 +265,47 @@ def blotter_assess_page(request, blotter_id):
             SystemAuditLog.objects.create(barangay=brgy, action_type="TRACK_B_CONCLUDED", actor_name=actor_name, actor_role=actor_role, reference_code=bc.case_number, details=f"{bc.case_number} -> {lbl}: {notes}")
             request.session["bioas_blotter_assess_notice"] = f"{bc.case_number} concluded as {lbl} & mirrored live to Citizen Portal."
 
-        elif act == "ISSUE_KP_ESUMMON":
+        elif act == 'ISSUE_KP_ESUMMON':
             from blotter.models import LuponSummonNotice
-            h_date = request.POST.get("hearing_date", "").strip()
-            h_time = request.POST.get("hearing_time", "").strip()
-            venue = request.POST.get("venue", "").strip() or "Barangay Lupon Session Hall"
-            raw_targets = request.POST.getlist("summon_target")
+            h_date = request.POST.get('hearing_date', '').strip()
+            h_time = request.POST.get('hearing_time', '').strip()
+            venue = request.POST.get('venue', '').strip() or 'Barangay Lupon Session Hall'
+            raw_targets = request.POST.getlist('summon_target')
             if not h_date or not h_time:
-                request.session["bioas_blotter_assess_err"] = "Please set both Hearing Date and Hearing Time before issuing KP Form No. 9 e-Summons."
-                return redirect("blotter_assess", case_id=bc.id)
+                request.session['bioas_blotter_assess_err'] = 'Please set both Hearing Date and Hearing Time before issuing KP Form No. 9 e-Summons.'
+                return redirect(request.get_full_path())
             created_cnt = 0
             for item in raw_targets:
-                if ":" not in item:
+                if ':' not in item:
                     continue
-                role_code, cid_str = item.split(":", 1)
+                role_code, cid_str = item.split(':', 1)
                 if not cid_str.isdigit():
                     continue
                 cit_obj = CitizenProfile.objects.filter(id=int(cid_str), barangay=brgy).first()
                 if not cit_obj:
                     continue
-                scode = f"SUM-{bc.case_number}-{cit_obj.id}"
-                LuponSummonNotice.objects.update_or_create(
-                    blotter_case=bc, recipient_citizen=cit_obj,
-                    defaults={"barangay": brgy, "summon_code": scode, "party_role": role_code[:25], "hearing_date": h_date, "hearing_time": h_time, "venue": venue, "issued_by": f"{actor_name} ({actor_role})"}
-                )
+                scode = f'SUM-{bc.case_number}-{cit_obj.id}'
+                LuponSummonNotice.objects.update_or_create(blotter_case=bc, recipient_citizen=cit_obj, defaults={'barangay': brgy, 'summon_code': scode, 'party_role': role_code[:25], 'hearing_date': h_date, 'hearing_time': h_time, 'venue': venue, 'issued_by': f'{actor_name} ({actor_role})'})
                 created_cnt += 1
             if created_cnt == 0:
-                request.session["bioas_blotter_assess_err"] = "Select at least one participant (Respondent, Complainant, Official, Lupon, or Witness) to issue an e-Summon."
-                return redirect("blotter_assess", case_id=bc.id)
-            if bc.stage in ("ASSESSING", "MLEDIATION_PB"):
-                bc.stage = "SUMMONS_ISSUED"
-                bc.save()
-            SystemAuditLog.objects.create(barangay=brgy, action_type="KP_ESUMMON_ISSUED", actor_name=actor_name, actor_role=actor_role, reference_code=bc.case_number, details=f"Issued KP Form No. 9 e-Summon to {created_cnt} participant(s) for {h_date} {h_time} at {venue}.")
-            request.session["bioas_blotter_assess_notice"] = f"KP Form No. 9 e-Summon dispatched to {created_cnt} selected participant(s) Verified e-Summon Inbox!"
-            return redirect("blotter_assess", case_id=bc.id)
-        elif act == "ISSUE_KP_ESUMMON":
-            from blotter.models import LuponSummonNotice
-            h_date = request.POST.get("hearing_date", "").strip()
-            h_time = request.POST.get("hearing_time", "").strip()
-            venue = request.POST.get("venue", "").strip() or "Barangay Lupon Session Hall"
-            raw_targets = request.POST.getlist("summon_target")
-            if not h_date or not h_time:
-                request.session["bioas_blotter_assess_err"] = "Please set both Hearing Date and Hearing Time before issuing KP Form No. 9 e-Summons."
-                return redirect("blotter_assess", case_id=bc.id)
+                request.session['bioas_blotter_assess_err'] = 'Select at least one participant (Respondent, Complainant, Captain, Lupon Justice, or Witness) to issue an e-Summon.'
+                return redirect(request.get_full_path())
+            old_no = bc.case_number
+            if not old_no.startswith('BLT-'):
+                blt_no = old_no.replace('INC-', 'BLT-', 1).replace('KP-', 'BLT-', 1) if (old_no.startswith('INC-') or old_no.startswith('KP-')) else f'BLT-{timezone.now().year}-{secrets.randbelow(9000)+1000}'
+                if BlotterCase.objects.filter(case_number=blt_no).exclude(id=bc.id).exists():
+                    blt_no = f'BLT-{timezone.now().year}-{secrets.randbelow(9000)+1000}-{secrets.token_hex(1).upper()}'
+                bc.case_number = blt_no
+                for s_obj in LuponSummonNotice.objects.filter(blotter_case=bc):
+                    s_obj.summon_code = f'SUM-{blt_no}-{s_obj.recipient_citizen_id}'
+                    s_obj.save(update_fields=['summon_code'])
+                bc.narrative_summary = f"[Escalated to Formal KP Blotter {blt_no} & KP Form No. 9 e-Summon Issued from {old_no}]" + chr(10) + (bc.clean_narrative or "")
+            bc.stage = 'SUMMONS_ISSUED'
+            bc.presiding_officer = actor_name
+            bc.save()
+            SystemAuditLog.objects.create(barangay=brgy, action_type='KP_ESUMMON_ISSUED', actor_name=actor_name, actor_role=actor_role, reference_code=bc.case_number, details=f'Issued KP Form No. 9 e-Summon to {created_cnt} participant(s) for {h_date} {h_time} at {venue} ({old_no} -> {bc.case_number}).')
+            request.session['bioas_blotter_assess_notice'] = f'Official KP Blotter {bc.case_number} created & KP Form No. 9 e-Summon dispatched to {created_cnt} participant(s)!'
+            return redirect(request.get_full_path())
             created_cnt = 0
             for item in raw_targets:
                 if ":" not in item: continue

@@ -571,7 +571,7 @@
             });
           }
           document.addEventListener('DOMContentLoaded',function(){
-            var saved=sessionStorage.getItem('bioas_b04_tab')||'A';
+            var urlTab=new URLSearchParams(window.location.search).get('b04_tab');var saved=(urlTab&&['A','B','C','D'].indexOf(urlTab)!==-1)?urlTab:(sessionStorage.getItem('bioas_b04_tab')||'A');
             if(['A','B','C','D'].indexOf(saved)!==-1)openBlotterFolderTab(saved);
           });
           </script>
