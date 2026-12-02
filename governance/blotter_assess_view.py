@@ -43,7 +43,11 @@ def blotter_assess_page(request, blotter_id):
         _m1 = _res_by_name.get(bc.respondent_name.strip().lower())
         if _m1:
             bc.respondent_citizen = _m1
-    party_rows = [{"idx": 1, "role": "Primary Respondent", "raw_name": bc.respondent_name, "matched": bc.respondent_citizen}]
+    _tag_m = _re.search(r"\[Tagged 201 Respondents:\s*([^\]]+)\]", bc.narrative_summary or "", flags=_re.I)
+    _tagged_qr_list = [q.strip().upper() for q in _tag_m.group(1).split(",") if q.strip()] if _tag_m else []
+    _p1_name = bc.respondent_citizen.full_name if bc.respondent_citizen else (bc.respondent_name.split(",")[0].strip() if "," in (bc.respondent_name or "") else bc.respondent_name)
+    party_rows = [{"idx": 1, "role": "Primary Respondent", "raw_name": _p1_name, "matched": bc.respondent_citizen}]
+    _seen_qrs = {bc.respondent_citizen.citizen_qr_id.upper()} if bc.respondent_citizen else set()
     for _i, _ep in enumerate(bc.extra_parties_list, start=2):
         _role = "Co-Complainant" if "CO_COMPLAINANT" in _ep.upper() else "Co-Respondent"
         _clean = _re.sub(r"^(CO_RESPONDENT|CO_COMPLAINANT)\s*:\s*", "", _ep, flags=_re.I)
@@ -51,7 +55,14 @@ def blotter_assess_page(request, blotter_id):
         _q_hit = _res_by_qr.get(_qr_m.group(1).strip().upper()) if _qr_m else None
         _nm = _re.sub(r"\s*\(QR:[^)]*\)", "", _clean, flags=_re.I).strip()
         _matched = _q_hit or _res_by_name.get(_nm.lower())
+        if _matched:
+            _seen_qrs.add(_matched.citizen_qr_id.upper())
         party_rows.append({"idx": _i, "role": _role, "raw_name": _nm, "matched": _matched})
+    for _tqr in _tagged_qr_list:
+        if _tqr not in _seen_qrs and _tqr in _res_by_qr:
+            _tc = _res_by_qr[_tqr]
+            _seen_qrs.add(_tqr)
+            party_rows.append({"idx": len(party_rows) + 1, "role": "Co-Respondent", "raw_name": _tc.full_name, "matched": _tc})
     residents_json = _json.dumps([{"id": r.id, "qr": r.citizen_qr_id, "name": r.full_name, "purok": r.purok or "Unassigned", "age": r.age, "sex": r.get_sex_display(), "photo": (getattr(r, "photo_data_uri", "") or (r.photo.url if r.photo else ""))} for r in residents])
     summons_list = list(bc.summons.select_related("recipient_citizen").order_by("-created_at"))
 
@@ -163,7 +174,10 @@ def blotter_assess_page(request, blotter_id):
                 request.session["bioas_blotter_assess_err"] = "Tag at least one verified Respondent 201 Profile before escalating to KP Blotter (BLT)."
                 return redirect(request.get_full_path())
             bc.respondent_citizen = tagged_cits[0]
-            bc.respondent_name = ", ".join(c.full_name for c in tagged_cits)
+            bc.respondent_name = tagged_cits[0].full_name
+            _co_comps = [ep for ep in bc.extra_parties_list if "CO_COMPLAINANT" in ep.upper()]
+            _co_resps = [f"CO_RESPONDENT: {c.full_name} (QR: {c.citizen_qr_id})" for c in tagged_cits[1:]]
+            bc.additional_parties = "\n".join(_co_comps + _co_resps)
             _qr_tag = "[Tagged 201 Respondents: " + ", ".join(c.citizen_qr_id for c in tagged_cits) + "]"
             old_no = bc.case_number
             if not old_no.startswith("BLT-"):
