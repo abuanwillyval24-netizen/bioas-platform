@@ -21,7 +21,7 @@ var w=window.open("","kp7_"+Date.now());
 if(!w){alert("Please allow pop-ups to print KP Form No. 7.");return;}
 var css="@page{size:"+sz+" portrait;margin:0}body{margin:0;padding:"+pad+";font-family:Georgia,serif;color:#111;box-sizing:border-box}.hdr{display:flex;align-items:center;justify-content:space-between;border-bottom:2px solid #111;padding-bottom:8px;margin-bottom:8px}.htxt{text-align:center;line-height:1.28}.title{text-align:center;font-weight:700;font-size:12px;letter-spacing:.4px;margin:6px 0 8px}.body{white-space:pre-wrap;font-family:monospace;font-size:"+fSz+";line-height:1.36}.stmt{white-space:normal;text-align:justify;text-justify:inter-word;font-family:Georgia,serif;font-size:12px;line-height:1.45;padding:4px 0}";
 var hdr="<div class=hdr>"+lImg+"<div class=htxt><div style=font-weight:700;font-size:13px>REPUBLIC OF THE PHILIPPINES</div><div style=font-size:11.5px>PROVINCE OF "+d.prov+"</div><div style=font-size:11.5px>CITY OF "+cName+"</div><div style=font-weight:700;font-size:12.5px>BARANGAY "+bName+"</div><div style=font-weight:700;font-size:11px>OFFICE OF THE LUPONG TAGAPAMAYAPA</div></div>"+rImg+"</div><div class=title>OFFICIAL BARANGAY BLOTTER / KATARUNGANG PAMBARANGAY RECORD (KP FORM NO. 7)</div><div class=body>"+htmlBody+"</div>";
-w.document.open();w.document.write("<!DOCTYPE html><html><head><title>KP Form No. 7 - "+d.cno+"</title><style>"+css+"</style></head><body>"+hdr+"<iframe id="kpDirectPrintFrame" style="position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden"></iframe>
+w.document.open();w.document.write("<!DOCTYPE html><html><head><title>KP Form No. 7 - "+d.cno+"</title><style>"+css+"</style></head><body>"+hdr+"<iframe id="kpDirectPrintFrame" style="position:fixed;left:-9999px;top:0;width:210mm;height:297mm;border:0"></iframe>
 <script>
 function directPrintKp7(btn){
   var f = document.getElementById("kpDirectPrintFrame");
@@ -30,14 +30,16 @@ function directPrintKp7(btn){
   btn.disabled = true;
   btn.innerHTML = "⏳ Preparing Print...";
   f.onload = function(){
-    btn.disabled = false;
-    btn.innerHTML = origTxt;
-    try {
-      f.contentWindow.focus();
-      f.contentWindow.print();
-    } catch(e) {
-      window.open("/blotter-print/{{ bc.id }}/?paper=" + sz, "_blank");
-    }
+    setTimeout(function(){
+      btn.disabled = false;
+      btn.innerHTML = origTxt;
+      try {
+        f.contentWindow.focus();
+        f.contentWindow.print();
+      } catch(e) {
+        window.open("/blotter-print/{{ bc.id }}/?paper=" + sz, "_blank");
+      }
+    }, 550);
   };
   f.src = "/blotter-print/{{ bc.id }}/?paper=" + sz + "&t=" + Date.now();
 }
