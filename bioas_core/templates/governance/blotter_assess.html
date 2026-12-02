@@ -99,52 +99,6 @@ window.addEventListener("afterprint", function(){
 });
 </script>
 <iframe id="kpMergedPdfFrame" style="position:fixed;left:-9999px;top:0;width:210mm;height:297mm;border:0"></iframe>
-<script>
-function printMergedKp7SameScreen(btn){
-  var f = document.getElementById("kpMergedPdfFrame");
-  var sz = (document.getElementById("kpPaperSize") || {}).value || "A4";
-  var orig = btn.innerHTML;
-  btn.disabled = true;
-  btn.innerHTML = "⏳ Generating Merged PDF...";
-  var url = "/blotter-merged-pdf/{{ bc.id }}/?paper=" + sz + "&t=" + Date.now();
-  f.onload = function(){
-    setTimeout(function(){
-      btn.disabled = false;
-      btn.innerHTML = orig;
-      try {
-        f.contentWindow.focus();
-        f.contentWindow.print();
-      } catch(e) {
-        window.open(url, "_blank");
-      }
-    }, 350);
-  };
-  f.src = url;
-}
-</script>
-<script>
-function syncCustomFileBox(inp){
-  var lbl = document.getElementById("intEvFileLbl");
-  var xb = document.getElementById("intEvInlineX");
-  if(inp.files && inp.files.length){
-    lbl.textContent = inp.files.length === 1 ? inp.files[0].name : (inp.files.length + " files selected");
-    lbl.style.color = "#0f172a";
-    lbl.style.fontWeight = "700";
-    if(xb) xb.style.display = "inline-flex";
-  } else {
-    lbl.textContent = "No file chosen";
-    lbl.style.color = "#475569";
-    lbl.style.fontWeight = "400";
-    if(xb) xb.style.display = "none";
-  }
-  if(typeof previewIntEv === "function") previewIntEv(inp);
-}
-function clearCustomFileBox(){
-  var inp = document.getElementById("intEvInp");
-  if(inp) inp.value = "";
-  syncCustomFileBox(inp);
-}
-</script>
 <div id="bioasAssessModal" onclick="if(event.target===this)this.style.display='none'" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,.62);backdrop-filter:blur(3px);z-index:9999;align-items:center;justify-content:center;padding:16px">
   <div id="bamBox" style="background:#fff;max-width:440px;width:100%;border-radius:16px;padding:22px;box-shadow:0 24px 48px rgba(15,23,42,.28);border-top:5px solid #0f766e">
     <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
@@ -159,51 +113,66 @@ function clearCustomFileBox(){
   </div>
 </div>
 <script>
+function printMergedKp7SameScreen(btn){
+  var f = document.getElementById("kpMergedPdfFrame");
+  var sz = (document.getElementById("kpPaperSize") || {}).value || "A4";
+  var orig = btn.innerHTML;
+  btn.disabled = true;
+  btn.innerHTML = "⏳ Generating Merged PDF...";
+  var url = "/blotter-merged-pdf/{{ bc.id }}/?paper=" + sz + "&t=" + Date.now();
+  f.onload = function(){
+    setTimeout(function(){
+      btn.disabled = false;
+      btn.innerHTML = orig;
+      try { f.contentWindow.focus(); f.contentWindow.print(); }
+      catch(e) { window.open(url, "_blank"); }
+    }, 350);
+  };
+  f.src = url;
+}
+function syncCustomFileBox(inp){
+  var lbl = document.getElementById("intEvFileLbl");
+  var xb = document.getElementById("intEvInlineX");
+  if(inp && inp.files && inp.files.length){
+    lbl.textContent = inp.files.length === 1 ? inp.files[0].name : (inp.files.length + " files selected");
+    lbl.style.color = "#0f172a";
+    lbl.style.fontWeight = "700";
+    if(xb) xb.style.display = "inline-flex";
+  } else {
+    if(lbl){ lbl.textContent = "No file chosen"; lbl.style.color = "#475569"; lbl.style.fontWeight = "400"; }
+    if(xb) xb.style.display = "none";
+  }
+}
+function clearCustomFileBox(){
+  var inp = document.getElementById("intEvInp");
+  if(inp) inp.value = "";
+  syncCustomFileBox(inp);
+}
 var _bamForm = null;
 function openAssessModal(ev, frm, mode){
-  if(frm && frm.dataset.bamConfirmed === "1"){
-    frm.dataset.bamConfirmed = "";
-    return true;
-  }
+  if(frm && frm.dataset.bamConfirmed === "1"){ frm.dataset.bamConfirmed = ""; return true; }
   if(ev) ev.preventDefault();
-  var m = document.getElementById("bioasAssessModal"),
-      box = document.getElementById("bamBox"),
-      ic = document.getElementById("bamIcon"),
-      ti = document.getElementById("bamTitle"),
-      ms = document.getElementById("bamMsg"),
-      ok = document.getElementById("bamOk"),
-      ca = document.getElementById("bamCancel");
+  var m = document.getElementById("bioasAssessModal"), box = document.getElementById("bamBox"), ic = document.getElementById("bamIcon"), ti = document.getElementById("bamTitle"), ms = document.getElementById("bamMsg"), ok = document.getElementById("bamOk"), ca = document.getElementById("bamCancel");
   _bamForm = frm;
   ca.style.display = "inline-block";
   if(mode === 1){
     var inp = document.getElementById("intEvInp");
     if(!inp || !inp.files || !inp.files.length){
-      box.style.borderTopColor = "#d97706";
-      ic.textContent = "⚠️";
-      ti.textContent = "No File Selected";
+      box.style.borderTopColor = "#d97706"; ic.textContent = "⚠️"; ti.textContent = "No File Selected";
       ms.textContent = "Please choose at least one file (PDF, JPG, PNG, DOCX) before clicking Upload & Merge.";
-      ca.style.display = "none";
-      ok.style.background = "#d97706";
-      ok.textContent = "OK, Choose File";
+      ca.style.display = "none"; ok.style.background = "#d97706"; ok.textContent = "OK, Choose File";
       ok.onclick = function(){ m.style.display = "none"; if(inp) inp.click(); };
-      m.style.display = "flex";
-      return false;
+      m.style.display = "flex"; return false;
     }
     var names = Array.from(inp.files).map(function(f){ return f.name; }).join(", ");
-    box.style.borderTopColor = "#0f766e";
-    ic.textContent = "📎";
-    ti.textContent = "Confirm Upload & Merge";
+    box.style.borderTopColor = "#0f766e"; ic.textContent = "📎"; ti.textContent = "Confirm Upload & Merge";
     ms.textContent = "Merge " + inp.files.length + " file(s) (" + names + ") into this formal Blotter record? Once the case is Closed, Resolved, or Dismissed, all internal attachments will be permanently locked.";
-    ok.style.background = "#0f766e";
-    ok.textContent = "Yes, Upload & Merge";
+    ok.style.background = "#0f766e"; ok.textContent = "Yes, Upload & Merge";
     ok.onclick = function(){ m.style.display = "none"; _bamForm.dataset.bamConfirmed = "1"; _bamForm.submit(); };
   } else {
-    box.style.borderTopColor = "#dc2626";
-    ic.textContent = "🗑️";
-    ti.textContent = "Remove & Unmerge Document?";
+    box.style.borderTopColor = "#dc2626"; ic.textContent = "🗑️"; ti.textContent = "Remove & Unmerge Document?";
     ms.textContent = "Remove and unmerge this internal Barangay attachment from the formal Blotter record? This action will be recorded in the audit log.";
-    ok.style.background = "#dc2626";
-    ok.textContent = "Yes, Remove & Unmerge";
+    ok.style.background = "#dc2626"; ok.textContent = "Yes, Remove & Unmerge";
     ok.onclick = function(){ m.style.display = "none"; _bamForm.dataset.bamConfirmed = "1"; _bamForm.submit(); };
   }
   m.style.display = "flex";
