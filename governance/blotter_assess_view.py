@@ -229,4 +229,4 @@ def blotter_annex_serve(request, annex_id):
         return resp
     if ax.file and ax.file.storage.exists(ax.file.name):
         return HttpResponse(ax.file.read(), content_type=ax.content_type or "application/octet-stream")
-    raise Http404("Annex file not found")
+    return HttpResponse("<div style=font-family:sans-serif;padding:24px;max-width:520px;margin:40px auto;border:1px solid #fecaca;background:#fef2f2;color:#991b1b;border-radius:12px><strong>Legacy Pre-Migration Attachment Cleared on Server Deploy</strong><p>Please close this tab, click <b>Unmerge</b> on the old entry, and re-upload the document so it is saved permanently in the BIOAS PostgreSQL database.</p></div>", status=200)
