@@ -171,7 +171,7 @@ class BlotterCase(models.Model):
             "--------------------------------------------------------------------------------",
             "IV. INTERNAL BARANGAY ATTACHMENTS & MERGED ANNEXES",
             "--------------------------------------------------------------------------------",
-        ] + ([f"   [MERGED ANNEX] {self.internal_evidence_note}", ""] if self.internal_evidence_note else ["   No internal Barangay annex merged.", ""]) + [
+        ] + (([f"   [ANNEX #{i}] {a.title} - {a.file.name.split('/')[-1]} (Merged by {a.uploaded_by})" for i, a in enumerate(self.internal_annexes.all(), start=1)] + [""]) if self.internal_annexes.exists() else ([f"   [MERGED ANNEX] {self.internal_evidence_note}", ""] if self.internal_evidence_note else ["   No internal Barangay annex merged.", ""])) + [
             "--------------------------------------------------------------------------------",
             "V. ELECTRONIC FILING ATTESTATION & AUTO-STAMPED RECORD FOOTER",
             "--------------------------------------------------------------------------------",
@@ -233,3 +233,21 @@ class LuponSummonNotice(models.Model):
     def save(self, *args, **kwargs):
         self.full_clean()
         super().save(*args, **kwargs)
+
+class BlotterInternalAnnex(models.Model):
+    blotter_case = models.ForeignKey(BlotterCase, on_delete=models.CASCADE, related_name="internal_annexes")
+    title = models.CharField(max_length=160, default="Barangay Internal Document")
+    file = models.FileField(upload_to="blotter_internal_evidence/%Y/%m/")
+    uploaded_by = models.CharField(max_length=160, blank=True)
+    uploaded_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["id"]
+
+    @property
+    def is_image(self):
+        return (self.file.name or "").lower().endswith((".jpg", ".jpeg", ".png", ".webp"))
+
+    @property
+    def is_pdf(self):
+        return (self.file.name or "").lower().endswith(".pdf")

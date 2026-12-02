@@ -7,7 +7,7 @@ from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from .models import BarangayStaffProfile
 from citizens.models import CitizenProfile
-from blotter.models import BlotterCase, LuponSummonNotice
+from blotter.models import BlotterCase, BlotterInternalAnnex, LuponSummonNotice
 from audit_analytics.models import SystemAuditLog
 
 
@@ -62,6 +62,40 @@ def blotter_assess_page(request, blotter_id):
             if is_locked:
                 request.session["bioas_blotter_assess_err"] = "Record Locked: Internal attachments cannot be modified once a case is Closed, Resolved, or Dismissed."
                 return redirect(request.get_full_path())
+            if act == "UPLOAD_INTERNAL_EVIDENCE":
+                files = request.FILES.getlist("internal_evidence_file")
+                doc_lbl = (request.POST.get("annex_title") or "").strip()
+                if not files:
+                    request.session["bioas_blotter_assess_err"] = "Select one or more files (Minutes, Agreement, ID, PDF/JPG/PNG) to upload and merge."
+                else:
+                    for f_item in files:
+                        BlotterInternalAnnex.objects.create(blotter_case=bc, title=doc_lbl or f_item.name, file=f_item, uploaded_by=f"{actor_name} ({actor_role})")
+                    SystemAuditLog.objects.create(barangay=brgy, action_type="BLOTTER_ANNEX_MERGED", actor_name=actor_name, actor_role=actor_role, reference_code=bc.case_number, details=f"Merged {len(files)} internal file(s) into {bc.case_number}.")
+                    request.session["bioas_blotter_assess_notice"] = f"Uploaded & merged {len(files)} internal document(s) into {bc.case_number}!"
+            elif act == "REMOVE_INTERNAL_EVIDENCE":
+                ax_id = request.POST.get("annex_id", "").strip()
+                if ax_id:
+                    ax = bc.internal_annexes.filter(id=ax_id).first()
+                    if ax:
+                        nm = ax.title
+                        if ax.file:
+                            ax.file.delete(save=False)
+                        ax.delete()
+                        SystemAuditLog.objects.create(barangay=brgy, action_type="BLOTTER_ANNEX_UNMERGED", actor_name=actor_name, actor_role=actor_role, reference_code=bc.case_number, details=f"Unmerged annex ({nm}) from {bc.case_number}.")
+                        request.session["bioas_blotter_assess_notice"] = f"Removed & unmerged ({nm}) from {bc.case_number}."
+                else:
+                    for ax in list(bc.internal_annexes.all()):
+                        if ax.file:
+                            ax.file.delete(save=False)
+                        ax.delete()
+                    if bc.internal_evidence_file:
+                        bc.internal_evidence_file.delete(save=False)
+                    bc.internal_evidence_file = None
+                    bc.internal_evidence_note = ""
+                    bc.save()
+                    SystemAuditLog.objects.create(barangay=brgy, action_type="BLOTTER_ANNEX_UNMERGED", actor_name=actor_name, actor_role=actor_role, reference_code=bc.case_number, details=f"Unmerged all internal annexes from {bc.case_number}.")
+                    request.session["bioas_blotter_assess_notice"] = f"Removed & unmerged all internal documents from {bc.case_number}."
+            return redirect(request.get_full_path())
             if act == "UPLOAD_INTERNAL_EVIDENCE":
                 up_f = request.FILES.get("internal_evidence_file")
                 if not up_f:
@@ -178,6 +212,7 @@ def blotter_assess_page(request, blotter_id):
     return render(request, "governance/blotter_assess.html", {
         "city_logo_url": city_logo_url, "brgy_logo_url": brgy_logo_url, "lgu_prov_name": lgu_prov_name, "lgu_city_name": lgu_city_name,
         "bc": bc, "brgy": brgy, "actor_name": actor_name, "actor_role": actor_role,
+        "annexes": list(bc.internal_annexes.all()),
         "is_case_locked": bc.stage in ("SETTLED_MEDIATION", "SETTLED_CONCILIATION", "CFA_ISSUED", "DISMISSED"),
         "notice": notice, "err_msg": err_msg, "residents": residents, "residents_json": residents_json, "comp_photo_src": ((getattr(bc.complainant_citizen, "photo_data_uri", "") or (bc.complainant_citizen.photo.url if bc.complainant_citizen and bc.complainant_citizen.photo else "")) if bc.complainant_citizen else ""), "summons_list": summons_list, "party_rows": party_rows, "stmt_revisions_json": _json.dumps([{"rev": i+1, "header": m.group(1), "body": m.group(2).strip()} for i, m in enumerate(_re.finditer(r"\[(Complainant Interview Statement[^\]]+)\]:\s*(.*?)(?=\n\n\[|$)", bc.clean_narrative or "", flags=_re.S))]),
     })
