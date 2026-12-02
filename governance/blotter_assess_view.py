@@ -48,10 +48,19 @@ def blotter_assess_page(request, blotter_id):
     _raw_rnames = [x.strip() for x in _re.split(r"[,;\n]+", bc.respondent_name or "") if x.strip()] or [bc.respondent_name or ""]
     _p1_name = bc.respondent_citizen.full_name if bc.respondent_citizen else _raw_rnames[0]
     party_rows = [{"idx": 1, "role": "Primary Respondent", "raw_name": _p1_name, "matched": bc.respondent_citizen}]
-    for _extra_rn in _raw_rnames[1:]:
-        _em = _res_by_name.get(_extra_rn.lower())
-        party_rows.append({"idx": len(party_rows) + 1, "role": "Co-Respondent", "raw_name": _extra_rn, "matched": _em})
     _seen_qrs = {bc.respondent_citizen.citizen_qr_id.upper()} if bc.respondent_citizen else set()
+    _seen_names = {_p1_name.strip().lower()}
+    if not bc.extra_parties_list:
+        for _extra_rn in _raw_rnames[1:]:
+            if _extra_rn.strip().lower() in _seen_names:
+                continue
+            _em = _res_by_name.get(_extra_rn.lower())
+            if _em and _em.citizen_qr_id.upper() in _seen_qrs:
+                continue
+            if _em:
+                _seen_qrs.add(_em.citizen_qr_id.upper())
+            _seen_names.add(_extra_rn.strip().lower())
+            party_rows.append({"idx": len(party_rows) + 1, "role": "Co-Respondent", "raw_name": _extra_rn, "matched": _em})
     for _i, _ep in enumerate(bc.extra_parties_list, start=2):
         _role = "Co-Complainant" if "CO_COMPLAINANT" in _ep.upper() else "Co-Respondent"
         _clean = _re.sub(r"^(CO_RESPONDENT|CO_COMPLAINANT)\s*:\s*", "", _ep, flags=_re.I)
@@ -59,9 +68,14 @@ def blotter_assess_page(request, blotter_id):
         _q_hit = _res_by_qr.get(_qr_m.group(1).strip().upper()) if _qr_m else None
         _nm = _re.sub(r"\s*\(QR:[^)]*\)", "", _clean, flags=_re.I).strip()
         _matched = _q_hit or _res_by_name.get(_nm.lower())
+        if _matched and _matched.citizen_qr_id.upper() in _seen_qrs:
+            continue
+        if not _matched and _nm.lower() in _seen_names:
+            continue
         if _matched:
             _seen_qrs.add(_matched.citizen_qr_id.upper())
-        party_rows.append({"idx": _i, "role": _role, "raw_name": _nm, "matched": _matched})
+        _seen_names.add(_nm.lower())
+        party_rows.append({"idx": len(party_rows) + 1, "role": _role, "raw_name": _nm, "matched": _matched})
     for _tqr in _tagged_qr_list:
         if _tqr not in _seen_qrs and _tqr in _res_by_qr:
             _tc = _res_by_qr[_tqr]
