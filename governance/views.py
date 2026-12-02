@@ -124,12 +124,15 @@ def staff_login(request):
                 tr = TrustedLoginDevice.objects.filter(account_key=acct_key, device_token_hash=dev_hash).first()
                 if tr:
                     return _finish_login(acct_key, 'CITIZEN', cand.id)
-                has_smtp = bool(getattr(__import__('django.conf', fromlist=['settings']).settings, 'EMAIL_HOST_USER', '').strip()) and bool(cand.email_address)
-                if not has_smtp:
-                    error = 'New device detected, but no verified email is configured on this account. Please visit the Barangay Hall Walk-In Desk to verify your identity and register an email address.'
-                else:
-                    otp_masked_email = _trigger_2fa(acct_key, 'CITIZEN', cand.id, cand.email_address or '', cand.full_name)
+                _st = __import__('django.conf', fromlist=['settings']).settings
+                _can_send_mail = bool(getattr(_st, 'EMAIL_HOST_USER', '').strip() or (getattr(_st, 'ANYMAIL', {}) or {}).get('BREVO_API_KEY'))
+                if cand.email_address and _can_send_mail:
+                    otp_masked_email = _trigger_2fa(acct_key, 'CITIZEN', cand.id, cand.email_address, cand.full_name)
                     otp_pending, notice = True, f'New device detected. A 6-digit verification OTP has been sent to {otp_masked_email} (expires in 5 minutes).'
+                elif cand.is_verified:
+                    return _finish_login(acct_key, 'CITIZEN', cand.id)
+                else:
+                    error = 'This Citizen account is still pending Barangay Hall Walk-In verification. Please visit the Barangay Hall Desk to verify your identity.'
         elif request.META.get('HTTP_SEC_CH_UA_MOBILE') == '?1' or request.POST.get('desktop_hw_verified') != 'DESKTOP_VERIFIED' or any(m in ua_str.lower() for m in ('mobile', 'android', 'iphone', 'ipad', 'ipod', 'windows phone', 'armv8', 'aarch64')):
             error = 'Security Policy: Mobile phone/tablet detected (including Chrome Desktop Site mode). Barangay Official sign-in is strictly restricted to approved Barangay Office Desktop/Laptop workstations only.'
         else:
