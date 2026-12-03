@@ -73,17 +73,23 @@ class BlotterCase(models.Model):
 
     @property
     def extra_parties_text(self):
+        import re
         ns = self.narrative_summary or ""
-        if ns.startswith("[Additional Involved Parties: ") and "]" in ns:
-            return ns[29:ns.index("]")].strip()
+        m = re.search(r"\[Additional Involved Parties:\s*([^\]]+)\]", ns)
+        if m:
+            return m.group(1).strip()
+        ap = (getattr(self, "additional_parties", "") or "").strip()
+        if ap:
+            return ", ".join([x.strip() for x in ap.splitlines() if x.strip()])
         return ""
 
     @property
     def clean_narrative(self):
+        import re
         ns = self.narrative_summary or ""
-        if ns.startswith("[Additional Involved Parties: ") and "]" in ns:
-            return ns[ns.index("]")+1:].lstrip("\r\n ")
-        return ns
+        ns = re.sub(r"\[Additional Involved Parties:\s*[^\]]+\]\s*", "", ns)
+        ns = re.sub(r"\[ICN Assigned:\s*[^\]]+\]\s*", "", ns)
+        return ns.lstrip("\r\n ")
 
     @property
     def formal_blotter_document(self):
