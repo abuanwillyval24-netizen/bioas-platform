@@ -42,6 +42,8 @@ def blotter_assess_page(request, blotter_id):
         bc.narrative_summary = f"[ICN Assigned: {_new_icn} | Citizen Ref: {_ref_tok}]\n" + (bc.narrative_summary or "")
         bc.save(update_fields=["case_number", "narrative_summary"])
         SystemAuditLog.objects.create(barangay=brgy, action_type="ICN_ASSIGNED_PRE_ASSESS", actor_name=actor_name, actor_role=actor_role, reference_code=_new_icn, details=f"Assigned 17-digit ICN {_new_icn} from Citizen Portal Reference {_ref_tok} upon Pre-Assessment intake.")
+        from governance.models import WalkInIncidentTicket
+        WalkInIncidentTicket.objects.get_or_create(barangay=brgy, icn_code=_new_icn, defaults={"category": "BLOTTER_PRE_ASSESS", "description": f"Blotter Pre-Assessment #{bc.id}: {bc.complainant_name} vs. {bc.respondent_name} ({bc.get_category_display()}) [Ref: {_ref_tok}]", "created_by_name": actor_name, "created_by_role": actor_role, "linked_citizen_qr": getattr(bc.complainant_citizen, "citizen_qr_id", "") or ""})
         if not notice:
             notice = f"Pre-Assessment Intake: Generated Barangay Incident Control Number (ICN) {_new_icn} from Citizen Reference {_ref_tok} and synced to Citizen Portal."
 

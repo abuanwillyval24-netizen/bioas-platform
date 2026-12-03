@@ -316,6 +316,13 @@ def generate_yearly_icn(barangay=None):
         for cn in BlotterCase.objects.filter(narrative_summary__contains=f"ICN {yr}").values_list("narrative_summary", flat=True):
             for m in re.findall(r"" + yr + r"\d{13}", cn or ""):
                 max_seq = max(max_seq, int(m[8:13]))
+        from governance.models import WalkInIncidentTicket
+        wqs = WalkInIncidentTicket.objects.filter(icn_code__startswith=yr)
+        if barangay is not None:
+            wqs = wqs.filter(barangay=barangay)
+        for ic in wqs.values_list("icn_code", flat=True):
+            if len(ic) >= 13 and ic[:13].isdigit():
+                max_seq = max(max_seq, int(ic[8:13]))
         next_seq = max_seq + 1
         rnd = f"{secrets.randbelow(10000):04d}"
         return f"{ymd}{next_seq:05d}{rnd}"
