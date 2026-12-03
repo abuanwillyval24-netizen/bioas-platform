@@ -696,6 +696,11 @@ def blotter_summon_pdf(request, case_id):
     sp = getattr(request.user, "staff_profile", None); cit = getattr(request.user, "citizen_profile", None)
     if not (request.user.is_superuser or (sp and sp.barangay_id == bc.barangay_id) or (cit and (bc.complainant_citizen_id == cit.id or bc.respondent_citizen_id == cit.id or bc.summons.filter(recipient_citizen=cit).exists()))):
         return HttpResponseForbidden("Access Restricted")
+    if request.GET.get("raw") != "1":
+        back_url = "/citizen-home/" if cid else f"/blotter-assess/{bc.id}/"
+        raw_url = f"/blotter-summon-pdf/{bc.id}/?raw=1"
+        html = f"<!doctype html><html><head><meta name=viewport content=width=device-width,initial-scale=1><title>SUM-{bc.case_number}</title></head><body style=margin:0;background:#0f172a;font-family:sans-serif;display:flex;flex-direction:column;height:100dvh><div style=background:#1e3a8a;color:#fff;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;gap:8px><a href={back_url} style=background:#fff;color:#1e3a8a;text-decoration:none;font-weight:800;padding:8px 14px;border-radius:8px;font-size:14px>&larr; Back to Portal</a><strong style=font-size:13px>SUM-{bc.case_number}</strong><a href={raw_url} download=SUM-{bc.case_number}.pdf style=background:#0f766e;color:#fff;text-decoration:none;font-weight:800;padding:8px 12px;border-radius:8px;font-size:13px>Download PDF</a></div><iframe src={raw_url} style=border:0;flex:1;width:100%;background:#fff></iframe></body></html>"
+        return HttpResponse(html)
     pdf_bytes = render_kp9_summon_pdf(bc)
     resp = HttpResponse(pdf_bytes, content_type="application/pdf")
     resp["Content-Disposition"] = f"inline; filename=SUM-{bc.case_number}.pdf"
