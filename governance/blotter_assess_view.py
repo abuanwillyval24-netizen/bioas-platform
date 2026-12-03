@@ -349,9 +349,26 @@ def blotter_assess_page(request, blotter_id):
                 scode = f'SUM-{bc.case_number}-{cit_obj.id}'
                 LuponSummonNotice.objects.update_or_create(blotter_case=bc, recipient_citizen=cit_obj, defaults={'barangay': brgy, 'summon_code': scode, 'party_role': role_code[:25], 'hearing_date': h_date, 'hearing_time': h_time, 'venue': venue, 'issued_by': f'{actor_name} ({actor_role})'})
                 created_cnt += 1
+            witness_id = request.POST.get('witness_citizen_id', '').strip()
+            if witness_id.isdigit():
+                w_cit = CitizenProfile.objects.filter(id=int(witness_id), barangay=brgy, is_archived=False).first()
+                if w_cit:
+                    scode = f'SUM-{bc.case_number}-{w_cit.id}'
+                    LuponSummonNotice.objects.update_or_create(blotter_case=bc, recipient_citizen=w_cit, defaults={'barangay': brgy, 'summon_code': scode, 'party_role': 'WITNESS', 'hearing_date': h_date, 'hearing_time': h_time, 'venue': venue, 'issued_by': f'{actor_name} ({actor_role})'})
+                    created_cnt += 1
             if created_cnt == 0:
-                request.session['bioas_blotter_assess_err'] = 'Select at least one participant (Respondent, Complainant, Captain, Lupon Justice, or Witness) to issue an e-Summon.'
+                request.session['bioas_blotter_assess_err'] = 'Select at least one party (Complainant, Respondent, or 201 Witness) to issue an e-Summon.'
                 return redirect(request.get_full_path())
+            official_tags = []
+            tanod_standby_officers = []
+            for field_nm, role_lbl in [('official_captain_id', 'Punong Barangay'), ('official_councilor1_id', 'Councilor #1'), ('official_councilor2_id', 'Councilor #2'), ('official_lupon_id', 'Lupon Justice'), ('official_secretary_id', 'Barangay Secretary'), ('official_chief_tanod_id', 'Chief of Tanod (Peace & Order Standby)')]:
+                oid = request.POST.get(field_nm, '').strip()
+                if oid.isdigit():
+                    st_obj = BarangayStaffProfile.objects.filter(id=int(oid), barangay=brgy, is_term_active=True).select_related('user').first()
+                    if st_obj:
+                        official_tags.append(f'{role_lbl}: {st_obj.full_name}')
+                        if st_obj.role == 'HEPE':
+                            tanod_standby_officers.append(st_obj)
             old_no = bc.case_number
             if not old_no.startswith('BLT-'):
                 blt_no = old_no.replace('INC-', 'BLT-', 1).replace('KP-', 'BLT-', 1) if (old_no.startswith('INC-') or old_no.startswith('KP-')) else f'BLT-{timezone.now().year}-{secrets.randbelow(9000)+1000}'
@@ -361,42 +378,39 @@ def blotter_assess_page(request, blotter_id):
                 for s_obj in LuponSummonNotice.objects.filter(blotter_case=bc):
                     s_obj.summon_code = f'SUM-{blt_no}-{s_obj.recipient_citizen_id}'
                     s_obj.save(update_fields=['summon_code'])
-                _hdr_keep = "\n".join(_re.findall(r"\[(?:Additional Involved Parties|Tagged 201 Respondents):[^\]]*\]", bc.narrative_summary or "", flags=_re.I))
-                _prefix = (_hdr_keep + "\n") if _hdr_keep else ""
-                bc.narrative_summary = f"{_prefix}[Escalated to Formal KP Blotter {blt_no} & KP Form No. 9 e-Summon Issued from {old_no}]\n" + (bc.clean_narrative or "")
+                _hdr_keep = nl.join(_re.findall(r'\[(?:Additional Involved Parties|Tagged 201 Respondents):[^\]]*\]', bc.narrative_summary or '', flags=_re.I))
+                _off_line = ('[Assigned Hearing Officials: ' + ', '.join(official_tags) + ']') if official_tags else ''
+                _prefix_parts = [x for x in (_hdr_keep, _off_line) if x]
+                _prefix = (nl.join(_prefix_parts) + nl) if _prefix_parts else ''
+                bc.narrative_summary = f'{_prefix}[Escalated to Formal KP Blotter {blt_no} & KP Form No. 9 e-Summon Issued from {old_no}]{nl}' + (bc.clean_narrative or '')
+            elif official_tags:
+                _off_line = '[Assigned Hearing Officials: ' + ', '.join(official_tags) + ']'
+                bc.narrative_summary = f'{_off_line}{nl}' + (bc.narrative_summary or '')
             bc.stage = 'SUMMONS_ISSUED'
             bc.presiding_officer = actor_name
             bc.save()
-            for s_n in LuponSummonNotice.objects.filter(blotter_case=bc).select_related("recipient_citizen"):
+            for s_n in LuponSummonNotice.objects.filter(blotter_case=bc).select_related('recipient_citizen'):
                 _rc = s_n.recipient_citizen
                 if _rc and _rc.email_address:
                     try:
                         from django.core.mail import send_mail
                         from django.conf import settings as _djs
-                        send_mail(f"[{brgy.name}] Official KP Form No. 9 e-Summon / Patawag ({bc.case_number})", f"Good day {_rc.full_name},\n\nOfficial KP Form No. 9 e-Summon (Patawag) has been issued by Barangay {brgy.name} under Official Blotter {bc.case_number} ({s_n.party_role}) for Hearing on {h_date} at {h_time} ({venue}). Please log in to your BIOAS Citizen Portal to view the complete case details and acknowledge your e-Summon.\n\nBarangay {brgy.name}", getattr(_djs, "DEFAULT_FROM_EMAIL", None), [_rc.email_address], fail_silently=True)
-                    except Exception: pass
+                        send_mail(f'[{brgy.name}] Official KP Form No. 9 e-Summon / Patawag ({bc.case_number})', f'Good day {_rc.full_name},{nl}{nl}Official KP Form No. 9 e-Summon (Patawag) has been issued by Barangay {brgy.name} under Official Blotter {bc.case_number} ({s_n.party_role}) for Hearing on {h_date} at {h_time} ({venue}). Please log in to your BIOAS Citizen Portal to view the complete case details and acknowledge your e-Summon.{nl}{nl}Barangay {brgy.name}', getattr(_djs, 'DEFAULT_FROM_EMAIL', None), [_rc.email_address], fail_silently=True)
+                    except Exception:
+                        pass
+            for _hepe in tanod_standby_officers:
+                SystemAuditLog.objects.create(barangay=brgy, action_type='TANOD_CONFIDENTIAL_STANDBY_DISPATCH', actor_name=actor_name, actor_role=actor_role, reference_code=bc.case_number, details=f'Confidential Security Standby Notice sent to Chief of Tanod {_hepe.full_name} for {bc.case_number} on {h_date} at {h_time} ({venue}) — ZERO case narrative disclosed; deploy Tanod peacekeeping backup as needed.')
+                _hepe_email = getattr(getattr(_hepe, 'user', None), 'email', '')
+                if _hepe_email:
+                    try:
+                        from django.core.mail import send_mail
+                        from django.conf import settings as _djs
+                        send_mail(f'[{brgy.name}] Confidential Peace & Order Standby Detail ({bc.case_number})', f'Good day Chief Tanod {_hepe.full_name},{nl}{nl}CONFIDENTIAL SECURITY STANDBY NOTICE (No Case Narrative Disclosed): You are requested to assign and deploy Barangay Tanod peacekeeping backup on {h_date} at {h_time} at {venue} for scheduled Lupon Session {bc.case_number}.{nl}{nl}Barangay {brgy.name}', getattr(_djs, 'DEFAULT_FROM_EMAIL', None), [_hepe_email], fail_silently=True)
+                    except Exception:
+                        pass
             SystemAuditLog.objects.create(barangay=brgy, action_type='KP_ESUMMON_ISSUED', actor_name=actor_name, actor_role=actor_role, reference_code=bc.case_number, details=f'Issued KP Form No. 9 e-Summon to {created_cnt} participant(s) for {h_date} {h_time} at {venue} ({old_no} -> {bc.case_number}).')
-            request.session['bioas_blotter_assess_notice'] = f'Official KP Blotter {bc.case_number} created & KP Form No. 9 e-Summon dispatched to {created_cnt} participant(s)!'
-            return redirect(request.get_full_path())
-            created_cnt = 0
-            for item in raw_targets:
-                if ":" not in item: continue
-                role_code, cid_str = item.split(":", 1)
-                if not cid_str.isdigit(): continue
-                cit_obj = CitizenProfile.objects.filter(id=int(cid_str), barangay=brgy).first()
-                if not cit_obj: continue
-                scode = f"SUM-{bc.case_number}-{cit_obj.id}"
-                LuponSummonNotice.objects.update_or_create(blotter_case=bc, recipient_citizen=cit_obj, defaults={"barangay": brgy, "summon_code": scode, "party_role": role_code[:25], "hearing_date": h_date, "hearing_time": h_time, "venue": venue, "issued_by": f"{actor_name} ({actor_role})"})
-                created_cnt += 1
-            if created_cnt == 0:
-                request.session["bioas_blotter_assess_err"] = "Select at least one participant to issue an e-Summon."
-                return redirect("blotter_assess", case_id=bc.id)
-            if bc.stage in ("ASSESSING", "MEDIATION_PB"):
-                bc.stage = "SUMMONS_ISSUED"
-                bc.save()
-            SystemAuditLog.objects.create(barangay=brgy, action_type="KP_ESUMMON_ISSUED", actor_name=actor_name, actor_role=actor_role, reference_code=bc.case_number, details=f"Issued KP Form No. 9 e-Summon to {created_cnt} participant(s) for {h_date} {h_time} at {venue}.")
-            request.session["bioas_blotter_assess_notice"] = f"KP Form No. 9 e-Summon dispatched to {created_cnt} selected participant(s) Verified e-Summon Inbox!"
-            return redirect("blotter_assess", case_id=bc.id)
+            request.session['bioas_action_notice'] = f'Official KP Blotter {bc.case_number} generated & KP Form No. 9 e-Summon dispatched to {created_cnt} participant(s)!'
+            return redirect('/?tier=BARANGAY&module=BLOTTER&b04_tab=B')
         elif act in ("UPDATE_KP_STAGE", "PROCEED_NEXT_TIER"):
             if bc.is_vawc_confidential:
                 request.session["bioas_blotter_assess_err"] = "RA 9262 Prohibition: KP mediation / BLT escalation is not permitted on VAWC or Child Protection cases."
@@ -416,7 +430,14 @@ def blotter_assess_page(request, blotter_id):
     brgy_logo_url = (_lh.barangay_logo.url if (_lh and _lh.barangay_logo) else "")
     lgu_prov_name = (getattr(_prov_obj, "name", str(_prov_obj)) if _prov_obj else "").upper()
     lgu_city_name = (getattr(_cm_obj, "name", str(_cm_obj)) if _cm_obj else "").upper()
+    _active_staff = list(BarangayStaffProfile.objects.filter(barangay=brgy, is_term_active=True, approval_status='ACTIVE').order_by('full_name'))
+    staff_captains = [s for s in _active_staff if s.role == 'CAPTAIN']
+    staff_councilors = [s for s in _active_staff if s.role == 'COUNCILOR']
+    staff_lupon = [s for s in _active_staff if s.role == 'LUPON']
+    staff_secretaries = [s for s in _active_staff if s.role in ('SECRETARY', 'ASST_SECRETARY')]
+    staff_chief_tanod = [s for s in _active_staff if s.role == 'HEPE']
     return render(request, "governance/blotter_assess.html", {
+        "staff_captains": staff_captains, "staff_councilors": staff_councilors, "staff_lupon": staff_lupon, "staff_secretaries": staff_secretaries, "staff_chief_tanod": staff_chief_tanod,
         "city_logo_url": city_logo_url, "brgy_logo_url": brgy_logo_url, "lgu_prov_name": lgu_prov_name, "lgu_city_name": lgu_city_name,
         "bc": bc, "brgy": brgy, "actor_name": actor_name, "actor_role": actor_role, "is_decision_official": is_decision_official, "is_front_desk": is_front_desk, "is_endorsed_next_tier": is_endorsed_next_tier,
         "annexes": list(bc.internal_annexes.all()), "issued_summons": list(bc.summons.select_related("recipient_citizen").order_by("id")), "issued_summons": list(bc.summons.select_related("recipient_citizen").order_by("id")),
