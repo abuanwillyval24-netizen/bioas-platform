@@ -1,3 +1,4 @@
+from bioas_core.pwa_views import pwa_manifest, pwa_service_worker, pwa_icon, pwa_install_qr
 from django.contrib import admin
 from django.urls import path, re_path
 from bioas_core.hybrid_sync import hybrid_sync_pull
@@ -17,6 +18,10 @@ from documents.views import issue_certificate_counter, print_certificate
 from treasury.views import export_treasury_excel, issue_or_and_unlock
 
 urlpatterns = [
+    path("manifest.webmanifest", pwa_manifest, name="pwa_manifest"),
+    path("service-worker.js", pwa_service_worker, name="pwa_service_worker"),
+    path("pwa-icon/<int:size>.png", pwa_icon, name="pwa_icon"),
+    path("pwa-install-qr.png", pwa_install_qr, name="pwa_install_qr"),
     path("admin/", admin.site.urls),
     path("login/", staff_login, name="staff_login"),
     path("supervisory-login/", supervisory_login, name="supervisory_login"),
