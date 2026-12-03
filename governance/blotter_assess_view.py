@@ -45,6 +45,9 @@ def blotter_assess_page(request, blotter_id):
     sec_sp = sp or BarangayStaffProfile.objects.filter(barangay=brgy, role="SECRETARY", approval_status="ACTIVE").first()
     actor_name = sec_sp.full_name if sec_sp else (request.user.get_full_name() or request.user.username)
     actor_role = sec_sp.get_role_display() if sec_sp else "Barangay Secretary"
+    actor_code = (sec_sp.role if sec_sp else ("CAPTAIN" if request.user.is_superuser else "SECRETARY")).upper()
+    is_decision_official = bool(request.user.is_superuser or actor_code in ("CAPTAIN", "COUNCILOR", "LUPON"))
+    is_front_desk = not is_decision_official
     notice = request.session.pop("bioas_blotter_assess_notice", "")
     err_msg = request.session.pop("bioas_blotter_assess_err", "")
 
@@ -298,7 +301,23 @@ def blotter_assess_page(request, blotter_id):
             SystemAuditLog.objects.create(barangay=brgy, action_type="TRACK_B_CONCLUDED", actor_name=actor_name, actor_role=actor_role, reference_code=bc.case_number, details=f"{bc.case_number} -> {lbl}: {notes}")
             request.session["bioas_blotter_assess_notice"] = f"{bc.case_number} concluded as {lbl} & mirrored live to Citizen Portal."
 
-        elif act == 'ISSUE_KP_ESUMMON':
+        elif act == "RETURN_TO_FRONTDESK":
+            if not is_decision_official:
+                request.session["bioas_blotter_assess_err"] = "Only Punong Barangay, Councilor, or Lupon Member can return a case to Front-Desk."
+                return redirect(request.get_full_path())
+            bc.stage = "ASSESSING"
+            bc.reopen_reason = f"[Returned to Front-Desk by {actor_name} ({actor_role})] {notes}".strip()
+            bc.save()
+            SystemAuditLog.objects.create(barangay=brgy, action_type="BLOTTER_RETURNED_FRONTDESK", actor_name=actor_name, actor_role=actor_role, reference_code=bc.case_number, details=f"Returned {bc.case_number} to Front-Desk for further intake verification. {notes}".strip())
+            request.session["bioas_blotter_assess_notice"] = f"Case {bc.case_number} returned to Front-Desk Intake queue."
+            return redirect(request.get_full_path())
+        elif act == "ISSUE_KP_ESUMMON":
+            if not is_decision_official:
+                request.session["bioas_blotter_assess_err"] = "Decision Authority Required: Only Punong Barangay, Peace & Order Councilor, or Lupon Member can issue KP Form No. 9 e-Summon & Official BLT."
+                return redirect(request.get_full_path())
+            if bc.stage == "ASSESSING":
+                request.session["bioas_blotter_assess_err"] = "Action Idle: Front-Desk must first complete intake and click Submit & Endorse to Next Tier."
+                return redirect(request.get_full_path())
             from blotter.models import LuponSummonNotice
             h_date = request.POST.get('hearing_date', '').strip()
             h_time = request.POST.get('hearing_time', '').strip()
@@ -332,7 +351,9 @@ def blotter_assess_page(request, blotter_id):
                 for s_obj in LuponSummonNotice.objects.filter(blotter_case=bc):
                     s_obj.summon_code = f'SUM-{blt_no}-{s_obj.recipient_citizen_id}'
                     s_obj.save(update_fields=['summon_code'])
-                bc.narrative_summary = f"[Escalated to Formal KP Blotter {blt_no} & KP Form No. 9 e-Summon Issued from {old_no}]" + chr(10) + (bc.clean_narrative or "")
+                _hdr_keep = "\n".join(_re.findall(r"\[(?:Additional Involved Parties|Tagged 201 Respondents):[^\]]*\]", bc.narrative_summary or "", flags=_re.I))
+                _prefix = (_hdr_keep + "\n") if _hdr_keep else ""
+                bc.narrative_summary = f"{_prefix}[Escalated to Formal KP Blotter {blt_no} & KP Form No. 9 e-Summon Issued from {old_no}]\n" + (bc.clean_narrative or "")
             bc.stage = 'SUMMONS_ISSUED'
             bc.presiding_officer = actor_name
             bc.save()
@@ -358,17 +379,16 @@ def blotter_assess_page(request, blotter_id):
             SystemAuditLog.objects.create(barangay=brgy, action_type="KP_ESUMMON_ISSUED", actor_name=actor_name, actor_role=actor_role, reference_code=bc.case_number, details=f"Issued KP Form No. 9 e-Summon to {created_cnt} participant(s) for {h_date} {h_time} at {venue}.")
             request.session["bioas_blotter_assess_notice"] = f"KP Form No. 9 e-Summon dispatched to {created_cnt} selected participant(s) Verified e-Summon Inbox!"
             return redirect("blotter_assess", case_id=bc.id)
-        elif act == "UPDATE_KP_STAGE":
-            nstg = request.POST.get("new_stage", "").strip()
-            if nstg in {k for k, _ in BlotterCase.STAGE_CHOICES if k != "REOPENED_REVIEW"}:
-                bc.stage = nstg
-                bc.presiding_officer = actor_name
-                if notes:
-                    bc.reopen_reason = f"[{bc.get_stage_display()}] {notes}"
+        elif act in ("UPDATE_KP_STAGE", "PROCEED_NEXT_TIER"):
+            if bc.is_vawc_confidential:
+                request.session["bioas_blotter_assess_err"] = "RA 9262 Prohibition: KP mediation / BLT escalation is not permitted on VAWC or Child Protection cases."
+                return redirect(request.get_full_path())
+            if bc.stage == "ASSESSING":
+                bc.stage = "FILED_INTAKE"
+                bc.reopen_reason = f"[Endorsed to Next Tier (Lupon / Councilor / Punong Barangay) by {actor_name} ({actor_role})] {notes}".strip()
                 bc.save()
-                SystemAuditLog.objects.create(barangay=brgy, action_type="BLOTTER_STAGE_UPDATED", actor_name=actor_name, actor_role=actor_role, reference_code=bc.case_number, details=f"Updated {bc.case_number} to {bc.get_stage_display()}.")
-                request.session["bioas_blotter_assess_notice"] = f"Stage updated to {bc.get_stage_display()} & mirrored to Citizen Portal."
-
+                SystemAuditLog.objects.create(barangay=brgy, action_type="BLOTTER_ENDORSED_NEXT_TIER", actor_name=actor_name, actor_role=actor_role, reference_code=bc.case_number, details=f"Front-Desk endorsed {bc.case_number} to Next Tier (Lupon / Councilor / Captain). {notes}".strip())
+                request.session["bioas_blotter_assess_notice"] = f"Case {bc.case_number} submitted & endorsed to Next Tier (Lupon / Councilor / Punong Barangay). Your Front-Desk intake task is now complete."
         return redirect(request.get_full_path())
 
     _lh = brgy.letterheads.filter(is_current=True).first() or brgy.letterheads.order_by("-id").first() if hasattr(brgy, "letterheads") else None
@@ -380,7 +400,7 @@ def blotter_assess_page(request, blotter_id):
     lgu_city_name = (getattr(_cm_obj, "name", str(_cm_obj)) if _cm_obj else "").upper()
     return render(request, "governance/blotter_assess.html", {
         "city_logo_url": city_logo_url, "brgy_logo_url": brgy_logo_url, "lgu_prov_name": lgu_prov_name, "lgu_city_name": lgu_city_name,
-        "bc": bc, "brgy": brgy, "actor_name": actor_name, "actor_role": actor_role,
+        "bc": bc, "brgy": brgy, "actor_name": actor_name, "actor_role": actor_role, "is_decision_official": is_decision_official, "is_front_desk": is_front_desk,
         "annexes": list(bc.internal_annexes.all()), "issued_summons": list(bc.summons.select_related("recipient_citizen").order_by("id")), "issued_summons": list(bc.summons.select_related("recipient_citizen").order_by("id")),
         "is_case_locked": bc.stage in ("SETTLED_MEDIATION", "SETTLED_CONCILIATION", "CFA_ISSUED", "DISMISSED"),
         "notice": notice, "err_msg": err_msg, "residents": residents, "residents_json": residents_json, "comp_photo_src": ((getattr(bc.complainant_citizen, "photo_data_uri", "") or (bc.complainant_citizen.photo.url if bc.complainant_citizen and bc.complainant_citizen.photo else "")) if bc.complainant_citizen else ""), "summons_list": summons_list, "party_rows": party_rows, "stmt_revisions_json": _json.dumps([{"rev": i+1, "header": m.group(1), "body": m.group(2).strip()} for i, m in enumerate(_re.finditer(r"\[(Complainant Interview Statement[^\]]+)\]:\s*(.*?)(?=\n\n\[|$)", bc.clean_narrative or "", flags=_re.S))]),
