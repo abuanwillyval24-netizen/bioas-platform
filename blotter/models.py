@@ -89,35 +89,44 @@ class BlotterCase(models.Model):
         ns = self.narrative_summary or ""
         ns = re.sub(r"\[Additional Involved Parties:\s*[^\]]+\]\s*", "", ns)
         ns = re.sub(r"\[ICN Assigned:\s*[^\]]+\]\s*", "", ns)
-        return ns.lstrip("\r\n ")
+        ns = re.sub(r"\n*\[(?:Initial Complaint|Interview Answer(?: #\d+)?) Revision #[^\]]+\]:\n[\s\S]*?(?=\n\n\[|$)", "", ns)
+        return ns.strip()
 
     @property
     def has_statement_revisions(self):
-        return "[Complainant Interview Statement" in (self.narrative_summary or "")
+        import re
+        return bool(re.search(r"\[(?:Initial Complaint|Interview Answer(?: #\d+)?) Revision #", self.narrative_summary or ""))
+
+    @property
+    def latest_editable_statement(self):
+        import re
+        cn = self.clean_narrative or ""
+        ims = list(re.finditer(r"\[Complainant Interview (?:Answer|Statement)[^\]]*\]:\s*([\s\S]*?)(?=\n\n\[|$)", cn))
+        return ims[-1].group(1).strip() if ims else re.split(r"\n*\[Complainant Interview (?:Answer|Statement)[^\]]*\]:", cn, maxsplit=1)[0].strip()
 
     @property
     def original_statement_text(self):
         import re
-        cn = self.clean_narrative or ""
-        parts = re.split(r"\n*\[Complainant Interview Statement[^\]]*\]:\n*", cn, maxsplit=1)
-        return parts[0].strip()
+        m = re.search(r"\[Initial Complaint Revision #1[^\]]*\]:\n([\s\S]*?)(?=\n\n\[|$)", self.narrative_summary or "")
+        return m.group(1).strip() if m else re.split(r"\n*\[Complainant Interview (?:Answer|Statement)[^\]]*\]:\n*", self.clean_narrative or "", maxsplit=1)[0].strip()
 
     @property
     def statement_revisions_list(self):
         import re
-        cn = self.clean_narrative or ""
-        chunks = re.split(r"\n*(?=\[Complainant Interview Statement[^\]]*\]:)", cn)
-        chunks = [c.strip() for c in chunks if c.strip()]
-        revs = []
-        if chunks:
-            revs.append({"label": "Original Citizen Filing (Initial Entry)", "text": chunks[0]})
-            for i, ch in enumerate(chunks[1:], start=1):
-                m = re.match(r"^\[(Complainant Interview Statement[^\]]*)\]:\s*([\s\S]*)$", ch)
-                lbl = m.group(1).strip() if m else f"Citizen Revision #{i}"
-                txt = m.group(2).strip() if m else ch
-                revs.append({"label": lbl, "text": txt})
+        ns, cn, revs = self.narrative_summary or "", self.clean_narrative or "", []
+        ia = list(re.finditer(r"\[(Initial Complaint Revision #[^\]]+)\]:\n([\s\S]*?)(?=\n\n\[|$)", ns))
+        if ia:
+            for i, m in enumerate(ia):
+                revs.append({"label": "Original Citizen Filing (Before Edit)" if i == 0 else m.group(1).strip(), "text": m.group(2).strip()})
+            revs.append({"label": f"Current Initial Complaint (Edited v{len(ia)+1})", "text": re.split(r"\n*\[Complainant Interview (?:Answer|Statement)[^\]]*\]:", cn, maxsplit=1)[0].strip()})
+        ic = list(re.finditer(r"\[Complainant Interview (?:Answer|Statement)[^\]]*\]:\s*([\s\S]*?)(?=\n\n\[|$)", cn))
+        for r, cm in enumerate(ic, start=1):
+            ra = list(re.finditer(rf"\[(Interview Answer #{r} Revision #[^\]]+)\]:\n([\s\S]*?)(?=\n\n\[|$)", ns))
+            if ra:
+                for i, m in enumerate(ra):
+                    revs.append({"label": f"Interview Round #{r} ? Original Answer (Before Edit)" if i == 0 else m.group(1).strip(), "text": m.group(2).strip()})
+                revs.append({"label": f"Interview Round #{r} ? Current Answer (Edited v{len(ra)+1})", "text": cm.group(1).strip()})
         return revs
-
     @property
     def formal_blotter_document(self):
         import hashlib, re
