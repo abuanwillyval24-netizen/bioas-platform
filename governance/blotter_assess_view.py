@@ -13,6 +13,20 @@ from audit_analytics.models import SystemAuditLog
 
 @login_required(login_url="/login/")
 @never_cache
+def _close_linked_blotter_icn(brgy, bc, note):
+    import re
+    from django.utils import timezone
+    from governance.models import WalkInIncidentTicket
+    codes = set()
+    if len(bc.case_number or "") == 17 and bc.case_number.isdigit():
+        codes.add(bc.case_number)
+    for m in re.findall(r"\[ICN Assigned:\s*(\d{17})", bc.narrative_summary or ""):
+        codes.add(m)
+    if codes:
+        WalkInIncidentTicket.objects.filter(barangay=brgy, icn_code__in=list(codes), status="OPEN").update(
+            status="CLOSED_ARCHIVED", resolution_note=note[:240], closed_at=timezone.now()
+        )
+
 def blotter_assess_page(request, blotter_id):
     sp = getattr(request.user, "staff_profile", None)
     j_level = getattr(sp, "jurisdiction_level", "BARANGAY") if sp else ("DILG" if request.user.is_superuser else "BARANGAY")
