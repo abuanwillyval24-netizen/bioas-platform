@@ -253,20 +253,14 @@ def blotter_assess_page(request, blotter_id):
             _all_extra = _co_comps + _co_resps
             _ap_tag = ("[Additional Involved Parties: " + ", ".join(_all_extra) + "]") if _all_extra else ""
             _qr_tag = "[Tagged 201 Respondents: " + ", ".join(c.citizen_qr_id for c in tagged_cits) + "]"
-            old_no = bc.case_number
-            if not old_no.startswith("BLT-"):
-                blt_no = f"BLT-{timezone.now().year}-{secrets.randbelow(9000)+1000}" if (len(old_no) == 17 and old_no.isdigit()) else old_no.replace("INC-", "BLT-", 1).replace("KP-", "BLT-", 1) if (old_no.startswith("INC-") or old_no.startswith("KP-") or (len(old_no) == 17 and old_no.isdigit())) else f"BLT-{timezone.now().year}-{secrets.randbelow(9000)+1000}"
-                if BlotterCase.objects.filter(case_number=blt_no).exclude(id=bc.id).exists():
-                    blt_no = f"BLT-{timezone.now().year}-{secrets.randbelow(9000)+1000}-{secrets.token_hex(1).upper()}"
-                bc.case_number = blt_no
-                bc.narrative_summary = f"[Escalated to Formal KP Blotter {blt_no} & KP Form No. 9 e-Summon Issued from ICN {old_no}]\n" + (bc.clean_narrative or "")
             _ns_cur = _re.sub(r"\[Additional Involved Parties:[^\]]*\]\s*", "", bc.narrative_summary or "", flags=_re.I)
             _ns_cur = _re.sub(r"\[Tagged 201 Respondents:[^\]]*\]\s*", "", _ns_cur, flags=_re.I).strip()
             _hdr_tags = "\n".join([x for x in (_ap_tag, _qr_tag) if x])
             bc.narrative_summary = f"{_hdr_tags}\n{_ns_cur}".strip()
-            bc.stage = "FILED_INTAKE"
+            if not bc.stage:
+                bc.stage = "ASSESSING"
             bc.presiding_officer = actor_name
-            bc.reopen_reason = f"[Escalated to KP Blotter ({bc.case_number}) — Routed to Lupon / Punong Barangay for Patawag] {notes}".strip()
+            bc.reopen_reason = f"[Respondent 201 Profiles Verified & Notified ({len(tagged_cits)} tagged)] {notes}".strip()
             bc.save()
             for _rc in tagged_cits:
                 if _rc.email_address:
@@ -274,8 +268,8 @@ def blotter_assess_page(request, blotter_id):
                         from django.core.mail import send_mail
                         from django.conf import settings as _djs
                         send_mail(
-                            f"[{brgy.name}] Official Barangay Blotter / KP Notice ({bc.case_number})",
-                            f"Good day {_rc.full_name},\n\nYou have been named as a Respondent in Barangay Blotter Case {bc.case_number} filed by {bc.complainant_name}. Please log in to your BIOAS Citizen Portal to view the notice, acknowledge receipt, or coordinate with the Lupon Tagapamayapa for amicable settlement.\n\nBarangay {brgy.name}",
+                            f"[{brgy.name}] Barangay Incident Report Notice ({bc.case_number})",
+                            f"Good day {_rc.full_name},\n\nThis is an official notice from Barangay {brgy.name} that you have been named as a Respondent in Incident Report {bc.case_number} filed by {bc.complainant_name}. Please log in to your BIOAS Citizen Portal to view the report details and await further schedule or summons from the Office of the Punong Barangay / Lupon Tagapamayapa.\n\nBarangay {brgy.name}",
                             getattr(_djs, "DEFAULT_FROM_EMAIL", None),
                             [_rc.email_address],
                             fail_silently=True,
