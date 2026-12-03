@@ -107,55 +107,80 @@ class BlotterCase(models.Model):
         return self._clean_stmt_text(ns)
 
     @property
-    def has_statement_revisions(self):
-        return len(self.statement_revisions_list) >= 2
+    def initial_statement_text(self):
+        import re
+        cn = self.clean_narrative or ""
+        base = re.split(r"\n*\[Complainant Interview (?:Answer|Statement)[^\]]*\]:", cn, maxsplit=1)[0]
+        return self._clean_stmt_text(base)
 
     @property
-    def latest_editable_statement(self):
+    def has_interview_activity(self):
+        import re
+        rr = self.reopen_reason or ""
+        ns = self.narrative_summary or ""
+        return ("[Interview Requested]" in rr) or ("[Interview Statement Submitted" in rr) or bool(re.search(r"\[Complainant Interview (?:Answer|Statement)", ns))
+
+    @property
+    def has_interview_answer(self):
+        import re
+        return bool(re.search(r"\[Complainant Interview (?:Answer|Statement)[^\]]*\]:", self.clean_narrative or ""))
+
+    @property
+    def latest_interview_answer_text(self):
         import re
         cn = self.clean_narrative or ""
         ims = list(re.finditer(r"\[Complainant Interview (?:Answer|Statement)[^\]]*\]:\s*([\s\S]*?)(?=\n\n\[|$)", cn))
-        if ims:
-            return self._clean_stmt_text(ims[-1].group(1))
-        base = re.split(r"\n*\[Complainant Interview (?:Answer|Statement)[^\]]*\]:", cn, maxsplit=1)[0]
-        return self._clean_stmt_text(base)
+        return self._clean_stmt_text(ims[-1].group(1)) if ims else ""
+
+    @property
+    def latest_editable_statement(self):
+        return self.latest_interview_answer_text if self.has_interview_answer else self.initial_statement_text
+
+    @property
+    def formal_section_iii_text(self):
+        init_txt = self.initial_statement_text
+        iv_txt = self.latest_interview_answer_text
+        if iv_txt:
+            return f"{init_txt}\n\n--------------------------------------------------------------------------------\nSUPPLEMENTAL COMPLAINANT INTERVIEW STATEMENT (LATEST VERIFIED RESPONSE)\n--------------------------------------------------------------------------------\n{iv_txt}"
+        return init_txt
+
+    @property
+    def has_statement_revisions(self):
+        return len(self.statement_revisions_list) >= 2
 
     @property
     def original_statement_text(self):
         import re
         m = re.search(r"\[Initial Complaint Revision #1[^\]]*\]:\n([\s\S]*?)(?=\n\n\[|$)", self.narrative_summary or "")
-        if m:
-            return self._clean_stmt_text(m.group(1))
-        base = re.split(r"\n*\[Complainant Interview (?:Answer|Statement)[^\]]*\]:\n*", self.clean_narrative or "", maxsplit=1)[0]
-        return self._clean_stmt_text(base)
+        return self._clean_stmt_text(m.group(1)) if m else self.initial_statement_text
 
     @property
     def statement_revisions_list(self):
         import re
         ns, cn, revs = self.narrative_summary or "", self.clean_narrative or "", []
         ia = list(re.finditer(r"\[(Initial Complaint Revision #[^\]]+)\]:\n([\s\S]*?)(?=\n\n\[|$)", ns))
-        base_cur = self._clean_stmt_text(re.split(r"\n*\[Complainant Interview (?:Answer|Statement)[^\]]*\]:", cn, maxsplit=1)[0])
+        base_cur = self.initial_statement_text
         if ia:
             for i, m in enumerate(ia):
-                lbl = "Revision #1 ? Original Filed Statement" if i == 0 else m.group(1).replace("?", "-").strip()
+                lbl = "Initial Statement ? Original Filing (v1)" if i == 0 else m.group(1).replace("?", "-").strip()
                 revs.append({"label": lbl, "text": self._clean_stmt_text(m.group(2))})
-            revs.append({"label": f"Revision #{len(ia)+1} ? Current Initial Statement", "text": base_cur})
+            revs.append({"label": f"Initial Statement ? Current Version (v{len(ia)+1})", "text": base_cur})
         ic = list(re.finditer(r"\[Complainant Interview (?:Answer|Statement)[^\]]*\]:\s*([\s\S]*?)(?=\n\n\[|$)", cn))
         for r, cm in enumerate(ic, start=1):
             ra = list(re.finditer(rf"\[(Interview Answer #{r} Revision #[^\]]+)\]:\n([\s\S]*?)(?=\n\n\[|$)", ns))
             cur_ans = self._clean_stmt_text(cm.group(1))
             if ra:
                 for i, m in enumerate(ra):
-                    lbl = f"Interview Round #{r} ? Original Statement" if i == 0 else m.group(1).replace("?", "-").strip()
+                    lbl = f"Interview Round #{r} ? Original Answer (v1)" if i == 0 else m.group(1).replace("?", "-").strip()
                     revs.append({"label": lbl, "text": self._clean_stmt_text(m.group(2))})
-                revs.append({"label": f"Interview Round #{r} ? Edited Statement (v{len(ra)+1})", "text": cur_ans})
+                revs.append({"label": f"Interview Round #{r} ? Current Answer (v{len(ra)+1})", "text": cur_ans})
         if not revs and ic:
             if base_cur:
-                revs.append({"label": "Revision #1 ? Original Filed Statement", "text": base_cur})
+                revs.append({"label": "Initial Statement ? Original Filing", "text": base_cur})
             for r, cm in enumerate(ic, start=1):
                 txt_r = self._clean_stmt_text(cm.group(1))
                 if txt_r and (not revs or revs[-1]["text"] != txt_r):
-                    revs.append({"label": f"Revision #{len(revs)+1} ? Citizen Statement Update (Round #{r})", "text": txt_r})
+                    revs.append({"label": f"Supplemental Interview Response (Round #{r})", "text": txt_r})
         return revs
     def formal_blotter_document(self):
         import hashlib, re
@@ -263,7 +288,7 @@ class BlotterCase(models.Model):
             "--------------------------------------------------------------------------------",
             "III. CHRONOLOGICAL STATEMENT OF FACTS & RELIEF SOUGHT (VERBATIM CITIZEN ENTRY)",
             "--------------------------------------------------------------------------------",
-            self.latest_editable_statement,
+            self.formal_section_iii_text,
             "",
             "--------------------------------------------------------------------------------",
             "IV. INTERNAL BARANGAY ATTACHMENTS & MERGED ANNEXES",

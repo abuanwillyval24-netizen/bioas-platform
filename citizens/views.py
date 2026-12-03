@@ -944,38 +944,46 @@ def citizen_home(request):
                 ans = _re.sub(r" +", " ", ans.replace("\r\n", "\n").replace("\r", "\n")).strip()
                 ts = timezone.localtime().strftime("%b %d, %Y %I:%M %p")
                 is_edit = (request.POST.get("edit_mode", "0").strip() == "1")
+                edit_target = request.POST.get("edit_target", "").strip().upper()
                 ns = bc_iv.narrative_summary or ""
-                has_iv = bool(_re.search(r"\[Complainant Interview (?:Answer|Statement)", ns))
-                if not is_edit:
+                is_phase3_locked = ("BLT-" in (bc_iv.case_number or "")) or (bc_iv.stage not in ("ASSESSING", "FILED_INTAKE"))
+                has_iv = bc_iv.has_interview_activity
+                if is_phase3_locked:
+                    notice = f"Case {bc_iv.case_number} is locked at the KP Blotter / Mediation stage. Submit additional evidence to the Barangay for Annex attachment."
+                elif not is_edit:
                     n = len(_re.findall(r"\[Complainant Interview (?:Answer|Statement)", ns)) + 1
-                    bc_iv.narrative_summary = ns.rstrip() + f"\n\n[Complainant Interview Answer #{n} ? {citizen.full_name} ({ts})]:\n{ans}"
-                    bc_iv.reopen_reason = f"[Interview Statement Submitted ? Round #{n} ({ts})] {ans}"
+                    bc_iv.narrative_summary = ns.rstrip() + f"\n\n[Complainant Interview Answer #{n} - {citizen.full_name} ({ts})]:\n{ans}"
+                    bc_iv.reopen_reason = f"[Interview Statement Submitted - Round #{n} ({ts})] {ans}"
                     bc_iv.save()
                     SystemAuditLog.objects.create(barangay=citizen.barangay, action_type="BLOTTER_INTERVIEW_REPLIED", actor_name=citizen.full_name, actor_role="Citizen Portal", reference_code=bc_iv.case_number, details=f"Submitted interview response #{n} for {bc_iv.case_number}.")
                     notice = f"Your official interview response (Round #{n}) for {bc_iv.case_number} has been recorded!"
-                elif not has_iv:
-                    cur = bc_iv.clean_narrative.strip()
-                    if cur != ans:
-                        rn = len(_re.findall(r"\[Initial Complaint Revision #", ns)) + 1
-                        arch = f"\n\n[Initial Complaint Revision #{rn} ? Prior Version ? {citizen.full_name} ({ts})]:\n{cur}"
-                        mp = "".join(m.group(0) for p in (r"\[Additional Involved Parties:[^\]]+\]\s*", r"\[ICN Assigned:[^\]]+\]\s*") if (m := _re.search(p, ns)))
-                        oa = "".join(_re.findall(r"\n*\[(?:Initial Complaint|Interview Answer(?: #\d+)?) Revision #[^\]]+\]:\n[\s\S]*?(?=\n\n\[|$)", ns))
-                        bc_iv.narrative_summary = f"{mp}{ans}{oa}{arch}"
-                        bc_iv.save()
-                        SystemAuditLog.objects.create(barangay=citizen.barangay, action_type="BLOTTER_INITIAL_STATEMENT_EDITED", actor_name=citizen.full_name, actor_role="Citizen Portal", reference_code=bc_iv.case_number, details=f"Edited initial complaint (Rev #{rn}) on {bc_iv.case_number}.")
-                    notice = f"Your updated initial statement for {bc_iv.case_number} has been saved and logged."
+                elif edit_target == "INITIAL" or not has_iv:
+                    if has_iv:
+                        notice = f"Initial Complaint Statement for {bc_iv.case_number} is locked because an Online Complainant Interview is active."
+                    else:
+                        cur = bc_iv.initial_statement_text
+                        if cur != ans:
+                            rn = len(_re.findall(r"\[Initial Complaint Revision #", ns)) + 1
+                            arch = f"\n\n[Initial Complaint Revision #{rn} - Prior Version ({ts})]:\n{cur}"
+                            mp = "".join(m.group(0) for p in (r"\[Additional Involved Parties:[^\]]+\]\s*", r"\[ICN Assigned:[^\]]+\]\s*", r"\[Tagged 201 Respondents:[^\]]+\]\s*") if (m := _re.search(p, ns)))
+                            oa = "".join(_re.findall(r"\n*\[(?:Initial Complaint|Interview Answer(?: #\d+)?) Revision #[^\]]+\]:\n[\s\S]*?(?=\n\n\[|$)", ns))
+                            bc_iv.narrative_summary = f"{mp}{ans}{oa}{arch}"
+                            bc_iv.save()
+                            SystemAuditLog.objects.create(barangay=citizen.barangay, action_type="BLOTTER_INITIAL_STATEMENT_EDITED", actor_name=citizen.full_name, actor_role="Citizen Portal", reference_code=bc_iv.case_number, details=f"Edited initial complaint (Rev #{rn}) on {bc_iv.case_number}.")
+                        notice = f"Your updated Initial Complaint Statement for {bc_iv.case_number} has been saved and logged."
                 else:
                     ims = list(_re.finditer(r"(\[Complainant Interview (?:Answer|Statement)[^\]]*\]:)\s*([\s\S]*?)(?=\n\n\[|$)", ns))
-                    lm, ir = ims[-1], len(ims)
-                    oa = lm.group(2).strip()
-                    if oa != ans:
-                        rn = len(_re.findall(rf"\[Interview Answer #{ir} Revision #", ns)) + 1
-                        arch = f"\n\n[Interview Answer #{ir} Revision #{rn} ? Prior Version ? {citizen.full_name} ({ts})]:\n{oa}"
-                        bc_iv.narrative_summary = ns[:lm.start(2)] + ans + ns[lm.end(2):] + arch
-                        bc_iv.reopen_reason = f"[Interview Statement Submitted ? Round #{ir} Edited Rev #{rn} ({ts})] {ans}"
-                        bc_iv.save()
-                        SystemAuditLog.objects.create(barangay=citizen.barangay, action_type="BLOTTER_INTERVIEW_EDITED", actor_name=citizen.full_name, actor_role="Citizen Portal", reference_code=bc_iv.case_number, details=f"Edited interview response #{ir} (Rev #{rn}) on {bc_iv.case_number}.")
-                    notice = f"Your edited interview response for {bc_iv.case_number} has been saved and logged."
+                    if ims:
+                        lm, ir = ims[-1], len(ims)
+                        oa = bc_iv._clean_stmt_text(lm.group(2))
+                        if oa != ans:
+                            rn = len(_re.findall(rf"\[Interview Answer #{ir} Revision #", ns)) + 1
+                            arch = f"\n\n[Interview Answer #{ir} Revision #{rn} - Prior Version ({ts})]:\n{oa}"
+                            bc_iv.narrative_summary = ns[:lm.start(2)] + ans + ns[lm.end(2):] + arch
+                            bc_iv.reopen_reason = f"[Interview Statement Submitted - Round #{ir} Edited Rev #{rn} ({ts})] {ans}"
+                            bc_iv.save()
+                            SystemAuditLog.objects.create(barangay=citizen.barangay, action_type="BLOTTER_INTERVIEW_EDITED", actor_name=citizen.full_name, actor_role="Citizen Portal", reference_code=bc_iv.case_number, details=f"Edited interview response #{ir} (Rev #{rn}) on {bc_iv.case_number}.")
+                        notice = f"Your edited Interview Answer for {bc_iv.case_number} has been saved and logged."
         elif act == "SUBMIT_PORTAL_BLOTTER":
             active_tab = "tabBlotter"
             import secrets
