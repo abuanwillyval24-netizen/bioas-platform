@@ -105,6 +105,11 @@ def blotter_assess_page(request, blotter_id):
         _seen_names.add(_nm.lower())
         party_rows.append({"idx": len(party_rows) + 1, "role": _role, "raw_name": _nm, "matched": _matched})
 
+    for _tqr in _tagged_qr_list:
+        if _tqr not in _seen_qrs and _tqr in _res_by_qr:
+            _tc = _res_by_qr[_tqr]
+            _seen_qrs.add(_tqr)
+            party_rows.append({"idx": len(party_rows) + 1, "role": "Co-Respondent", "raw_name": _tc.full_name, "matched": _tc})
     for _r_idx, _pr in enumerate(party_rows, start=1):
         _pr["idx"] = _r_idx
     _ack_map = dict(_re.findall(r"\[Respondent Acknowledged Receipt[^()]*\(([A-Z0-9-]+)\)[^\]]*?([A-Z][a-z]{2}\s+\d{2},\s+\d{4}[^\]]+)\]", bc.narrative_summary or "", flags=_re.I))
@@ -235,7 +240,8 @@ def blotter_assess_page(request, blotter_id):
                 _co_resps.append(f"CO_RESPONDENT: {_c_obj.full_name} (QR: {_c_obj.citizen_qr_id})")
             if len(_existing_co_resps) > len(_co_resps):
                 _co_resps.extend(_existing_co_resps[len(_co_resps):])
-            bc.additional_parties = "\n".join(_co_comps + _co_resps)
+            _all_extra = _co_comps + _co_resps
+            _ap_tag = ("[Additional Involved Parties: " + ", ".join(_all_extra) + "]") if _all_extra else ""
             _qr_tag = "[Tagged 201 Respondents: " + ", ".join(c.citizen_qr_id for c in tagged_cits) + "]"
             old_no = bc.case_number
             if not old_no.startswith("BLT-"):
@@ -243,11 +249,11 @@ def blotter_assess_page(request, blotter_id):
                 if BlotterCase.objects.filter(case_number=blt_no).exclude(id=bc.id).exists():
                     blt_no = f"BLT-{timezone.now().year}-{secrets.randbelow(9000)+1000}-{secrets.token_hex(1).upper()}"
                 bc.case_number = blt_no
-                bc.narrative_summary = f"[Escalated to Formal KP Blotter {blt_no} & KP Form No. 9 e-Summon Issued from ICN {old_no}]" + chr(10) + (bc.clean_narrative or "")
-                if _re.search(r"\[Tagged 201 Respondents:[^\]]*\]", bc.narrative_summary or "", flags=_re.I):
-                    bc.narrative_summary = _re.sub(r"\[Tagged 201 Respondents:[^\]]*\]", _qr_tag, bc.narrative_summary or "", count=1, flags=_re.I)
-                else:
-                    bc.narrative_summary = f"{_qr_tag}\n" + (bc.narrative_summary or "")
+                bc.narrative_summary = f"[Escalated to Formal KP Blotter {blt_no} & KP Form No. 9 e-Summon Issued from ICN {old_no}]\n" + (bc.clean_narrative or "")
+            _ns_cur = _re.sub(r"\[Additional Involved Parties:[^\]]*\]\s*", "", bc.narrative_summary or "", flags=_re.I)
+            _ns_cur = _re.sub(r"\[Tagged 201 Respondents:[^\]]*\]\s*", "", _ns_cur, flags=_re.I).strip()
+            _hdr_tags = "\n".join([x for x in (_ap_tag, _qr_tag) if x])
+            bc.narrative_summary = f"{_hdr_tags}\n{_ns_cur}".strip()
             bc.stage = "FILED_INTAKE"
             bc.presiding_officer = actor_name
             bc.reopen_reason = f"[Escalated to KP Blotter ({bc.case_number}) — Routed to Lupon / Punong Barangay for Patawag] {notes}".strip()
