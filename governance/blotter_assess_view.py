@@ -48,6 +48,10 @@ def blotter_assess_page(request, blotter_id):
     actor_code = (sec_sp.role if sec_sp else ("CAPTAIN" if request.user.is_superuser else "SECRETARY")).upper()
     is_decision_official = bool(request.user.is_superuser or actor_code in ("CAPTAIN", "COUNCILOR", "LUPON"))
     is_front_desk = not is_decision_official
+    is_endorsed_next_tier = (
+        bc.stage not in ("ASSESSING", "FILED_INTAKE")
+        or ("[Endorsed to Next Tier" in (bc.reopen_reason or "") and "[Returned to Front-Desk" not in (bc.reopen_reason or "").split("[Endorsed to Next Tier")[-1])
+    )
     notice = request.session.pop("bioas_blotter_assess_notice", "")
     err_msg = request.session.pop("bioas_blotter_assess_err", "")
 
@@ -315,7 +319,7 @@ def blotter_assess_page(request, blotter_id):
             if not is_decision_official:
                 request.session["bioas_blotter_assess_err"] = "Decision Authority Required: Only Punong Barangay, Peace & Order Councilor, or Lupon Member can issue KP Form No. 9 e-Summon & Official BLT."
                 return redirect(request.get_full_path())
-            if bc.stage == "ASSESSING":
+            if not is_endorsed_next_tier:
                 request.session["bioas_blotter_assess_err"] = "Action Idle: Front-Desk must first complete intake and click Submit & Endorse to Next Tier."
                 return redirect(request.get_full_path())
             from blotter.models import LuponSummonNotice
@@ -383,7 +387,7 @@ def blotter_assess_page(request, blotter_id):
             if bc.is_vawc_confidential:
                 request.session["bioas_blotter_assess_err"] = "RA 9262 Prohibition: KP mediation / BLT escalation is not permitted on VAWC or Child Protection cases."
                 return redirect(request.get_full_path())
-            if bc.stage == "ASSESSING":
+            if not is_endorsed_next_tier:
                 bc.stage = "FILED_INTAKE"
                 bc.reopen_reason = f"[Endorsed to Next Tier (Lupon / Councilor / Punong Barangay) by {actor_name} ({actor_role})] {notes}".strip()
                 bc.save()
@@ -400,7 +404,7 @@ def blotter_assess_page(request, blotter_id):
     lgu_city_name = (getattr(_cm_obj, "name", str(_cm_obj)) if _cm_obj else "").upper()
     return render(request, "governance/blotter_assess.html", {
         "city_logo_url": city_logo_url, "brgy_logo_url": brgy_logo_url, "lgu_prov_name": lgu_prov_name, "lgu_city_name": lgu_city_name,
-        "bc": bc, "brgy": brgy, "actor_name": actor_name, "actor_role": actor_role, "is_decision_official": is_decision_official, "is_front_desk": is_front_desk,
+        "bc": bc, "brgy": brgy, "actor_name": actor_name, "actor_role": actor_role, "is_decision_official": is_decision_official, "is_front_desk": is_front_desk, "is_endorsed_next_tier": is_endorsed_next_tier,
         "annexes": list(bc.internal_annexes.all()), "issued_summons": list(bc.summons.select_related("recipient_citizen").order_by("id")), "issued_summons": list(bc.summons.select_related("recipient_citizen").order_by("id")),
         "is_case_locked": bc.stage in ("SETTLED_MEDIATION", "SETTLED_CONCILIATION", "CFA_ISSUED", "DISMISSED"),
         "notice": notice, "err_msg": err_msg, "residents": residents, "residents_json": residents_json, "comp_photo_src": ((getattr(bc.complainant_citizen, "photo_data_uri", "") or (bc.complainant_citizen.photo.url if bc.complainant_citizen and bc.complainant_citizen.photo else "")) if bc.complainant_citizen else ""), "summons_list": summons_list, "party_rows": party_rows, "stmt_revisions_json": _json.dumps([{"rev": i+1, "header": m.group(1), "body": m.group(2).strip()} for i, m in enumerate(_re.finditer(r"\[(Complainant Interview Statement[^\]]+)\]:\s*(.*?)(?=\n\n\[|$)", bc.clean_narrative or "", flags=_re.S))]),
