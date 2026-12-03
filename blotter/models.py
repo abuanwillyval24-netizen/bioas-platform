@@ -103,6 +103,22 @@ class BlotterCase(models.Model):
         return parts[0].strip()
 
     @property
+    def statement_revisions_list(self):
+        import re
+        cn = self.clean_narrative or ""
+        chunks = re.split(r"\n*(?=\[Complainant Interview Statement[^\]]*\]:)", cn)
+        chunks = [c.strip() for c in chunks if c.strip()]
+        revs = []
+        if chunks:
+            revs.append({"label": "Original Citizen Filing (Initial Entry)", "text": chunks[0]})
+            for i, ch in enumerate(chunks[1:], start=1):
+                m = re.match(r"^\[(Complainant Interview Statement[^\]]*)\]:\s*([\s\S]*)$", ch)
+                lbl = m.group(1).strip() if m else f"Citizen Revision #{i}"
+                txt = m.group(2).strip() if m else ch
+                revs.append({"label": lbl, "text": txt})
+        return revs
+
+    @property
     def formal_blotter_document(self):
         import hashlib, re
         from django.utils import timezone
