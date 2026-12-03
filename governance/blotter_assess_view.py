@@ -708,7 +708,7 @@ def blotter_summon_pdf(request, case_id):
     from citizens.models import CitizenProfile
     bc = get_object_or_404(BlotterCase, id=case_id)
     sp = getattr(request.user, "staff_profile", None)
-    cid = request.session.get("bioas_citizen_id")
+    cid = request.session.get("citizen_auth_id")
     cit = CitizenProfile.objects.filter(id=cid).first() if cid else getattr(request.user, "citizen_profile", None)
     is_staff = bool(getattr(request.user, "is_authenticated", False) and (request.user.is_superuser or (sp and sp.barangay_id == bc.barangay_id)))
     is_party = bool(cit and (bc.complainant_citizen_id == cit.id or bc.respondent_citizen_id == cit.id or bc.summons.filter(recipient_citizen=cit).exists() or bc.summons.filter(recipient_citizen__barangay=cit.barangay, recipient_citizen__first_name__iexact=cit.first_name, recipient_citizen__last_name__iexact=cit.last_name).exists()))
