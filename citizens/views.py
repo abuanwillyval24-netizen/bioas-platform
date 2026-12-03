@@ -939,6 +939,9 @@ def citizen_home(request):
                 error = f"No-Edit Policy: Formal KP Blotter ({bc_iv.case_number}) is permanently locked against text edits. Submit any additional statement or counter-affidavit as a Supporting Document at the Barangay Lupon Office."
             else:
                 import re as _re
+                for _k, _v in (("\\u000D\\u000A", "\n"), ("\\u000d\\u000a", "\n"), ("\\u000A", "\n"), ("\\u000a", "\n"), ("\\u000D", "\n"), ("\\u000d", "\n"), ("\\u0009", " "), ("\\r\\n", "\n"), ("\\t", " ")):
+                    ans = ans.replace(_k, _v)
+                ans = _re.sub(r" +", " ", ans.replace("\r\n", "\n").replace("\r", "\n")).strip()
                 ts = timezone.localtime().strftime("%b %d, %Y %I:%M %p")
                 is_edit = (request.POST.get("edit_mode", "0").strip() == "1")
                 ns = bc_iv.narrative_summary or ""

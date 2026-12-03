@@ -83,18 +83,31 @@ class BlotterCase(models.Model):
             return ", ".join([x.strip() for x in ap.splitlines() if x.strip()])
         return ""
 
+    @staticmethod
+    def _clean_stmt_text(txt):
+        import re
+        s = txt or ""
+        for k, v in (("\\u000D\\u000A", "\n"), ("\\u000d\\u000a", "\n"), ("\\u000A", "\n"), ("\\u000a", "\n"), ("\\u000D", "\n"), ("\\u000d", "\n"), ("\\u0009", " "), ("\\r\\n", "\n"), ("\\n", "\n"), ("\\t", " ")):
+            s = s.replace(k, v)
+        s = s.replace("\r\n", "\n").replace("\r", "\n").replace("\t", " ")
+        s = re.sub(r"\[Barangay Intake Interview[^\]]*\]:?\s*[\s\S]*?(?=\n\n\[|$)", "", s)
+        s = re.sub(r"\[Additional Involved Parties:\s*[^\]]+\]\s*", "", s)
+        s = re.sub(r"\[ICN Assigned:\s*[^\]]+\]\s*", "", s)
+        s = re.sub(r"\[Tagged 201 Respondents:\s*[^\]]+\]\s*", "", s)
+        s = re.sub(r"\[Respondent Acknowledged Receipt[^\]]*\]\s*", "", s)
+        s = re.sub(r" +", " ", s)
+        s = re.sub(r"\n{3,}", "\n\n", s)
+        return s.strip()
+
     @property
     def clean_narrative(self):
         import re
         ns = self.narrative_summary or ""
-        ns = re.sub(r"\[Additional Involved Parties:\s*[^\]]+\]\s*", "", ns)
-        ns = re.sub(r"\[ICN Assigned:\s*[^\]]+\]\s*", "", ns)
         ns = re.sub(r"\n*\[(?:Initial Complaint|Interview Answer(?: #\d+)?) Revision #[^\]]+\]:\n[\s\S]*?(?=\n\n\[|$)", "", ns)
-        return ns.strip()
+        return self._clean_stmt_text(ns)
 
     @property
     def has_statement_revisions(self):
-        import re
         return len(self.statement_revisions_list) >= 2
 
     @property
@@ -102,40 +115,48 @@ class BlotterCase(models.Model):
         import re
         cn = self.clean_narrative or ""
         ims = list(re.finditer(r"\[Complainant Interview (?:Answer|Statement)[^\]]*\]:\s*([\s\S]*?)(?=\n\n\[|$)", cn))
-        return ims[-1].group(1).strip() if ims else re.split(r"\n*\[Complainant Interview (?:Answer|Statement)[^\]]*\]:", cn, maxsplit=1)[0].strip()
+        if ims:
+            return self._clean_stmt_text(ims[-1].group(1))
+        base = re.split(r"\n*\[Complainant Interview (?:Answer|Statement)[^\]]*\]:", cn, maxsplit=1)[0]
+        return self._clean_stmt_text(base)
 
     @property
     def original_statement_text(self):
         import re
         m = re.search(r"\[Initial Complaint Revision #1[^\]]*\]:\n([\s\S]*?)(?=\n\n\[|$)", self.narrative_summary or "")
-        return m.group(1).strip() if m else re.split(r"\n*\[Complainant Interview (?:Answer|Statement)[^\]]*\]:\n*", self.clean_narrative or "", maxsplit=1)[0].strip()
+        if m:
+            return self._clean_stmt_text(m.group(1))
+        base = re.split(r"\n*\[Complainant Interview (?:Answer|Statement)[^\]]*\]:\n*", self.clean_narrative or "", maxsplit=1)[0]
+        return self._clean_stmt_text(base)
 
     @property
     def statement_revisions_list(self):
         import re
         ns, cn, revs = self.narrative_summary or "", self.clean_narrative or "", []
         ia = list(re.finditer(r"\[(Initial Complaint Revision #[^\]]+)\]:\n([\s\S]*?)(?=\n\n\[|$)", ns))
+        base_cur = self._clean_stmt_text(re.split(r"\n*\[Complainant Interview (?:Answer|Statement)[^\]]*\]:", cn, maxsplit=1)[0])
         if ia:
             for i, m in enumerate(ia):
-                revs.append({"label": "Original Citizen Filing (Before Edit)" if i == 0 else m.group(1).strip(), "text": m.group(2).strip()})
-            revs.append({"label": f"Current Initial Complaint (Edited v{len(ia)+1})", "text": re.split(r"\n*\[Complainant Interview (?:Answer|Statement)[^\]]*\]:", cn, maxsplit=1)[0].strip()})
+                lbl = "Revision #1 ? Original Filed Statement" if i == 0 else m.group(1).replace("?", "-").strip()
+                revs.append({"label": lbl, "text": self._clean_stmt_text(m.group(2))})
+            revs.append({"label": f"Revision #{len(ia)+1} ? Current Initial Statement", "text": base_cur})
         ic = list(re.finditer(r"\[Complainant Interview (?:Answer|Statement)[^\]]*\]:\s*([\s\S]*?)(?=\n\n\[|$)", cn))
         for r, cm in enumerate(ic, start=1):
             ra = list(re.finditer(rf"\[(Interview Answer #{r} Revision #[^\]]+)\]:\n([\s\S]*?)(?=\n\n\[|$)", ns))
+            cur_ans = self._clean_stmt_text(cm.group(1))
             if ra:
                 for i, m in enumerate(ra):
-                    revs.append({"label": f"Interview Round #{r} ? Original Answer (Before Edit)" if i == 0 else m.group(1).strip(), "text": m.group(2).strip()})
-                revs.append({"label": f"Interview Round #{r} ? Current Answer (Edited v{len(ra)+1})", "text": cm.group(1).strip()})
-        if not revs:
-            from django.apps import apps
-            SAL = next((m for m in apps.get_models() if m.__name__ == 'SystemAuditLog'), None)
-            al = list(SAL.objects.filter(reference_code=self.case_number, action_type__in=["PORTAL_BLOTTER_FILED", "BLOTTER_FILED", "BLOTTER_CITIZEN_EDITED", "BLOTTER_INITIAL_STATEMENT_EDITED", "BLOTTER_INTERVIEW_EDITED", "BLOTTER_INTERVIEW_REPLIED"]).order_by("timestamp"))
-            if SAL and (len(al) >= 2 or any("EDITED" in a.action_type for a in al)):
-                for a in al:
-                    revs.append({"label": f"{a.action_type} ({a.timestamp.strftime('%b %d, %Y %I:%M %p')})", "text": a.details})
-                revs.append({"label": "Current Active Statement", "text": cn})
+                    lbl = f"Interview Round #{r} ? Original Statement" if i == 0 else m.group(1).replace("?", "-").strip()
+                    revs.append({"label": lbl, "text": self._clean_stmt_text(m.group(2))})
+                revs.append({"label": f"Interview Round #{r} ? Edited Statement (v{len(ra)+1})", "text": cur_ans})
+        if not revs and ic:
+            if base_cur:
+                revs.append({"label": "Revision #1 ? Original Filed Statement", "text": base_cur})
+            for r, cm in enumerate(ic, start=1):
+                txt_r = self._clean_stmt_text(cm.group(1))
+                if txt_r and (not revs or revs[-1]["text"] != txt_r):
+                    revs.append({"label": f"Revision #{len(revs)+1} ? Citizen Statement Update (Round #{r})", "text": txt_r})
         return revs
-    @property
     def formal_blotter_document(self):
         import hashlib, re
         from django.utils import timezone
@@ -242,7 +263,7 @@ class BlotterCase(models.Model):
             "--------------------------------------------------------------------------------",
             "III. CHRONOLOGICAL STATEMENT OF FACTS & RELIEF SOUGHT (VERBATIM CITIZEN ENTRY)",
             "--------------------------------------------------------------------------------",
-            self.clean_narrative,
+            self.latest_editable_statement,
             "",
             "--------------------------------------------------------------------------------",
             "IV. INTERNAL BARANGAY ATTACHMENTS & MERGED ANNEXES",
