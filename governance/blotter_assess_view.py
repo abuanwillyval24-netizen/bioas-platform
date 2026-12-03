@@ -1,3 +1,4 @@
+from django.views.decorators.clickjacking import xframe_options_sameorigin
 import secrets
 from django.contrib.auth.decorators import login_required
 from django.db.models import Q
@@ -467,6 +468,7 @@ from django.views.decorators.clickjacking import xframe_options_sameorigin
 
 @xframe_options_sameorigin
 @login_required
+@xframe_options_sameorigin
 def blotter_annex_serve(request, annex_id):
     import io
     from django.http import HttpResponse
@@ -688,6 +690,7 @@ def blotter_merged_pdf(request, case_id):
     return resp
 
 @login_required(login_url="/login/")
+@xframe_options_sameorigin
 def blotter_summon_pdf(request, case_id):
     from django.http import HttpResponse, HttpResponseForbidden
     from django.shortcuts import get_object_or_404
