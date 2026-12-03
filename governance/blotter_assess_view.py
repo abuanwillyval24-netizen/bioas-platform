@@ -263,23 +263,9 @@ def blotter_assess_page(request, blotter_id):
             bc.reopen_reason = f"[Respondent 201 Profiles Verified & Notified ({len(tagged_cits)} tagged)] {notes}".strip()
             bc.save()
             for _rc in tagged_cits:
-                if _rc.email_address:
-                    try:
-                        from django.core.mail import send_mail
-                        from django.conf import settings as _djs
-                        send_mail(
-                            f"[{brgy.name}] Barangay Incident Report Notice ({bc.case_number})",
-                            f"Good day {_rc.full_name},\n\nThis is an official notice from Barangay {brgy.name} that you have been named as a Respondent in Incident Report {bc.case_number} filed by {bc.complainant_name}. Please log in to your BIOAS Citizen Portal to view the report details and await further schedule or summons from the Office of the Punong Barangay / Lupon Tagapamayapa.\n\nBarangay {brgy.name}",
-                            getattr(_djs, "DEFAULT_FROM_EMAIL", None),
-                            [_rc.email_address],
-                            fail_silently=True,
-                        )
-                    except Exception:
-                        pass
-            for _rc in tagged_cits:
-                SystemAuditLog.objects.create(barangay=brgy, action_type="201_DEROGATORY_BLOTTER_LINKED", actor_name=actor_name, actor_role=actor_role, reference_code=_rc.citizen_qr_id, details=f"201 Tagged: Blottered by {bc.complainant_name} in {bc.case_number} (Endorsed to Lupon/Punong Barangay).")
-            SystemAuditLog.objects.create(barangay=brgy, action_type="TRACK_A_BLT_ESCALATED", actor_name=actor_name, actor_role=actor_role, reference_code=bc.case_number, details=f"Front-Desk tagged {len(tagged_cits)} Respondent 201 Profile(s) & escalated {old_no} -> {bc.case_number} to Lupon / Punong Barangay.")
-            request.session["bioas_blotter_assess_notice"] = f"Front-Desk Task Complete: {len(tagged_cits)} Respondent 201 Profile(s) tagged & {bc.case_number} routed to Lupon / Punong Barangay for Patawag scheduling!"
+                SystemAuditLog.objects.create(barangay=brgy, action_type="201_INTERNAL_INTAKE_VERIFIED", actor_name=actor_name, actor_role=actor_role, reference_code=_rc.citizen_qr_id, details=f"Internal Intake 201 Tag: Verified {_rc.full_name} ({_rc.citizen_qr_id}) on {bc.case_number} (No narrative or notice sent yet).")
+            SystemAuditLog.objects.create(barangay=brgy, action_type="TRACK_A_201_INTERNAL_SAVED", actor_name=actor_name, actor_role=actor_role, reference_code=bc.case_number, details=f"Front-Desk saved {len(tagged_cits)} internal Respondent 201 tag(s) on {bc.case_number} (Zero external notice dispatched).")
+            request.session["bioas_blotter_assess_notice"] = f"Internal 201 Verification Saved: {len(tagged_cits)} Respondent profile(s) linked internally on {bc.case_number}. No notice or narrative has been sent yet."
 
         elif act == "TRACK_B_INFORMAL_MOVE":
             bc.stage = "INFORMAL_TALK"
@@ -302,6 +288,29 @@ def blotter_assess_page(request, blotter_id):
             SystemAuditLog.objects.create(barangay=brgy, action_type="TRACK_B_CONCLUDED", actor_name=actor_name, actor_role=actor_role, reference_code=bc.case_number, details=f"{bc.case_number} -> {lbl}: {notes}")
             request.session["bioas_blotter_assess_notice"] = f"{bc.case_number} concluded as {lbl} & mirrored live to Citizen Portal."
 
+        elif act == "DELIST_RESPONDENT_201":
+            del_qr = request.POST.get("delist_qr", "").strip().upper()
+            del_cit = CitizenProfile.objects.filter(barangay=brgy, citizen_qr_id=del_qr).first() if del_qr else None
+            del_name = del_cit.full_name if del_cit else del_qr
+            if bc.respondent_citizen and (bc.respondent_citizen.citizen_qr_id or "").strip().upper() == del_qr:
+                bc.respondent_citizen = None
+                if bc.respondent_name and del_cit and bc.respondent_name.strip().upper() == del_cit.full_name.strip().upper():
+                    bc.respondent_name = "Unverified / Pending Respondent"
+            _cur_qrs = [x.strip().upper() for x in _re.findall(r"QR-[A-Z0-9-]+", bc.narrative_summary or "", flags=_re.I) if x.strip().upper() != del_qr]
+            _cur_qrs = list(dict.fromkeys([x for x in _cur_qrs if x != ((bc.complainant_citizen.citizen_qr_id or "").strip().upper() if bc.complainant_citizen else "")]))
+            _kept = [ep for ep in bc.extra_parties_list if not ("CO_RESPONDENT" in ep.upper() and (del_qr in ep.upper() or (del_cit and del_cit.full_name.upper() in ep.upper())))]
+            _ns = _re.sub(r"\[(?:Additional Involved Parties|Tagged 201 Respondents):[^\]]*\]\s*", "", bc.narrative_summary or "", flags=_re.I).strip()
+            _hdrs = ([ "[Additional Involved Parties: " + ", ".join(_kept) + "]" ] if _kept else []) + ([ "[Tagged 201 Respondents: " + ", ".join(_cur_qrs) + "]" ] if _cur_qrs else [])
+            bc.narrative_summary = (nl.join(_hdrs) + nl + _ns).strip() if _hdrs else _ns
+            if del_cit:
+                LuponSummonNotice.objects.filter(blotter_case=bc, recipient_citizen=del_cit).delete()
+                if not bc.respondent_citizen and _cur_qrs:
+                    _nxt = CitizenProfile.objects.filter(barangay=brgy, citizen_qr_id=_cur_qrs[0], is_archived=False).first()
+                    if _nxt: bc.respondent_citizen = _nxt; bc.respondent_name = _nxt.full_name
+            bc.save()
+            SystemAuditLog.objects.create(barangay=brgy, action_type="BLOTTER_RESPONDENT_DELISTED_PRIVACY", actor_name=actor_name, actor_role=actor_role, reference_code=bc.case_number, details=f"Data Privacy Rectification: Delisted {del_name} ({del_qr}) from {bc.case_number} with zero blotter record retained.")
+            request.session["bioas_blotter_assess_notice"] = f"Data Privacy Rectification: Delisted {del_name} ({del_qr}) from {bc.case_number}. Zero blotter record remains on their 201 profile."
+            return redirect(request.get_full_path())
         elif act == "RETURN_TO_FRONTDESK":
             if not is_decision_official:
                 request.session["bioas_blotter_assess_err"] = "Only Punong Barangay, Councilor, or Lupon Member can return a case to Front-Desk."
@@ -358,6 +367,14 @@ def blotter_assess_page(request, blotter_id):
             bc.stage = 'SUMMONS_ISSUED'
             bc.presiding_officer = actor_name
             bc.save()
+            for s_n in LuponSummonNotice.objects.filter(blotter_case=bc).select_related("recipient_citizen"):
+                _rc = s_n.recipient_citizen
+                if _rc and _rc.email_address:
+                    try:
+                        from django.core.mail import send_mail
+                        from django.conf import settings as _djs
+                        send_mail(f"[{brgy.name}] Official KP Form No. 9 e-Summon / Patawag ({bc.case_number})", f"Good day {_rc.full_name},\n\nOfficial KP Form No. 9 e-Summon (Patawag) has been issued by Barangay {brgy.name} under Official Blotter {bc.case_number} ({s_n.party_role}) for Hearing on {h_date} at {h_time} ({venue}). Please log in to your BIOAS Citizen Portal to view the complete case details and acknowledge your e-Summon.\n\nBarangay {brgy.name}", getattr(_djs, "DEFAULT_FROM_EMAIL", None), [_rc.email_address], fail_silently=True)
+                    except Exception: pass
             SystemAuditLog.objects.create(barangay=brgy, action_type='KP_ESUMMON_ISSUED', actor_name=actor_name, actor_role=actor_role, reference_code=bc.case_number, details=f'Issued KP Form No. 9 e-Summon to {created_cnt} participant(s) for {h_date} {h_time} at {venue} ({old_no} -> {bc.case_number}).')
             request.session['bioas_blotter_assess_notice'] = f'Official KP Blotter {bc.case_number} created & KP Form No. 9 e-Summon dispatched to {created_cnt} participant(s)!'
             return redirect(request.get_full_path())
