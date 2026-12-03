@@ -92,6 +92,17 @@ class BlotterCase(models.Model):
         return ns.lstrip("\r\n ")
 
     @property
+    def has_statement_revisions(self):
+        return "[Complainant Interview Statement" in (self.narrative_summary or "")
+
+    @property
+    def original_statement_text(self):
+        import re
+        cn = self.clean_narrative or ""
+        parts = re.split(r"\n*\[Complainant Interview Statement[^\]]*\]:\n*", cn, maxsplit=1)
+        return parts[0].strip()
+
+    @property
     def formal_blotter_document(self):
         import hashlib, re
         from django.utils import timezone

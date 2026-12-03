@@ -935,6 +935,8 @@ def citizen_home(request):
             ans = request.POST.get("interview_reply", "").strip()
             if not bc_iv or not ans:
                 error = "Please write your detailed statement before submitting your interview response."
+            elif bc_iv.case_number.startswith("BLT-") or bc_iv.stage in ("RESOLVED_INFORMAL", "DISMISSED_INFORMAL", "SETTLED_AMICABLE"):
+                error = f"No-Edit Policy: Formal KP Blotter ({bc_iv.case_number}) is permanently locked against text edits. Submit any additional statement or counter-affidavit as a Supporting Document at the Barangay Lupon Office."
             else:
                 import re as _re
                 ts = timezone.localtime().strftime("%b %d, %Y %I:%M %p")
