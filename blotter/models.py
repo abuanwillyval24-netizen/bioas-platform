@@ -95,7 +95,7 @@ class BlotterCase(models.Model):
     @property
     def has_statement_revisions(self):
         import re
-        return bool(re.search(r"\[(?:Initial Complaint|Interview Answer(?: #\d+)?) Revision #", self.narrative_summary or ""))
+        return len(self.statement_revisions_list) >= 2
 
     @property
     def latest_editable_statement(self):
@@ -126,6 +126,12 @@ class BlotterCase(models.Model):
                 for i, m in enumerate(ra):
                     revs.append({"label": f"Interview Round #{r} ? Original Answer (Before Edit)" if i == 0 else m.group(1).strip(), "text": m.group(2).strip()})
                 revs.append({"label": f"Interview Round #{r} ? Current Answer (Edited v{len(ra)+1})", "text": cm.group(1).strip()})
+        if not revs:
+            al = list(self.audit_logs.filter(action_type__in=["BLOTTER_FILED", "BLOTTER_CITIZEN_EDITED", "BLOTTER_INITIAL_STATEMENT_EDITED", "BLOTTER_INTERVIEW_EDITED"]).order_by("created_at"))
+            if len(al) >= 2 or any("EDITED" in a.action_type for a in al):
+                for a in al:
+                    revs.append({"label": f"{a.action_type} ({a.created_at.strftime('%b %d, %Y %I:%M %p')})", "text": a.details})
+                revs.append({"label": "Current Active Statement", "text": cn})
         return revs
     @property
     def formal_blotter_document(self):
