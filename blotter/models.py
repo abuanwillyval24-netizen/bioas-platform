@@ -188,7 +188,7 @@ class BlotterCase(models.Model):
             "                       REPUBLIC OF THE PHILIPPINES",
             f"                     PROVINCE OF {prov}",
             f"                     CITY OF {city}",
-            f"                     BARANGAY {b_name}",
+            f"                     {b_name if b_name.startswith('BARANGAY ') else 'BARANGAY ' + b_name}",
             "               OFFICE OF THE LUPONG TAGAPAMAYAPA",
             "================================================================================",
             "OFFICIAL BARANGAY BLOTTER / KATARUNGANG PAMBARANGAY RECORD (KP FORM NO. 7)",
