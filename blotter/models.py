@@ -127,9 +127,10 @@ class BlotterCase(models.Model):
                     revs.append({"label": f"Interview Round #{r} ? Original Answer (Before Edit)" if i == 0 else m.group(1).strip(), "text": m.group(2).strip()})
                 revs.append({"label": f"Interview Round #{r} ? Current Answer (Edited v{len(ra)+1})", "text": cm.group(1).strip()})
         if not revs:
-            from governance.models import SystemAuditLog
-            al = list(SystemAuditLog.objects.filter(reference_code=self.case_number, action_type__in=["BLOTTER_FILED", "BLOTTER_CITIZEN_EDITED", "BLOTTER_INITIAL_STATEMENT_EDITED", "BLOTTER_INTERVIEW_EDITED"]).order_by("created_at"))
-            if len(al) >= 2 or any("EDITED" in a.action_type for a in al):
+            from django.apps import apps
+            SAL = next((m for m in apps.get_models() if m.__name__ == 'SystemAuditLog'), None)
+            al = list(SAL.objects.filter(reference_code=self.case_number, action_type__in=["BLOTTER_FILED", "BLOTTER_CITIZEN_EDITED", "BLOTTER_INITIAL_STATEMENT_EDITED", "BLOTTER_INTERVIEW_EDITED"]).order_by("created_at"))
+            if SAL and (len(al) >= 2 or any("EDITED" in a.action_type for a in al)):
                 for a in al:
                     revs.append({"label": f"{a.action_type} ({a.created_at.strftime('%b %d, %Y %I:%M %p')})", "text": a.details})
                 revs.append({"label": "Current Active Statement", "text": cn})
