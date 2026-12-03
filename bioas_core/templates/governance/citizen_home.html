@@ -51,7 +51,7 @@
     th,td{padding:9px 10px;border-bottom:1px solid #e2e8f0;text-align:left}
     th{background:#f8fafc;font-size:.74rem;text-transform:uppercase;color:#475569}
     footer{margin-top:auto;width:100%}
-    @media(max-width:860px){html,body{height:auto;overflow:auto}.wrap,.dash-shell,.navy-sidebar,.cit-main{overflow:visible;height:auto}.dash-shell{flex-direction:column}.navy-sidebar{width:100%}}
+    @media(max-width:900px){html,body{height:auto;overflow:auto}.wrap,.dash-shell,.navy-sidebar,.cit-main{overflow:visible;height:auto}.dash-shell{flex-direction:column}.navy-sidebar{width:100%}body.cit-mob-service-open .navy-sidebar{display:none !important}body:not(.cit-mob-service-open) .cit-main{display:none !important}body.cit-mob-service-open #citMobBackBar{display:flex !important}}body.mobile-sim.cit-mob-service-open .navy-sidebar{display:none !important}body.mobile-sim:not(.cit-mob-service-open) .cit-main{display:none !important}body.mobile-sim.cit-mob-service-open #citMobBackBar{display:flex !important}#citMobBackBar{display:none;position:sticky;top:0;z-index:40;background:#1e3a8a;color:#fff;padding:10px 14px;border-radius:12px;margin-bottom:12px;align-items:center;justify-content:space-between;gap:8px;box-shadow:0 4px 14px rgba(15,23,42,.18)}
   </style>
 <style>.cit-qcard{position:relative;transition:all .18s ease;border:1.5px solid #cbd5e1 !important;border-left-width:5px !important;box-shadow:0 3px 10px rgba(15,23,42,.06) !important;}.cit-qcard:hover{transform:translateY(-2px);border-color:#94a3b8 !important;box-shadow:0 10px 22px rgba(15,23,42,.12) !important;}.cit-qcard:hover .qcard-go{background:#1e3a8a;color:#fff;transform:translateX(3px);}.cit-qcard.qactive{border-color:#0f766e !important;background:#f0fdfa !important;box-shadow:0 8px 20px rgba(15,118,110,.18) !important;}.cit-qcard.qactive .qcard-go{background:#0f766e;color:#fff;}.qcard-go{margin-left:auto;width:28px;height:28px;border-radius:999px;background:#f1f5f9;color:#475569;display:flex;align-items:center;justify-content:center;font-size:.82rem;font-weight:900;flex-shrink:0;transition:all .18s ease;}</style><style>
 #tabBlotterNotices pre { font-size: 18px !important; line-height: 1.75 !important; color: #0f172a !important; background: #ffffff !important; border: 1.5px solid #94a3b8 !important; border-radius: 10px !important; padding: 16px 18px !important; min-height: 220px !important; max-height: 480px !important; overflow-y: auto !important; }
@@ -132,7 +132,7 @@
                 </div>
               </div>
             {% endif %}
-            <h2 role="button" tabindex="0" onclick="openCitTab('tabAdvisories',document.querySelector('[onclick*=tabAdvisories]'));var m=document.querySelector('main.cit-main');if(m)m.scrollTo({top:0,behavior:'smooth'});" title="Click to return to Citizen Portal Home" onmouseover="this.style.color='#1d4ed8';this.style.textDecoration='underline'" onmouseout="this.style.color='#0f172a';this.style.textDecoration='none'" style="margin:8px 0 4px;font-size:1.05rem;color:#0f172a;font-weight:900;cursor:pointer;transition:color .15s ease;">{{ citizen.full_name }} <span style="display:inline-block;vertical-align:middle;font-size:.62rem;font-weight:800;background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;padding:1px 6px;border-radius:999px;margin-left:2px;">🏠 Home</span></h2>
+            <h2 role="button" tabindex="0" onclick="closeCitMobileService();openCitTab('tabAdvisories',document.querySelector('[onclick*=tabAdvisories]'));document.body.classList.remove('cit-mob-service-open');var m=document.querySelector('main.cit-main');if(m)m.scrollTo({top:0,behavior:'smooth'});" title="Click to return to Citizen Portal Home" onmouseover="this.style.color='#1d4ed8';this.style.textDecoration='underline'" onmouseout="this.style.color='#0f172a';this.style.textDecoration='none'" style="margin:8px 0 4px;font-size:1.05rem;color:#0f172a;font-weight:900;cursor:pointer;transition:color .15s ease;">{{ citizen.full_name }} <span style="display:inline-block;vertical-align:middle;font-size:.62rem;font-weight:800;background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;padding:1px 6px;border-radius:999px;margin-left:2px;">🏠 Home</span></h2>
             <span class="badge" style="background:#ECFDF5;color:#059669;border:1px solid #A7F3D0;">&#10003; Active Verified Resident</span>
             <div style="font-size:.75rem;color:#475569;margin-top:8px;line-height:1.45;">
               <div style="white-space:nowrap;font-size:.69rem;">Ref ID: <code style="font-family:ui-monospace,SFMono-Regular,Menlo,monospace;background:#f1f5f9;padding:2px 5px;border-radius:5px;font-weight:800;color:#0f172a;white-space:nowrap;">{{ citizen.citizen_qr_id }}</code></div>
@@ -161,7 +161,7 @@
 <button type="button" class="tab-btn" onclick="openCitTab('tabSettings',this)"><span>&#9881; Account &amp; Theme Settings</span><span class="badge">&bull;</span></button>
           </nav>
         </aside>
-        <main class="cit-main">
+        <main class="cit-main"><div id="citMobBackBar"><button type="button" onclick="closeCitMobileService()" style="background:#fff;color:#1e3a8a;border:0;border-radius:8px;padding:7px 12px;font-size:.8rem;font-weight:900;cursor:pointer">&larr; Back to Digital ID &amp; Services</button><span id="citMobCurTitle" style="font-size:.78rem;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Service View</span></div>
 
 
           <div class="stats-row">
@@ -584,8 +584,8 @@ function chkCitNewPwLive(){var a=document.getElementById(String.fromCharCode(99,
       if(!btn)btn=document.querySelector('.tab-btn[onclick*="'+panelId+'"]');
       if(btn)btn.classList.add('active');
       try{sessionStorage.setItem('bioas_cit_tab',panelId);}catch(e){}
-      var cm=document.querySelector('main.cit-main');if(cm)cm.scrollTop=0;
-    }
+      var cm=document.querySelector('main.cit-main');if(cm)cm.scrollTop=0;if(window.innerWidth<=900||document.body.classList.contains('mobile-sim')){document.body.classList.add('cit-mob-service-open');var mt=document.getElementById('citMobCurTitle');if(mt)mt.textContent=(btn&&btn.querySelector('span')?btn.querySelector('span').textContent.trim():(btn?btn.textContent.trim():'Service View'));window.scrollTo({top:0,behavior:'smooth'});}
+    }function closeCitMobileService(){document.body.classList.remove('cit-mob-service-open');try{sessionStorage.removeItem('bioas_cit_tab');}catch(e){}window.scrollTo({top:0,behavior:'smooth'});}
     (function(){try{var saved="{{ active_tab }}"||sessionStorage.getItem('bioas_cit_tab');if(saved&&document.getElementById(saved)&&saved!=='tabProfile'){openCitTab(saved);}else{document.querySelectorAll('.cit-qcard').forEach(function(c){c.classList.remove('qactive');});}}catch(e){}})();
     function filterFeed(cat,btn){
       document.querySelectorAll('.fpill').forEach(b=>b.classList.remove('active'));
