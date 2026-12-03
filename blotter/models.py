@@ -53,11 +53,11 @@ class BlotterCase(models.Model):
     internal_evidence_file = models.FileField(upload_to="blotter_internal_evidence/%Y/%m/", blank=True, null=True)
     internal_evidence_note = models.CharField(max_length=255, blank=True)
 
-    created_at = models.DateTimeField(auto_now_add=True)
+    timestamp = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        ordering = ["-created_at"]
+        ordering = ["-timestamp"]
 
     def clean(self):
         if self.stage == "REOPENED_REVIEW" and not self.reopen_request_letter and not self.reopen_requested_by.strip():
@@ -129,10 +129,10 @@ class BlotterCase(models.Model):
         if not revs:
             from django.apps import apps
             SAL = next((m for m in apps.get_models() if m.__name__ == 'SystemAuditLog'), None)
-            al = list(SAL.objects.filter(reference_code=self.case_number, action_type__in=["BLOTTER_FILED", "BLOTTER_CITIZEN_EDITED", "BLOTTER_INITIAL_STATEMENT_EDITED", "BLOTTER_INTERVIEW_EDITED"]).order_by("created_at"))
+            al = list(SAL.objects.filter(reference_code=self.case_number, action_type__in=["BLOTTER_FILED", "BLOTTER_CITIZEN_EDITED", "BLOTTER_INITIAL_STATEMENT_EDITED", "BLOTTER_INTERVIEW_EDITED"]).order_by("timestamp"))
             if SAL and (len(al) >= 2 or any("EDITED" in a.action_type for a in al)):
                 for a in al:
-                    revs.append({"label": f"{a.action_type} ({a.created_at.strftime('%b %d, %Y %I:%M %p')})", "text": a.details})
+                    revs.append({"label": f"{a.action_type} ({a.timestamp.strftime('%b %d, %Y %I:%M %p')})", "text": a.details})
                 revs.append({"label": "Current Active Statement", "text": cn})
         return revs
     @property
@@ -149,7 +149,7 @@ class BlotterCase(models.Model):
         city = city_raw.upper()
         prov_raw = getattr(_prov_obj, "name", str(_prov_obj)) if _prov_obj else "Province"
         prov = prov_raw.upper()
-        filed_dt = timezone.localtime(self.created_at) if getattr(self, "created_at", None) else timezone.localtime()
+        filed_dt = timezone.localtime(self.timestamp) if getattr(self, "timestamp", None) else timezone.localtime()
         filed_str = filed_dt.strftime("%B %d, %Y at %I:%M %p (PST)")
         ts_exact = filed_dt.strftime("%Y-%m-%d %H:%M:%S Asia/Manila")
         c = self.complainant_citizen
@@ -299,7 +299,7 @@ class LuponSummonNotice(models.Model):
     acknowledged_at = models.DateTimeField(null=True, blank=True)
     citizen_note = models.CharField(max_length=200, blank=True)
     issued_by = models.CharField(max_length=120, blank=True)
-    created_at = models.DateTimeField(auto_now_add=True)
+    timestamp = models.DateTimeField(auto_now_add=True)
 
     def clean(self):
         from django.core.exceptions import ValidationError
