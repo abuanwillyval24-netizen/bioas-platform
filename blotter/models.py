@@ -182,6 +182,7 @@ class BlotterCase(models.Model):
                 if txt_r and (not revs or revs[-1]["text"] != txt_r):
                     revs.append({"label": f"Supplemental Interview Response (Round #{r})", "text": txt_r})
         return revs
+    @property
     def formal_blotter_document(self):
         import hashlib, re
         from django.utils import timezone
