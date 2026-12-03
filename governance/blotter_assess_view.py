@@ -699,6 +699,8 @@ def blotter_summon_pdf(request, case_id):
     sp = getattr(request.user, "staff_profile", None); cit = getattr(request.user, "citizen_profile", None)
     if not (request.user.is_superuser or (sp and sp.barangay_id == bc.barangay_id) or (cit and (bc.complainant_citizen_id == cit.id or bc.respondent_citizen_id == cit.id or bc.summons.filter(recipient_citizen=cit).exists()))):
         return HttpResponseForbidden("Access Restricted")
+    if request.GET.get("raw") == "img":
+        return HttpResponse(render_kp9_summon_pdf(bc, as_png=True), content_type="image/png")
     if request.GET.get("raw") != "1":
         back_url = "/citizen-home/" if cid else f"/blotter-assess/{bc.id}/"
         raw_url = f"/blotter-summon-pdf/{bc.id}/?raw=1"
