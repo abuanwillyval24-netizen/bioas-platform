@@ -350,5 +350,19 @@ function stepStmtDiff(dir){
   renderStmtDiff();
 }
 </script>
-{% endif %}</body>
+{% endif %}<script>
+(function(){
+  var fdLocked = {% if is_front_desk and is_endorsed_next_tier %}true{% else %}false{% endif %};
+  if(!fdLocked) return;
+  document.querySelectorAll('form').forEach(function(f){
+    if((f.method||'').toLowerCase()==='post'){
+      f.style.opacity='0.52';
+      f.style.pointerEvents='none';
+      f.querySelectorAll('input,select,textarea,button').forEach(function(el){
+        el.disabled=true;
+      });
+    }
+  });
+})();
+</script></body>
 </html>

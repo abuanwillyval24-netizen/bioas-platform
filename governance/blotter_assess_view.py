@@ -132,6 +132,9 @@ def blotter_assess_page(request, blotter_id):
     summons_list = list(bc.summons.select_related("recipient_citizen").order_by("-created_at"))
 
     if request.method == "POST":
+        if is_front_desk and is_endorsed_next_tier:
+            request.session["bioas_blotter_assess_err"] = "Read-Only Lock: This report has been endorsed to the Next Tier. Front-Desk / Secretary can only print records unless returned by Lupon / Councilor / Captain."
+            return redirect(request.get_full_path())
         act = request.POST.get("assess_action", "").strip()
         is_locked = bc.stage in ("SETTLED_MEDIATION", "SETTLED_CONCILIATION", "CFA_ISSUED", "DISMISSED")
         if act in ("UPLOAD_INTERNAL_EVIDENCE", "REMOVE_INTERNAL_EVIDENCE"):
