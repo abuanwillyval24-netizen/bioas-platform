@@ -28,6 +28,12 @@ def blotter_assess_page(request, blotter_id):
         return HttpResponseForbidden("RA 9262 / BCPC Restricted: Confidential VAWC access required.")
 
     brgy = bc.barangay
+    sec_sp = sp or BarangayStaffProfile.objects.filter(barangay=brgy, role="SECRETARY", approval_status="ACTIVE").first()
+    actor_name = sec_sp.full_name if sec_sp else (request.user.get_full_name() or request.user.username)
+    actor_role = sec_sp.get_role_display() if sec_sp else "Barangay Secretary"
+    notice = request.session.pop("bioas_blotter_assess_notice", "")
+    err_msg = request.session.pop("bioas_blotter_assess_err", "")
+
     if bc.case_number.startswith("REF-"):
         from blotter.models import generate_yearly_icn
         _ref_tok = bc.case_number
@@ -38,11 +44,6 @@ def blotter_assess_page(request, blotter_id):
         SystemAuditLog.objects.create(barangay=brgy, action_type="ICN_ASSIGNED_PRE_ASSESS", actor_name=actor_name, actor_role=actor_role, reference_code=_new_icn, details=f"Assigned 17-digit ICN {_new_icn} from Citizen Portal Reference {_ref_tok} upon Pre-Assessment intake.")
         if not notice:
             notice = f"Pre-Assessment Intake: Generated Barangay Incident Control Number (ICN) {_new_icn} from Citizen Reference {_ref_tok} and synced to Citizen Portal."
-    sec_sp = sp or BarangayStaffProfile.objects.filter(barangay=brgy, role="SECRETARY", approval_status="ACTIVE").first()
-    actor_name = sec_sp.full_name if sec_sp else (request.user.get_full_name() or request.user.username)
-    actor_role = sec_sp.get_role_display() if sec_sp else "Barangay Secretary"
-    notice = request.session.pop("bioas_blotter_assess_notice", "")
-    err_msg = request.session.pop("bioas_blotter_assess_err", "")
 
     import json as _json
     import re as _re
