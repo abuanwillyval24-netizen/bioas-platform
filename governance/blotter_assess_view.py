@@ -680,72 +680,14 @@ def blotter_merged_pdf(request, case_id):
 
 @login_required(login_url="/login/")
 def blotter_summon_pdf(request, case_id):
-    import io, re, textwrap
     from django.http import HttpResponse, HttpResponseForbidden
     from django.shortcuts import get_object_or_404
-    from PIL import Image, ImageDraw, ImageFont
+    from governance.kp9_summon_pdf import render_kp9_summon_pdf
     bc = get_object_or_404(BlotterCase, id=case_id)
     sp = getattr(request.user, "staff_profile", None); cit = getattr(request.user, "citizen_profile", None)
     if not (request.user.is_superuser or (sp and sp.barangay_id == bc.barangay_id) or (cit and (bc.complainant_citizen_id == cit.id or bc.respondent_citizen_id == cit.id or bc.summons.filter(recipient_citizen=cit).exists()))):
         return HttpResponseForbidden("Access Restricted")
-    brgy = bc.barangay; W, H = 1654, 2339; ML, MR, MT = 120, 120, 110; fb = ImageFont.load_default()
-    try: fh_b, ft, fb, fb_b = ImageFont.truetype("C:/Windows/Fonts/timesbd.ttf", 28), ImageFont.truetype("C:/Windows/Fonts/timesbd.ttf", 24), ImageFont.truetype("C:/Windows/Fonts/times.ttf", 22), ImageFont.truetype("C:/Windows/Fonts/timesbd.ttf", 22)
-    except Exception:
-        try: fh_b, ft, fb, fb_b = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf", 28), ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf", 24), ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf", 22), ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf", 22)
-        except Exception: fh_b = ft = fb_b = fb
-    sum_ref = f"SUM-{bc.case_number}"; sm_list = list(bc.summons.select_related("recipient_citizen").all()); s0 = sm_list[0] if sm_list else None
-    hd = s0.hearing_date.strftime("%B %d, %Y") if s0 else "TBA"; ht_s = s0.hearing_time.strftime("%I:%M %p") if s0 else "TBA"; vn = s0.venue if s0 else "Barangay Lupon Session Hall"
-    body = re.sub(r"^\[[^\]]+\]\s*", "", getattr(bc, "clean_narrative", bc.narrative_summary or ""), flags=re.M).strip() or "Barangay dispute complaint filed for KP mediation."
-    pg = Image.new("RGB", (W, H), "white"); d = ImageDraw.Draw(pg); y = MT
-    for ln, fn_u in [("REPUBLIC OF THE PHILIPPINES", ft), (f"BARANGAY {(brgy.name or "").upper()}", fh_b), ("OFFICE OF THE LUPONG TAGAPAMAYAPA", ft), ("KP FORM NO. 9 - OFFICIAL SUMMONS (PATAWAG)", fh_b)]:
-        d.text((ML, y), ln, fill="#111111", font=fn_u); y += 38
-    d.line([(ML, y), (W - MR, y)], fill="#111111", width=4); y += 26
-    d.text((ML, y), f"Barangay Case No.: {bc.case_number}    |    Summon Ref No.: {sum_ref}", fill="#111111", font=fb_b); y += 38
-    d.text((ML, y), f"Parties: {bc.masked_title}", fill="#111111", font=fb_b); y += 36
-    d.text((ML, y), f"Nature of Complaint: {bc.get_category_display()}", fill="#111111", font=fb); y += 44
-    for ln in textwrap.wrap(f"You are hereby SUMMONED to appear before the Lupong Tagapamayapa of Barangay {brgy.name} at {vn} on {hd} at {ht_s} to answer the complaint summarized below pursuant to RA 7160 (Katarungang Pambarangay Law):", width=86):
-        d.text((ML, y), ln, fill="#111111", font=fb); y += 30
-    y += 16; d.text((ML, y), "COMPLAINT SUMMARY (PER COMPLAINANT):", fill="#111111", font=fb_b); y += 34
-    for ln in textwrap.wrap(body, width=86)[:18]:
-        d.text((ML + 18, y), ln, fill="#1e293b", font=fb); y += 29
-    y += 30; d.text((ML, y), "FAIL NOT under penalty of law (Sec. 415, RA 7160).", fill="#111111", font=fb_b); y += 85
-    d.line([(W - MR - 500, y), (W - MR, y)], fill="#111111", width=2); y += 10
-    d.text((W - MR - 500, y), f"{bc.presiding_officer or "PUNONG BARANGAY / LUPON CHAIRMAN"}", fill="#111111", font=fb_b)
-    buf = io.BytesIO(); pg.save(buf, format="PDF", resolution=200.0)
-    resp = HttpResponse(buf.getvalue(), content_type="application/pdf"); resp["Content-Disposition"] = f"inline; filename={sum_ref}.pdf"; return resp
-
-from django.contrib.auth.decorators import login_required
-@login_required(login_url="/login/")
-def blotter_summon_pdf(request, case_id):
-    import io, re, textwrap
-    from django.http import HttpResponse, HttpResponseForbidden
-    from django.shortcuts import get_object_or_404
-    from PIL import Image, ImageDraw, ImageFont
-    bc = get_object_or_404(BlotterCase, id=case_id); brgy = bc.barangay
-    sp = getattr(request.user, "staff_profile", None); cit = getattr(request.user, "citizen_profile", None)
-    if not (request.user.is_superuser or (sp and sp.barangay_id == bc.barangay_id) or (cit and (bc.complainant_citizen_id == cit.id or bc.respondent_citizen_id == cit.id or bc.summons.filter(recipient_citizen=cit).exists()))):
-        return HttpResponseForbidden("Access Restricted")
-    W, H, ML, MR, MT = 1654, 2339, 120, 120, 110; fb = ImageFont.load_default()
-    for pth in ("C:/Windows/Fonts/timesbd.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf"):
-        try: fb = ImageFont.truetype(pth, 22); break
-        except Exception: pass
-    sum_ref = f"SUM-{bc.case_number}"; s0 = bc.summons.first()
-    hd = s0.hearing_date.strftime("%B %d, %Y") if s0 else "TBA"; ht_s = s0.hearing_time.strftime("%I:%M %p") if s0 else "TBA"; vn = s0.venue if s0 else "Barangay Lupon Session Hall"
-    body = re.sub(r"^\[[^\]]+\]\s*", "", getattr(bc, "clean_narrative", bc.narrative_summary or ""), flags=re.M).strip() or "Barangay dispute complaint filed for KP mediation."
-    pg = Image.new("RGB", (W, H), "white"); d = ImageDraw.Draw(pg); y = MT
-    for ln in ("REPUBLIC OF THE PHILIPPINES", f"BARANGAY {(brgy.name or "").upper()}", "OFFICE OF THE LUPONG TAGAPAMAYAPA", "KP FORM NO. 9 - OFFICIAL SUMMONS (PATAWAG)"):
-        d.text((ML, y), ln, fill="#111111", font=fb); y += 36
-    d.line([(ML, y), (W - MR, y)], fill="#111111", width=4); y += 26
-    d.text((ML, y), f"Barangay Case No.: {bc.case_number}   |   Summon Ref No.: {sum_ref}", fill="#111111", font=fb); y += 36
-    d.text((ML, y), f"Parties: {bc.masked_title}", fill="#111111", font=fb); y += 36
-    d.text((ML, y), f"Nature of Complaint: {bc.get_category_display()}", fill="#111111", font=fb); y += 42
-    for ln in textwrap.wrap(f"You are hereby SUMMONED to appear before the Lupong Tagapamayapa of Barangay {brgy.name} at {vn} on {hd} at {ht_s} to answer the complaint summarized below pursuant to RA 7160:", width=84):
-        d.text((ML, y), ln, fill="#111111", font=fb); y += 30
-    y += 14; d.text((ML, y), "COMPLAINT SUMMARY (PER COMPLAINANT):", fill="#111111", font=fb); y += 32
-    for ln in textwrap.wrap(body, width=84)[:18]:
-        d.text((ML + 18, y), ln, fill="#1e293b", font=fb); y += 29
-    y += 28; d.text((ML, y), "FAIL NOT under penalty of law (Sec. 415, RA 7160).", fill="#111111", font=fb); y += 80
-    d.line([(W - MR - 480, y), (W - MR, y)], fill="#111111", width=2); y += 10
-    d.text((W - MR - 480, y), f"{bc.presiding_officer or "PUNONG BARANGAY / LUPON CHAIRMAN"}", fill="#111111", font=fb)
-    buf = io.BytesIO(); pg.save(buf, format="PDF", resolution=200.0)
-    resp = HttpResponse(buf.getvalue(), content_type="application/pdf"); resp["Content-Disposition"] = f"inline; filename={sum_ref}.pdf"; return resp
+    pdf_bytes = render_kp9_summon_pdf(bc)
+    resp = HttpResponse(pdf_bytes, content_type="application/pdf")
+    resp["Content-Disposition"] = f"inline; filename=SUM-{bc.case_number}.pdf"
+    return resp
