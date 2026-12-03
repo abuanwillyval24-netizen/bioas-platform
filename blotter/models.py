@@ -129,7 +129,7 @@ class BlotterCase(models.Model):
         if not revs:
             from django.apps import apps
             SAL = next((m for m in apps.get_models() if m.__name__ == 'SystemAuditLog'), None)
-            al = list(SAL.objects.filter(reference_code=self.case_number, action_type__in=["BLOTTER_FILED", "BLOTTER_CITIZEN_EDITED", "BLOTTER_INITIAL_STATEMENT_EDITED", "BLOTTER_INTERVIEW_EDITED"]).order_by("timestamp"))
+            al = list(SAL.objects.filter(reference_code=self.case_number, action_type__in=["PORTAL_BLOTTER_FILED", "BLOTTER_FILED", "BLOTTER_CITIZEN_EDITED", "BLOTTER_INITIAL_STATEMENT_EDITED", "BLOTTER_INTERVIEW_EDITED", "BLOTTER_INTERVIEW_REPLIED"]).order_by("timestamp"))
             if SAL and (len(al) >= 2 or any("EDITED" in a.action_type for a in al)):
                 for a in al:
                     revs.append({"label": f"{a.action_type} ({a.timestamp.strftime('%b %d, %Y %I:%M %p')})", "text": a.details})
