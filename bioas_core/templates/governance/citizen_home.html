@@ -156,7 +156,7 @@
             <button type="button" class="tab-btn" onclick="openCitTab('tabServiceDesk',this)"><span>📨 Service &amp; Comm Desk</span><span class="badge" style="background:#0f766e;color:#fff;">{{ my_service_tickets|length }}</span></button>
             <div class="nav-grp-lbl">My Records</div>
             <button type="button" class="tab-btn" onclick="openCitTab('tabBlotter',this)"><span>⚖ My Blotter &amp; KP Cases</span>{% if pending_blotter_interviews_count %}<span class="badge" style="background:#dc2626;color:#fff;font-weight:900;">{{ pending_blotter_interviews_count }}</span>{% else %}<span class="badge">{{ my_blotter_cases|length }}</span>{% endif %}</button>
-            <button type="button" class="tab-btn" onclick="openCitTab('tabBlotterNotices',this)"><span>&#9878; Blotter Notices Against Me</span>{% if respondent_blotters %}<span class="badge" style="background:#dc2626;color:#fff;font-weight:900;">{{ respondent_blotters|length }}</span>{% else %}<span class="badge">0</span>{% endif %}</button>
+            <button type="button" class="tab-btn" onclick="openCitTab('tabBlotterNotices',this)"><span>&#9878; Blotter Notices Against Me</span>{% if unacked_respondent_blotters_count %}<span class="badge" style="background:#dc2626;color:#fff;font-weight:900;">{{ unacked_respondent_blotters_count }}</span>{% else %}<span class="badge">0</span>{% endif %}</button>
             <button type="button" class="tab-btn" onclick="openCitTab('tabSummons',this)"><span>&#9878; Verified e-Summon Inbox</span><span class="badge">{{ my_summons|length }}</span></button>
 <button type="button" class="tab-btn" onclick="openCitTab('tabSettings',this)"><span>&#9881; Account &amp; Theme Settings</span><span class="badge">&bull;</span></button>
           </nav>
