@@ -320,6 +320,15 @@ def blotter_assess_page(request, blotter_id):
             BlotterInternalAnnex.objects.create(blotter_case=bc, title=f"KP Form No. 9 Signed Summon (SUM-{bc.case_number}) - {nm}", file_data=rb, is_pdf=('pdf' in ct or nm.lower().endswith('.pdf')), is_image=ct.startswith('image/'), uploaded_by=f"{actor_name} ({actor_role})")
             request.session["bioas_blotter_assess_notice"] = f"Signed Summon (SUM-{bc.case_number}) uploaded!"
             return redirect(request.get_full_path())
+        elif act == "UPLOAD_SIGNED_SUMMON":
+            f_up = request.FILES.get("signed_summon_file")
+            if not f_up:
+                request.session["bioas_blotter_assess_err"] = "Choose a scanned/templated KP Form No. 9 Summon file."
+                return redirect(request.get_full_path())
+            rb = f_up.read(); ct = (getattr(f_up, "content_type", "") or "").lower(); nm = (getattr(f_up, "name", "Summon.pdf") or "Summon.pdf")
+            BlotterInternalAnnex.objects.create(blotter_case=bc, title=f"KP Form No. 9 Signed Summon (SUM-{bc.case_number}) - {nm}", file_data=rb, is_pdf=('pdf' in ct or nm.lower().endswith('.pdf')), is_image=ct.startswith('image/'), uploaded_by=f"{actor_name} ({actor_role})")
+            request.session["bioas_blotter_assess_notice"] = f"Signed Summon (SUM-{bc.case_number}) uploaded!"
+            return redirect(request.get_full_path())
         elif act == "RETURN_TO_FRONTDESK":
             if not is_decision_official:
                 request.session["bioas_blotter_assess_err"] = "Only Punong Barangay, Councilor, or Lupon Member can return a case to Front-Desk."
@@ -686,6 +695,24 @@ def blotter_summon_pdf(request, case_id):
     bc = get_object_or_404(BlotterCase, id=case_id)
     sp = getattr(request.user, "staff_profile", None); cit = getattr(request.user, "citizen_profile", None)
     if not (request.user.is_superuser or (sp and sp.barangay_id == bc.barangay_id) or (cit and (bc.complainant_citizen_id == cit.id or bc.respondent_citizen_id == cit.id or bc.summons.filter(recipient_citizen=cit).exists()))):
+        return HttpResponseForbidden("Access Restricted")
+    pdf_bytes = render_kp9_summon_pdf(bc)
+    resp = HttpResponse(pdf_bytes, content_type="application/pdf")
+    resp["Content-Disposition"] = f"inline; filename=SUM-{bc.case_number}.pdf"
+    return resp
+
+def blotter_summon_pdf(request, case_id):
+    from django.http import HttpResponse, HttpResponseForbidden
+    from django.shortcuts import get_object_or_404
+    from governance.kp9_summon_pdf import render_kp9_summon_pdf
+    from citizens.models import CitizenProfile
+    bc = get_object_or_404(BlotterCase, id=case_id)
+    sp = getattr(request.user, "staff_profile", None)
+    cid = request.session.get("bioas_citizen_id")
+    cit = CitizenProfile.objects.filter(id=cid).first() if cid else getattr(request.user, "citizen_profile", None)
+    is_staff = bool(getattr(request.user, "is_authenticated", False) and (request.user.is_superuser or (sp and sp.barangay_id == bc.barangay_id)))
+    is_party = bool(cit and (bc.complainant_citizen_id == cit.id or bc.respondent_citizen_id == cit.id or bc.summons.filter(recipient_citizen=cit).exists() or bc.summons.filter(recipient_citizen__barangay=cit.barangay, recipient_citizen__first_name__iexact=cit.first_name, recipient_citizen__last_name__iexact=cit.last_name).exists()))
+    if not (is_staff or is_party):
         return HttpResponseForbidden("Access Restricted")
     pdf_bytes = render_kp9_summon_pdf(bc)
     resp = HttpResponse(pdf_bytes, content_type="application/pdf")
