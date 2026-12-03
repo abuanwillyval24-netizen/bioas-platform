@@ -591,7 +591,8 @@ def command_dashboard(request):
         elif act == "CREATE_WALKIN_ICN" and active_barangay:
             import secrets
             from .models import WalkInIncidentTicket
-            icode = f"ICN-{timezone.now().year}-{secrets.randbelow(90000)+10000}-{secrets.token_hex(2).upper()}"
+            from blotter.models import generate_yearly_icn
+            icode = generate_yearly_icn(active_barangay)
             WalkInIncidentTicket.objects.create(barangay=active_barangay, icn_code=icode, category=request.POST.get("category", "WALKIN_201_SIGNUP"), description=request.POST.get("description", "").strip(), created_by_name=actor_name, created_by_role=actor_role)
             SystemAuditLog.objects.create(barangay=active_barangay, action_type="PORTAL_SYNC_APPROVED", actor_name=actor_name, actor_role=actor_role, reference_code=icode, details=f"Opened Walk-In Incident {icode}.")
             action_notice = f"Created Incident Control Number {icode} in your Open ICN Bucket."

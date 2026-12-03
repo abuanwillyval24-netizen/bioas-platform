@@ -961,15 +961,15 @@ def citizen_home(request):
             if not resp_name or not narr:
                 error = "Respondent Full Name and Incident Narrative are required to file a formal Blotter / KP case."
             else:
-                prefix = "VAWC" if b_cat in ("VAWC_RA9262", "CHILD_PROTECTION") else "INC"
-                c_no = f"{prefix}-{timezone.now().year}-{secrets.randbelow(9000)+1000}"
+                prefix = "VAWC" if b_cat in ("VAWC_RA9262", "CHILD_PROTECTION") else "REF"
+                c_no = f"{prefix}-{timezone.now().year}-{secrets.token_hex(3).upper()}"
                 resp_cit = CitizenProfile.objects.filter(barangay=citizen.barangay, citizen_qr_id=resp_qr, is_archived=False).first() if resp_qr else None
                 ex_roles, ex_names, ex_qrs = request.POST.getlist("extra_party_role[]"), request.POST.getlist("extra_party_name[]"), request.POST.getlist("extra_party_qr[]")
                 ex_lines = [f"{r}: {n.strip()}" + (f" (QR: {q.strip().upper()})" if q.strip() else "") for r, n, q in zip(ex_roles, ex_names, ex_qrs) if n.strip()]
                 full_narr = (f"[Additional Involved Parties: {chr(44).join(ex_lines)}]\n" + narr) if ex_lines else narr
                 bc_obj = BlotterCase.objects.create(barangay=citizen.barangay, case_number=c_no, category=b_cat, is_vawc_confidential=(b_cat in ("VAWC_RA9262", "CHILD_PROTECTION")), complainant_citizen=citizen, complainant_name=citizen.full_name, respondent_citizen=resp_cit, respondent_name=(resp_cit.full_name if resp_cit else resp_name), incident_location=inc_loc, narrative_summary=full_narr, stage="ASSESSING")
                 SystemAuditLog.objects.create(barangay=citizen.barangay, action_type="PORTAL_BLOTTER_FILED", actor_name=citizen.full_name, actor_role="Citizen Portal", reference_code=c_no, details=f"Citizen Portal formal two-party filing {c_no} ({bc_obj.get_category_display()}) routed strictly to Module 04/16.")
-                notice = f"Formal Blotter / KP Case ({c_no}) filed directly into the Barangay Lupon / Confidential Blotter Vault! Track live hearing & mediation stages below."
+                notice = f"Report Submitted (Filing Reference: {c_no})! Your Barangay Incident Control Number (ICN) will be assigned upon Barangay Pre-Assessment."
         elif act == "SUBMIT_ANONYMOUS_CONCERN":
             import secrets
             from django.utils import timezone

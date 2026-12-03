@@ -279,3 +279,26 @@ class BlotterInternalAnnex(models.Model):
     @property
     def is_pdf(self):
         return (self.file.name or "").lower().endswith(".pdf")
+
+
+def generate_yearly_icn(barangay=None):
+    import secrets, re
+    from django.utils import timezone
+    from django.db import transaction
+    now = timezone.localtime()
+    yr = str(now.year)
+    ymd = now.strftime("%Y%m%d")
+    with transaction.atomic():
+        qs = BlotterCase.objects.filter(case_number__startswith=yr)
+        if barangay is not None:
+            qs = qs.filter(barangay=barangay)
+        max_seq = 0
+        for cn in qs.values_list("case_number", flat=True):
+            if len(cn) >= 13 and cn[:13].isdigit():
+                max_seq = max(max_seq, int(cn[8:13]))
+        for cn in BlotterCase.objects.filter(narrative_summary__contains=f"ICN {yr}").values_list("narrative_summary", flat=True):
+            for m in re.findall(r"" + yr + r"\d{13}", cn or ""):
+                max_seq = max(max_seq, int(m[8:13]))
+        next_seq = max_seq + 1
+        rnd = f"{secrets.randbelow(10000):04d}"
+        return f"{ymd}{next_seq:05d}{rnd}"

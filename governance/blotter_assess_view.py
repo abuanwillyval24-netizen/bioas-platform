@@ -28,6 +28,16 @@ def blotter_assess_page(request, blotter_id):
         return HttpResponseForbidden("RA 9262 / BCPC Restricted: Confidential VAWC access required.")
 
     brgy = bc.barangay
+    if bc.case_number.startswith("REF-"):
+        from blotter.models import generate_yearly_icn
+        _ref_tok = bc.case_number
+        _new_icn = generate_yearly_icn(brgy)
+        bc.case_number = _new_icn
+        bc.narrative_summary = f"[ICN Assigned: {_new_icn} | Citizen Ref: {_ref_tok}]\n" + (bc.narrative_summary or "")
+        bc.save(update_fields=["case_number", "narrative_summary"])
+        SystemAuditLog.objects.create(barangay=brgy, action_type="ICN_ASSIGNED_PRE_ASSESS", actor_name=actor_name, actor_role=actor_role, reference_code=_new_icn, details=f"Assigned 17-digit ICN {_new_icn} from Citizen Portal Reference {_ref_tok} upon Pre-Assessment intake.")
+        if not notice:
+            notice = f"Pre-Assessment Intake: Generated Barangay Incident Control Number (ICN) {_new_icn} from Citizen Reference {_ref_tok} and synced to Citizen Portal."
     sec_sp = sp or BarangayStaffProfile.objects.filter(barangay=brgy, role="SECRETARY", approval_status="ACTIVE").first()
     actor_name = sec_sp.full_name if sec_sp else (request.user.get_full_name() or request.user.username)
     actor_role = sec_sp.get_role_display() if sec_sp else "Barangay Secretary"
@@ -212,11 +222,11 @@ def blotter_assess_page(request, blotter_id):
             _qr_tag = "[Tagged 201 Respondents: " + ", ".join(c.citizen_qr_id for c in tagged_cits) + "]"
             old_no = bc.case_number
             if not old_no.startswith("BLT-"):
-                blt_no = old_no.replace("INC-", "BLT-", 1).replace("KP-", "BLT-", 1) if (old_no.startswith("INC-") or old_no.startswith("KP-")) else f"BLT-{timezone.now().year}-{secrets.randbelow(9000)+1000}"
+                blt_no = f"BLT-{timezone.now().year}-{secrets.randbelow(9000)+1000}" if (len(old_no) == 17 and old_no.isdigit()) else old_no.replace("INC-", "BLT-", 1).replace("KP-", "BLT-", 1) if (old_no.startswith("INC-") or old_no.startswith("KP-") or (len(old_no) == 17 and old_no.isdigit())) else f"BLT-{timezone.now().year}-{secrets.randbelow(9000)+1000}"
                 if BlotterCase.objects.filter(case_number=blt_no).exclude(id=bc.id).exists():
                     blt_no = f"BLT-{timezone.now().year}-{secrets.randbelow(9000)+1000}-{secrets.token_hex(1).upper()}"
                 bc.case_number = blt_no
-                bc.narrative_summary = f"[Escalated to Formal KP Blotter {blt_no} & KP Form No. 9 e-Summon Issued from {old_no}]" + chr(10) + (bc.clean_narrative or "")
+                bc.narrative_summary = f"[Escalated to Formal KP Blotter {blt_no} & KP Form No. 9 e-Summon Issued from ICN {old_no}]" + chr(10) + (bc.clean_narrative or "")
                 if _re.search(r"\[Tagged 201 Respondents:[^\]]*\]", bc.narrative_summary or "", flags=_re.I):
                     bc.narrative_summary = _re.sub(r"\[Tagged 201 Respondents:[^\]]*\]", _qr_tag, bc.narrative_summary or "", count=1, flags=_re.I)
                 else:
