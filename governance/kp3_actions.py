@@ -1,0 +1,43 @@
+﻿from datetime import datetime
+from blotter.models import BlotterCase, LuponSummonNotice, LuponHearingAttemptLog
+from governance.models import SystemAuditLog
+
+VALID_ATT = {'ATTENDED':'Attended (In Person)','NOT_ATTENDED_BUSY':'Busy / Unexcused','NOT_ATTENDED_EXCUSED':'Valid Excuse','REPRESENTATIVE_SENT':'Representative Sent (Sec. 415 Invalid)','NOT_ATTENDED':'No-Show'}
+def handle_kp3(request, active_barangay, actor_name, actor_role):
+    act = request.POST.get('action','')
+    if act in ('MARK_SUMMON_ATTENDED','MARK_SUMMON_NOT_ATTENDED','BULK_SUMMON_ATTENDANCE'):
+        st = 'NOT_ATTENDED' if act=='MARK_SUMMON_NOT_ATTENDED' else ('ATTENDED' if act=='MARK_SUMMON_ATTENDED' else request.POST.get('attendance_status','ATTENDED'))
+        st = st if st in VALID_ATT else 'ATTENDED'
+        note = request.POST.get('attendance_note','').strip()[:180]
+        ids = request.POST.getlist('summon_ids') or ([request.POST.get('summon_id')] if request.POST.get('summon_id') else [])
+        ls = list(LuponSummonNotice.objects.select_related('blotter_case','recipient_citizen').filter(barangay=active_barangay, id__in=ids))
+        if not ls: return 'Select at least one participant first.'
+        for s in ls:
+            s.status = st
+            if note: s.citizen_note = f'[Try #{s.attempt_number}] {note}'[:200]
+            s.save()
+        return f'Recorded {VALID_ATT[st]} for {len(ls)} participant(s).'
+    if act == 'ADVANCE_SUMMON_ATTEMPT':
+        bc = BlotterCase.objects.filter(barangay=active_barangay, id=request.POST.get('case_id')).first()
+        if not bc or bc.current_attempt_number >= 3: return 'Already on Attempt #3 (Final Try).'
+        sm = list(bc.summons.select_related('recipient_citizen').all())
+        cur = bc.current_attempt_number; s0 = sm[0] if sm else None
+        lines = [f'- {x.recipient_citizen.full_name} ({x.get_party_role_display()}): {x.get_status_display()}' + (f' [{x.citizen_note}]' if x.citizen_note else '') for x in sm]
+        LuponHearingAttemptLog.objects.create(barangay=active_barangay, blotter_case=bc, attempt_number=cur, hearing_date=s0.hearing_date if s0 else None, hearing_time=s0.hearing_time if s0 else None, venue=s0.venue if s0 else 'Barangay Lupon Session Hall', roll_call_summary=chr(10).join(lines), outcome='RESUMMON_NEXT', remarks=request.POST.get('attempt_remarks','').strip()[:240] or f'Archived Attempt #{cur}', logged_by=actor_name)
+        nd, nt = request.POST.get('next_hearing_date','').strip(), request.POST.get('next_hearing_time','').strip()
+        for x in sm:
+            x.attempt_number = cur + 1
+            if nd: x.hearing_date = datetime.strptime(nd, '%Y-%m-%d').date()
+            if nt: x.hearing_time = datetime.strptime(nt, '%H:%M').time()
+            x.status = 'ISSUED_UNREAD'; x.acknowledged_at = None; x.save()
+        return f'Saved Attempt #{cur} to Hearing Log and issued Summon #{cur+1} of 3.'
+    if act == 'CONCLUDE_3RD_ATTEMPT':
+        bc = BlotterCase.objects.filter(barangay=active_barangay, id=request.POST.get('case_id')).first()
+        disp = request.POST.get('final_disposition',''); rem = request.POST.get('final_remarks','').strip()[:240]
+        if bc and disp in ('SETTLED_AMICABLE','CFA_ISSUED','DISMISSED_NO_SHOW'):
+            sm = list(bc.summons.select_related('recipient_citizen').all()); s0 = sm[0] if sm else None
+            lines = [f'- {x.recipient_citizen.full_name} ({x.get_party_role_display()}): {x.get_status_display()}' + (f' [{x.citizen_note}]' if x.citizen_note else '') for x in sm]
+            LuponHearingAttemptLog.objects.create(barangay=active_barangay, blotter_case=bc, attempt_number=bc.current_attempt_number, hearing_date=s0.hearing_date if s0 else None, hearing_time=s0.hearing_time if s0 else None, venue=s0.venue if s0 else 'Barangay Lupon Session Hall', roll_call_summary=chr(10).join(lines) or 'Final Disposition', outcome=disp, remarks=rem, logged_by=actor_name)
+            bc.stage = 'SETTLED_AMICABLE' if disp=='SETTLED_AMICABLE' else ('CFA_ISSUED' if disp=='CFA_ISSUED' else 'CLOSED_ARCHIVED')
+            bc.save(); return f'Closed {bc.case_number} ({disp}).'
+    return None

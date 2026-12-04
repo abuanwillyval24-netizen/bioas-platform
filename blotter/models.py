@@ -328,12 +328,17 @@ class BlotterCase(models.Model):
         ex = f" (+{cnt} Co-Part" + ("y" if cnt == 1 else "ies") + ")" if cnt else ""
         return f"{self.case_number} — {self.complainant_name} vs. {self.respondent_name}{ex}"
 
+    @property
+    def current_attempt_number(self):
+        mx = self.summons.aggregate(models.Max("attempt_number")).get("attempt_number__max") or 1
+        return min(max(int(mx), 1), 3)
+
     def __str__(self):
         return self.masked_title
 
 
 class LuponSummonNotice(models.Model):
-    STATUS_CHOICES = [("ISSUED_UNREAD", "Issued (Pending Citizen Receipt)"), ("ACKNOWLEDGED", "Digitally Acknowledged by Citizen"), ("ATTENDED", "Appeared at Lupon Session"), ("NOT_ATTENDED", "Did Not Appear / Absent (No-Show)")]
+    STATUS_CHOICES = [("ISSUED_UNREAD", "Issued (Pending Citizen Receipt)"), ("ACKNOWLEDGED", "Digitally Acknowledged by Citizen"), ("ATTENDED", "Appeared at Lupon Session"), ("NOT_ATTENDED_BUSY", "Not Attended - Busy / Unexcused"), ("NOT_ATTENDED_EXCUSED", "Not Attended - Valid Excuse"), ("REPRESENTATIVE_SENT", "Representative Sent (Barred by RA 7160 Sec. 415)"), ("NOT_ATTENDED", "Did Not Appear / Absent (No-Show)")]
     barangay = models.ForeignKey(BarangayTenant, on_delete=models.CASCADE, related_name="lupon_summons")
     blotter_case = models.ForeignKey(BlotterCase, on_delete=models.CASCADE, related_name="summons")
     recipient_citizen = models.ForeignKey(CitizenProfile, on_delete=models.CASCADE, related_name="received_summons")
@@ -341,6 +346,7 @@ class LuponSummonNotice(models.Model):
     party_role = models.CharField(max_length=25, choices=[("COMPLAINANT", "Complainant"), ("RESPONDENT", "Respondent"), ("WITNESS", "Witness"), ("LUPON_MEMBER", "Lupon Member / Justice"), ("PRESIDING_OFFICIAL", "Punong Barangay / Presiding Official")], default="RESPONDENT")
     hearing_date = models.DateField()
     hearing_time = models.TimeField()
+    attempt_number = models.PositiveSmallIntegerField(default=1)
     venue = models.CharField(max_length=150, default="Barangay Lupon Session Hall")
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="ISSUED_UNREAD")
     acknowledged_at = models.DateTimeField(null=True, blank=True)
@@ -356,6 +362,27 @@ class LuponSummonNotice(models.Model):
     def save(self, *args, **kwargs):
         self.full_clean()
         super().save(*args, **kwargs)
+
+class LuponHearingAttemptLog(models.Model):
+    OUTCOME_CHOICES = [
+        ("RESUMMON_NEXT", "Archived and Re-Summoned for Next Attempt"),
+        ("SETTLED_AMICABLE", "Amicably Settled (KP Form 16)"),
+        ("CFA_ISSUED", "Certificate to File Action (CFA) Issued - Respondent No-Show / Unresolved"),
+        ("DISMISSED_NO_SHOW", "Dismissed - Complainant Willful Failure to Appear (3rd Try)"),
+    ]
+    barangay = models.ForeignKey(BarangayTenant, on_delete=models.CASCADE, related_name="lupon_hearing_logs")
+    blotter_case = models.ForeignKey(BlotterCase, on_delete=models.CASCADE, related_name="hearing_logs")
+    attempt_number = models.PositiveSmallIntegerField(default=1)
+    hearing_date = models.DateField(null=True, blank=True)
+    hearing_time = models.TimeField(null=True, blank=True)
+    venue = models.CharField(max_length=150, default="Barangay Lupon Session Hall")
+    roll_call_summary = models.TextField()
+    outcome = models.CharField(max_length=25, choices=OUTCOME_CHOICES, default="RESUMMON_NEXT")
+    remarks = models.CharField(max_length=255, blank=True)
+    logged_by = models.CharField(max_length=150, blank=True)
+    logged_at = models.DateTimeField(auto_now_add=True)
+    class Meta:
+        ordering = ["attempt_number", "logged_at"]
 
 class BlotterInternalAnnex(models.Model):
     blotter_case = models.ForeignKey(BlotterCase, on_delete=models.CASCADE, related_name="internal_annexes")
