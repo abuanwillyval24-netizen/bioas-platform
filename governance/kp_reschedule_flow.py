@@ -21,7 +21,7 @@ def handle_kp_reschedule_and_cfa(request, bc, brgy, actor_name, actor_role, is_d
         rl = [f'- {s.recipient_citizen.full_name} ({s.get_party_role_display()}): {s.get_status_display()}' for s in sm_c]
         LuponHearingAttemptLog.objects.update_or_create(barangay=brgy, blotter_case=bc, attempt_number=cur, defaults={'hearing_date':s0.hearing_date if s0 else None,'hearing_time':s0.hearing_time if s0 else None,'venue':s0.venue if s0 else 'Barangay Lupon Session Hall','roll_call_summary':nl.join(rl) or 'Reschedule Requested','outcome':'RESUMMON_NEXT','remarks':f'{reason} [Merged Proof: {ax.title}]'[:250],'logged_by':actor_name})
         ts = timezone.localtime(timezone.now()).strftime('%b %d, %Y %I:%M %p')
-        bc.narrative_summary = (bc.narrative_summary or '') + f'{nl}[CHRONOLOGY - RESCHEDULE #{cur} LOGGED ({ts})]{nl}- Reason: {reason}{nl}- Supporting Proof Auto-Merged: {ax.title}{nl}- Status: 2B Unlocked for {ROUND_NAMES.get(nxt)} (By {actor_name})'
+        bc.narrative_summary = (bc.narrative_summary or '') + f'{nl}[CHRONOLOGY - ATTEMPT #{cur} FAILED / RESCHEDULED ({ts})]{nl}- Reason: {reason}{nl}- Supporting Proof Auto-Merged: {ax.title}{nl}- Status: 2B Unlocked for {ROUND_NAMES.get(nxt)} (By {actor_name})'
         bc.save(update_fields=['narrative_summary','updated_at'])
         request.session['bioas_blotter_assess_notice'] = f'Reschedule #{cur} logged & proof merged to Annexes. 2B is now UNLOCKED for {ROUND_NAMES.get(nxt)}!'; return True
     if act == 'ISSUE_KP_ESUMMON':
