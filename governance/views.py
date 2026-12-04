@@ -483,9 +483,11 @@ def command_dashboard(request):
                 clr_txt = "CLEARED" if not bc_u.blocks_clearance else "BLOCKED"
                 SystemAuditLog.objects.create(barangay=active_barangay, action_type="BLOTTER_STAGE_UPDATED", actor_name=actor_name, actor_role=actor_role, reference_code=bc_u.case_number, details=f"Updated {bc_u.case_number} to {bc_u.get_stage_display()} -> {clr_txt}.")
                 action_notice = f"Updated {bc_u.case_number} to {bc_u.get_stage_display()} ({clr_txt})."
-        elif act in ("MARK_SUMMON_ATTENDED", "MARK_SUMMON_NOT_ATTENDED", "BULK_SUMMON_ATTENDANCE", "ADVANCE_SUMMON_ATTEMPT", "CONCLUDE_3RD_ATTEMPT") and active_barangay:
+        elif act in ("MARK_SUMMON_ATTENDED", "MARK_SUMMON_NOT_ATTENDED", "BULK_SUMMON_ATTENDANCE", "ADVANCE_SUMMON_ATTEMPT", "CONCLUDE_3RD_ATTEMPT", "DASH_RESCHEDULE_PATAWAG") and active_barangay:
             from governance.kp3_actions import handle_kp3
             action_notice = handle_kp3(request, active_barangay, actor_name, actor_role)
+            if isinstance(action_notice, HttpResponse):
+                return action_notice
         elif False:
             from blotter.models import LuponSummonNotice
             target_st = "NOT_ATTENDED" if (act == "MARK_SUMMON_NOT_ATTENDED" or request.POST.get("attendance_status") == "NOT_ATTENDED") else "ATTENDED"
