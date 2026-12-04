@@ -536,7 +536,7 @@
             <table id="b04SummonTbl" style="margin-top:12px;"><thead><tr><th>Case No. &amp; Date</th><th>Parties &amp; Hearing Schedule</th><th>Summoned Participants &amp; Receipt Status</th><th>Stage &amp; Action</th><th>Attachment</th></tr></thead><tbody>{% for b in blotter_cases %}{% if b.stage == "SUMMONS_ISSUED" and b.current_attempt_number == 1 and not b.is_reschedule_unlocked %}{% include "governance/partials/kp3_04b_row.html" %}{% endif %}{% endfor %}</tbody></table><script>(function(){
   var inp=document.getElementById("b04SearchCase");
   if(inp){inp.addEventListener("input",function(){var q=this.value.toLowerCase().trim();document.querySelectorAll("#b04SummonTbl tbody tr").forEach(function(r){r.style.display=(!q||r.innerText.toLowerCase().indexOf(q)!==-1)?"":"none";});});}
-  function syncB04Cnt(){var rows=document.querySelectorAll("#b04SummonTbl tbody tr");var cb=document.getElementById("b04CntB");if(cb)cb.textContent=(rows.length===1&&rows[0].querySelector("td[colspan]"))?0:rows.length;var rrows=document.querySelectorAll("#b04ReschedTbl tbody tr");var cr=document.getElementById("b04CntR");if(cr)cr.textContent=(rrows.length===1&&rrows[0].querySelector("td[colspan]"))?0:rrows.length;document.querySelectorAll("details[data-b04-summons]").forEach(function(d){try{if(sessionStorage.getItem("b04_det_"+d.dataset.b04Summons)==="1")d.open=true;}catch(e){}});}window.addEventListener("load",syncB04Cnt);setTimeout(syncB04Cnt,400);setInterval(syncB04Cnt,800);
+  function syncB04Cnt(){var rows=document.querySelectorAll("#b04SummonTbl tbody tr");var cb=document.getElementById("b04CntB");if(cb)cb.textContent=(rows.length===1&&rows[0].querySelector("td[colspan]"))?0:rows.length;var rrows=document.querySelectorAll("#b04ReschedTbl tbody tr");var cr=document.getElementById("b04CntR");if(cr)cr.textContent=(rrows.length===1&&rrows[0].querySelector("td[colspan]"))?0:rrows.length;document.querySelectorAll("details[data-b04-summons]").forEach(function(d){try{if(sessionStorage.getItem("b04_det_"+d.dataset.b04Summons)==="1")d.open=true;}catch(e){}});}window.addEventListener("load",syncB04Cnt);setTimeout(syncB04Cnt,400);
   syncB04Cnt();
   document.addEventListener("DOMContentLoaded",syncB04Cnt);
 })();</script>
@@ -1494,8 +1494,11 @@ function checkWkUserAvail(val) {
 </script>
 {% include "governance/_icn_modals.html" %}
 <script>(function(){
+  window.__lastUserInteraction=0;['pointerdown','keydown','change','input'].forEach(function(ev){document.addEventListener(ev,function(){window.__lastUserInteraction=Date.now();},true);});
   async function liveSyncDash(){
     if(document.hidden) return;
+    if(Date.now()-(window.__lastUserInteraction||0)<15000) return;
+    if(document.querySelector('details[data-b04-summons][open]')||document.querySelector('input[name=summon_ids]:checked')) return;
     var ae=document.activeElement;
     if(ae && (ae.tagName==='INPUT'||ae.tagName==='TEXTAREA'||ae.tagName==='SELECT')) return;
     if(document.querySelectorAll('.pend-chk:checked').length>0) return;if(document.getElementById('xl201Table')){var _xv=[document.getElementById('xlSearch')?.value,document.getElementById('xlPurok')?.value,document.getElementById('xlSex')?.value,document.getElementById('xlVoter')?.value,document.getElementById('xlClass')?.value].some(Boolean);if(_xv||window.__xl201Applied)return;}
@@ -1512,7 +1515,7 @@ function checkWkUserAvail(val) {
     }catch(e){}
   }
   setInterval(liveSyncDash,6000);
-  window.addEventListener('focus',liveSyncDash);
+
 })();</script>
 <style>details.side-grp>summary.side-group span:last-child{transition:transform .18s ease;color:#fbbf24}details.side-grp[open]>summary.side-group span:last-child{transform:rotate(180deg)}</style>
 <script>(function(){var sb=document.getElementById('bioasOffSidebar');if(!sb)return;var ds=sb.querySelectorAll('details');for(var i=0;i<ds.length;i++){(function(d,idx){var k='bioas_sb_open_'+idx;if(d.querySelector('a.active')||localStorage.getItem(k)==='1'){d.open=true;localStorage.setItem(k,'1');}d.addEventListener('toggle',function(){localStorage.setItem(k,d.open?'1':'0');});})(ds[i],i);}var y=sessionStorage.getItem('bioas_sb_y');if(y)sb.scrollTop=parseInt(y,10);sb.addEventListener('scroll',function(){sessionStorage.setItem('bioas_sb_y',sb.scrollTop);});})();</script>
