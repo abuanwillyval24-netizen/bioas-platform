@@ -333,6 +333,23 @@ class BlotterCase(models.Model):
         mx = self.summons.aggregate(models.Max("attempt_number")).get("attempt_number__max") or 1
         return min(max(int(mx), 1), 3)
 
+    @property
+    def active_summons(self):
+        return self.summons.filter(attempt_number=self.current_attempt_number)
+
+    @property
+    def is_reschedule_unlocked(self):
+        cur = self.current_attempt_number
+        if cur >= 3 or not self.summons.exists():
+            return False
+        return self.hearing_logs.filter(attempt_number=cur, outcome="RESUMMON_NEXT").exists()
+
+    @property
+    def next_attempt_number(self):
+        if not self.summons.exists():
+            return 1
+        return min(self.current_attempt_number + 1, 3)
+
     def __str__(self):
         return self.masked_title
 
@@ -347,6 +364,8 @@ class LuponSummonNotice(models.Model):
     hearing_date = models.DateField()
     hearing_time = models.TimeField()
     attempt_number = models.PositiveSmallIntegerField(default=1)
+    round_label = models.CharField(max_length=80, blank=True)
+    reschedule_reason = models.CharField(max_length=255, blank=True)
     venue = models.CharField(max_length=150, default="Barangay Lupon Session Hall")
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="ISSUED_UNREAD")
     acknowledged_at = models.DateTimeField(null=True, blank=True)

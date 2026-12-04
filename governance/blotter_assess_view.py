@@ -340,7 +340,11 @@ def blotter_assess_page(request, blotter_id):
             SystemAuditLog.objects.create(barangay=brgy, action_type="BLOTTER_RETURNED_FRONTDESK", actor_name=actor_name, actor_role=actor_role, reference_code=bc.case_number, details=f"Returned {bc.case_number} to Front-Desk for further intake verification. {notes}".strip())
             request.session["bioas_blotter_assess_notice"] = f"Case {bc.case_number} returned to Front-Desk Intake queue."
             return redirect(request.get_full_path())
-        elif act == "ISSUE_KP_ESUMMON":
+        elif act in ("TRIGGER_KP_RESCHEDULE", "ISSUE_KP_ESUMMON", "ISSUE_KP_CFA"):
+            from governance.kp_reschedule_flow import handle_kp_reschedule_and_cfa
+            if handle_kp_reschedule_and_cfa(request, bc, brgy, actor_name, actor_role, is_decision_official, is_endorsed_next_tier):
+                return redirect(request.get_full_path())
+        elif False:
             if not is_decision_official:
                 request.session["bioas_blotter_assess_err"] = "Decision Authority Required: Only Punong Barangay, Peace & Order Councilor, or Lupon Member can issue KP Form No. 9 e-Summon & Official BLT."
                 return redirect(request.get_full_path())
