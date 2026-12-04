@@ -483,10 +483,28 @@ def command_dashboard(request):
                 clr_txt = "CLEARED" if not bc_u.blocks_clearance else "BLOCKED"
                 SystemAuditLog.objects.create(barangay=active_barangay, action_type="BLOTTER_STAGE_UPDATED", actor_name=actor_name, actor_role=actor_role, reference_code=bc_u.case_number, details=f"Updated {bc_u.case_number} to {bc_u.get_stage_display()} -> {clr_txt}.")
                 action_notice = f"Updated {bc_u.case_number} to {bc_u.get_stage_display()} ({clr_txt})."
-        elif act == "MARK_SUMMON_ATTENDED" and active_barangay:
+        elif act in ("MARK_SUMMON_ATTENDED", "MARK_SUMMON_NOT_ATTENDED", "BULK_SUMMON_ATTENDANCE") and active_barangay:
             from blotter.models import LuponSummonNotice
-            sm_u = LuponSummonNotice.objects.filter(barangay=active_barangay, id=request.POST.get("summon_id")).first()
-            if sm_u: sm_u.status = "ATTENDED"; sm_u.save(); action_notice = f"Recorded attendance for {sm_u.recipient_citizen.full_name} ({sm_u.summon_code})."
+            target_st = "NOT_ATTENDED" if (act == "MARK_SUMMON_NOT_ATTENDED" or request.POST.get("attendance_status") == "NOT_ATTENDED") else "ATTENDED"
+            sm_ids = request.POST.getlist("summon_ids") or ([request.POST.get("summon_id")] if request.POST.get("summon_id") else [])
+            sm_ls = list(LuponSummonNotice.objects.select_related("blotter_case", "recipient_citizen").filter(barangay=active_barangay, id__in=sm_ids))
+            if not sm_ls:
+                action_notice = "Please select at least one summoned participant before recording attendance."
+            else:
+                st_label = "NOT ATTENDED (No-Show)" if target_st == "NOT_ATTENDED" else "ATTENDED"
+                ts_str = timezone.localtime(timezone.now()).strftime("%y-%m-%d %H:%M")
+                by_case = {}
+                for sm_u in sm_ls:
+                    sm_u.status = target_st
+                    sm_u.save()
+                    SystemAuditLog.objects.create(barangay=active_barangay, action_type=f"SUMMON_{target_st}", actor_name=actor_name, actor_role=actor_role, reference_code=sm_u.blotter_case.case_number, details=f"Summon {sm_u.summon_code} ({sm_u.recipient_citizen.full_name} - {sm_u.get_party_role_display()}) marked {st_label} by {actor_name}.")
+                    by_case.setdefault(sm_u.blotter_case, []).append(f"{sm_u.recipient_citizen.full_name} [{sm_u.get_party_role_display()}]")
+                for bc_att, p_names in by_case.items():
+                    flag_note = " - [No-Show Logged: Re-Summon or CFA Review Required]" if target_st == "NOT_ATTENDED" else ""
+                    log_line = f"\n[Hearing Roll-Call {ts_str}] {st_label}: {', '.join(p_names)} (Logged by {actor_name}){flag_note}"
+                    bc_att.narrative_summary = (bc_att.narrative_summary or "") + log_line
+                    bc_att.save(update_fields=["narrative_summary", "updated_at"])
+                action_notice = f"Recorded {st_label} for {len(sm_ls)} participant(s) and logged to Hearing Record & Audit Trail."
         elif act == "ISSUE_LUPON_ESUMMON" and active_barangay:
             import secrets
             from blotter.models import LuponSummonNotice

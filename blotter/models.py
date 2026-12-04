@@ -333,7 +333,7 @@ class BlotterCase(models.Model):
 
 
 class LuponSummonNotice(models.Model):
-    STATUS_CHOICES = [("ISSUED_UNREAD", "Issued (Pending Citizen Receipt)"), ("ACKNOWLEDGED", "Digitally Acknowledged by Citizen"), ("ATTENDED", "Appeared at Lupon Session")]
+    STATUS_CHOICES = [("ISSUED_UNREAD", "Issued (Pending Citizen Receipt)"), ("ACKNOWLEDGED", "Digitally Acknowledged by Citizen"), ("ATTENDED", "Appeared at Lupon Session"), ("NOT_ATTENDED", "Did Not Appear / Absent (No-Show)")]
     barangay = models.ForeignKey(BarangayTenant, on_delete=models.CASCADE, related_name="lupon_summons")
     blotter_case = models.ForeignKey(BlotterCase, on_delete=models.CASCADE, related_name="summons")
     recipient_citizen = models.ForeignKey(CitizenProfile, on_delete=models.CASCADE, related_name="received_summons")
