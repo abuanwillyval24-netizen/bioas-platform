@@ -70,4 +70,4 @@ def render_kp9_summon_pdf(bc):
     d.line([(ML,y),(W-MR,y)],fill='#111111',width=3); y += 14; d.text((W//2,y),"OFFICER'S RETURN / SERVICE LOG",fill='#111111',font=fb_b,anchor='mt'); y += 32; d.line([(ML,y),(W-MR,y)],fill='#111111',width=2); y += 18
     d.text((ML,y),'Served upon Respondent/s via BIOAS Verified e-Summon Portal & Personal Service:',fill='#111111',font=fb); y += 30
     for idx_a,(nm,st) in enumerate(all_rows[:8],1): d.text((ML+16,y),f'{idx_a}. {nm} — Status: {st}',fill='#111111',font=fb); y += 28
-    buf = io.BytesIO(); pg.save(buf,format='PDF',resolution=200.0); return buf.getvalue()
+    buf = io.BytesIO(); pg_opt = pg.convert('P', palette=Image.ADAPTIVE, colors=64); pg.close(); pg_opt.save(buf,format='PDF',resolution=150.0); pg_opt.close(); return buf.getvalue()
