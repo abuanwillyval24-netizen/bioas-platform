@@ -12,7 +12,12 @@ def handle_kp3(request, active_barangay, actor_name, actor_role):
         from blotter.models import BlotterInternalAnnex
         bid = request.POST.get('blotter_id', '').strip()
         reason = request.POST.get('reschedule_reason', '').strip()
-        bc = BlotterCase.objects.filter(id=bid, barangay=active_barangay).first() if bid.isdigit() else None
+        from django.db import transaction
+        with transaction.atomic():
+            bc = BlotterCase.objects.select_for_update().filter(id=bid, barangay=active_barangay).first() if bid.isdigit() else None
+            if bc and LuponHearingAttemptLog.objects.filter(blotter_case=bc, attempt_number=bc.current_attempt_number, outcome='RESUMMON_NEXT').exists():
+                messages.warning(request, f'{bc.case_number} Attempt #{bc.current_attempt_number} was already returned/rescheduled by another facilitator.')
+                return redirect(f'{request.path}?kp_tab=R')
         if not bc:
             messages.error(request, 'Blotter case not found for rescheduling.')
             return redirect(request.get_full_path())
