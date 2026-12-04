@@ -44,9 +44,25 @@ def handle_kp3(request, active_barangay, actor_name, actor_role):
         messages.success(request, f'{bc.case_number} moved to 04B-2. Rescheduled & Card 2B unlocked{merged_note}.')
         from urllib.parse import urlencode; qs=urlencode({'kp_tab':'R','kp_ack':'1','ack_case':bc.case_number,'ack_att':cur,'ack_file':up_file.name if up_file else ''}); return redirect(f'{request.path}?{qs}')
     if act in ('MARK_SUMMON_ATTENDED','MARK_SUMMON_NOT_ATTENDED','BULK_SUMMON_ATTENDANCE'):
+        from django.utils import timezone
         stag = request.POST.get("single_summon_tag", "").strip()
         if ":" in stag and stag.split(":",1)[0].isdigit():
-            LuponSummonNotice.objects.filter(id=int(stag.split(":",1)[0]), barangay=brgy).update(status=stag.split(":",1)[1])
+            sid_s, st_s = stag.split(":", 1)
+            sm_one = LuponSummonNotice.objects.select_related('blotter_case', 'recipient_citizen').filter(id=int(sid_s), barangay=brgy).first()
+            if sm_one:
+                ind_r = request.POST.get(f'remark_{sm_one.id}', '').strip()[:180]
+                sm_one.status = st_s
+                if ind_r: sm_one.citizen_note = ind_r if ind_r.startswith('[Try #') else f'[Try #{sm_one.attempt_number}] {ind_r}'[:200]
+                sm_one.save()
+                bc_obj, att_no = sm_one.blotter_case, sm_one.attempt_number
+                all_sm = list(bc_obj.summons.select_related('recipient_citizen').filter(attempt_number=att_no))
+                for x in all_sm:
+                    xr = request.POST.get(f'remark_{x.id}', '').strip()[:180]
+                    if xr and xr != (x.citizen_note or ''): x.citizen_note = xr if xr.startswith('[Try #') else f'[Try #{att_no}] {xr}'[:200]; x.save(update_fields=['citizen_note'])
+                roll = '; '.join(f'{x.recipient_citizen.full_name} ({x.get_party_role_display()}): {x.get_status_display()}' + (f' [{x.citizen_note}]' if x.citizen_note else '') for x in all_sm)
+                ts_now = timezone.localtime().strftime('%Y-%m-%d %I:%M %p')
+                bc_obj.narrative_summary = (bc_obj.narrative_summary or '') + f'\n\n[KP Patawag Attempt #{att_no} Attendance Roll Call - {ts_now} by {actor_name}]: {roll}'
+                bc_obj.save(update_fields=['narrative_summary', 'updated_at'])
             return redirect(request.get_full_path())
         st = 'NOT_ATTENDED' if act=='MARK_SUMMON_NOT_ATTENDED' else ('ATTENDED' if act=='MARK_SUMMON_ATTENDED' else request.POST.get('attendance_status','ATTENDED'))
         st = st if st in VALID_ATT else 'ATTENDED'
@@ -54,10 +70,24 @@ def handle_kp3(request, active_barangay, actor_name, actor_role):
         ids = request.POST.getlist('summon_ids') or ([request.POST.get('summon_id')] if request.POST.get('summon_id') else [])
         ls = list(LuponSummonNotice.objects.select_related('blotter_case','recipient_citizen').filter(barangay=active_barangay, id__in=ids))
         if not ls: return 'Select at least one participant first.'
+        cases_seen = {}
         for s in ls:
             s.status = st
-            if note: s.citizen_note = f'[Try #{s.attempt_number}] {note}'[:200]
+            ind_r = request.POST.get(f'remark_{s.id}', '').strip()[:180]
+            chosen_r = ind_r or note
+            if chosen_r: s.citizen_note = chosen_r if chosen_r.startswith('[Try #') else f'[Try #{s.attempt_number}] {chosen_r}'[:200]
             s.save()
+            cases_seen[s.blotter_case_id] = (s.blotter_case, s.attempt_number)
+        ts_now = timezone.localtime().strftime('%Y-%m-%d %I:%M %p')
+        for bc_obj, att_no in cases_seen.values():
+            all_sm = list(bc_obj.summons.select_related('recipient_citizen').filter(attempt_number=att_no))
+            for x in all_sm:
+                xr = request.POST.get(f'remark_{x.id}', '').strip()[:180]
+                if xr and xr != (x.citizen_note or ''): x.citizen_note = xr if xr.startswith('[Try #') else f'[Try #{att_no}] {xr}'[:200]; x.save(update_fields=['citizen_note'])
+            roll = '; '.join(f'{x.recipient_citizen.full_name} ({x.get_party_role_display()}): {x.get_status_display()}' + (f' [{x.citizen_note}]' if x.citizen_note else '') for x in all_sm)
+            remark_txt = f' | General Remarks: {note}' if note else ''
+            bc_obj.narrative_summary = (bc_obj.narrative_summary or '') + f'\n\n[KP Patawag Attempt #{att_no} Attendance Roll Call - {ts_now} by {actor_name}]: {roll}{remark_txt}'
+            bc_obj.save(update_fields=['narrative_summary', 'updated_at'])
         return f'Recorded {VALID_ATT[st]} for {len(ls)} participant(s).'
     if act == 'ADVANCE_SUMMON_ATTEMPT':
         bc = BlotterCase.objects.filter(barangay=active_barangay, id=request.POST.get('case_id')).first()
