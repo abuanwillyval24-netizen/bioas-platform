@@ -43,7 +43,7 @@ def handle_kp3(request, active_barangay, actor_name, actor_role):
         bc.save(update_fields=['narrative_summary', 'updated_at'])
         SystemAuditLog.objects.create(barangay=active_barangay, actor_name=actor_name, actor_role=actor_role, action_type='KP_PATAWAG_RESCHEDULED', target_reference=bc.case_number, details=f'Attempt #{cur} rescheduled ({reason}){merged_note}. Moved to 04B-2 & unlocked Card 2B.')
         messages.success(request, f'{bc.case_number} moved to 04B-2. Rescheduled & Card 2B unlocked{merged_note}.')
-        return redirect(f'{request.path}?kp_tab=R')
+        from urllib.parse import urlencode; qs=urlencode({'kp_tab':'R','kp_ack':'1','ack_case':bc.case_number,'ack_att':cur,'ack_file':up_file.name if up_file else ''}); return redirect(f'{request.path}?{qs}')
     if act in ('MARK_SUMMON_ATTENDED','MARK_SUMMON_NOT_ATTENDED','BULK_SUMMON_ATTENDANCE'):
         stag = request.POST.get("single_summon_tag", "").strip()
         if ":" in stag and stag.split(":",1)[0].isdigit():
