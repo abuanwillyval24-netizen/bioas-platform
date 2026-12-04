@@ -5,6 +5,40 @@ from governance.models import SystemAuditLog
 VALID_ATT = {'ATTENDED':'Attended (In Person)','NOT_ATTENDED_BUSY':'Busy / Unexcused','NOT_ATTENDED_EXCUSED':'Valid Excuse','REPRESENTATIVE_SENT':'Representative Sent (Sec. 415 Invalid)','NOT_ATTENDED':'No-Show'}
 def handle_kp3(request, active_barangay, actor_name, actor_role):
     act = request.POST.get('action','')
+    if act == 'DASH_RESCHEDULE_PATAWAG':
+        from django.shortcuts import redirect
+        from django.contrib import messages
+        from django.utils import timezone
+        from blotter.models import BlotterInternalAnnex
+        bid = request.POST.get('blotter_id', '').strip()
+        reason = request.POST.get('reschedule_reason', '').strip()
+        bc = BlotterCase.objects.filter(id=bid, barangay=active_barangay).first() if bid.isdigit() else None
+        if not bc:
+            messages.error(request, 'Blotter case not found for rescheduling.')
+            return redirect(request.get_full_path())
+        if not reason:
+            messages.error(request, 'Please provide a reason for rescheduling the Patawag.')
+            return redirect(request.get_full_path())
+        cur = bc.current_attempt_number
+        if cur >= 3:
+            messages.warning(request, f'{bc.case_number} reached Attempt 3 of 3. Issue CFA in workspace.')
+            return redirect(request.get_full_path())
+        latest_s = bc.summons.filter(attempt_number=cur).order_by('-id').first()
+        LuponHearingAttemptLog.objects.create(barangay=active_barangay, blotter_case=bc, attempt_number=cur, hearing_date=latest_s.hearing_date if latest_s else None, hearing_time=latest_s.hearing_time if latest_s else None, venue=latest_s.venue if latest_s else 'Barangay Lupon Session Hall', roll_call_summary=f'Attempt #{cur} Rescheduled from Dashboard by {actor_name}: {reason}', outcome='RESUMMON_NEXT', remarks=reason[:255], logged_by=actor_name)
+        bc.summons.filter(attempt_number=cur).update(reschedule_reason=reason[:255])
+        up_file = request.FILES.get('reschedule_proof_file')
+        merged_note = ''
+        if up_file:
+            raw_bytes = up_file.read()
+            up_file.seek(0)
+            BlotterInternalAnnex.objects.create(blotter_case=bc, title=f'KP Form No. 9 Reschedule Proof (Attempt #{cur}) - {up_file.name}'[:160], file=up_file, file_data=raw_bytes, content_type=getattr(up_file, 'content_type', '') or 'application/octet-stream', uploaded_by=actor_name)
+            merged_note = f' | Attachment {up_file.name} merged into Card 3 Official Formal Blotter Document'
+        ts = timezone.localtime().strftime('%Y-%m-%d %I:%M %p')
+        bc.narrative_summary = (bc.narrative_summary or '') + f'\n\n[KP Patawag Attempt #{cur} Rescheduled - {ts} by {actor_name}]: {reason}' + (f' (Merged Attachment: {up_file.name})' if up_file else '')
+        bc.save(update_fields=['narrative_summary', 'updated_at'])
+        SystemAuditLog.objects.create(barangay=active_barangay, actor_name=actor_name, actor_role=actor_role, action_type='KP_PATAWAG_RESCHEDULED', target_reference=bc.case_number, details=f'Attempt #{cur} rescheduled ({reason}){merged_note}. Moved to 04B-2 & unlocked Card 2B.')
+        messages.success(request, f'{bc.case_number} moved to 04B-2. Rescheduled & Card 2B unlocked{merged_note}.')
+        return redirect(f'{request.path}?kp_tab=R')
     if act in ('MARK_SUMMON_ATTENDED','MARK_SUMMON_NOT_ATTENDED','BULK_SUMMON_ATTENDANCE'):
         stag = request.POST.get("single_summon_tag", "").strip()
         if ":" in stag and stag.split(":",1)[0].isdigit():
