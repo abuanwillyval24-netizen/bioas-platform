@@ -636,22 +636,54 @@ def blotter_merged_pdf(request, case_id):
         y = MT + 30
         draw.line([(ML, MT + 20), (W - MR, MT + 20)], fill="#111111", width=2)
 
+    def _measure_h(txt_blk, f_sz):
+        w_cols = int(round(95 * (19.0 / f_sz)))
+        l_step = int(round(24 * (f_sz / 19.0)))
+        d_step = max(10, int(round(14 * (f_sz / 19.0))))
+        tot_h = 0
+        for ln in txt_blk.splitlines():
+            if set(ln.strip()) == {"-"} and len(ln.strip()) >= 10:
+                tot_h += d_step
+            else:
+                wls = textwrap.wrap(ln, width=w_cols) if ln.strip() else [""]
+                tot_h += len(wls) * l_step
+        return tot_h, w_cols, l_step, d_step
+
+    def _pick_fit(txt_blk, avail_h):
+        for cand in (19, 18, 17, 16, 15):
+            th, wc, ls, ds = _measure_h(txt_blk, cand)
+            if th <= avail_h:
+                return cand, wc, ls, ds
+        _, wc, ls, ds = _measure_h(txt_blk, 15)
+        return 15, wc, ls, ds
+
+    def _render_block(txt_blk, start_avail_h):
+        nonlocal y
+        f_sz, w_cols, l_step, d_step = _pick_fit(txt_blk, start_avail_h)
+        f_reg = _fnt(f_sz, False, True)
+        f_bld = _fnt(f_sz, True, True)
+        for line in txt_blk.splitlines():
+            if set(line.strip()) == {"-"} and len(line.strip()) >= 10:
+                if y + d_step > H - MB:
+                    _next_pg()
+                draw.line([(ML, y + d_step // 2), (W - MR, y + d_step // 2)], fill="#64748b", width=2)
+                y += d_step
+                continue
+            is_s = bool(re.match(r"^(I|II|III|IV|V|VI)\.\s+", line.strip())) or line.strip().startswith("PAGE 2")
+            for wl in (textwrap.wrap(line, width=w_cols) if line.strip() else [""]):
+                if y + l_step + 1 > H - MB:
+                    _next_pg()
+                draw.text((ML, y), wl, fill="#111111", font=(f_bld if is_s else f_reg))
+                y += l_step
+
     raw = bc.formal_blotter_document
     bs = raw.find("DOCKET / INCIDENT")
     btxt = re.sub(r"^=+\s*$", "", (raw[bs:] if bs != -1 else raw), flags=re.M).strip()
-    for line in btxt.splitlines():
-        if set(line.strip()) == {"-"} and len(line.strip()) >= 10:
-            if y + 14 > H - MB:
-                _next_pg()
-            draw.line([(ML, y + 6), (W - MR, y + 6)], fill="#64748b", width=2)
-            y += 14
-            continue
-        is_s = bool(re.match(r"^(I|II|III|IV|V|VI)\.\s+", line.strip()))
-        for wl in (textwrap.wrap(line, width=95) if line.strip() else [""]):
-            if y + 25 > H - MB:
-                _next_pg()
-            draw.text((ML, y), wl, fill="#111111", font=(fm_b if is_s else fm))
-            y += 24
+    parts = [pt.strip() for pt in btxt.split("\f") if pt.strip()]
+    for p_idx, part_txt in enumerate(parts):
+        if p_idx > 0:
+            _next_pg()
+        _render_block(part_txt, (H - MB) - y)
     pages.append(cur)
 
     kb = io.BytesIO()
