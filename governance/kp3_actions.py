@@ -1,6 +1,5 @@
 ﻿from datetime import datetime
 from blotter.models import BlotterCase, LuponSummonNotice, LuponHearingAttemptLog
-from governance.models import SystemAuditLog
 
 VALID_ATT = {'ATTENDED':'Attended (In Person)','NOT_ATTENDED_BUSY':'Busy / Unexcused','NOT_ATTENDED_EXCUSED':'Valid Excuse','REPRESENTATIVE_SENT':'Representative Sent (Sec. 415 Invalid)','NOT_ATTENDED':'No-Show'}
 def handle_kp3(request, active_barangay, actor_name, actor_role):
@@ -41,7 +40,7 @@ def handle_kp3(request, active_barangay, actor_name, actor_role):
         ts = timezone.localtime().strftime('%Y-%m-%d %I:%M %p')
         bc.narrative_summary = (bc.narrative_summary or '') + f'\n\n[KP Patawag Attempt #{cur} Rescheduled - {ts} by {actor_name}]: {reason}' + (f' (Merged Attachment: {up_file.name})' if up_file else '')
         bc.save(update_fields=['narrative_summary', 'updated_at'])
-        SystemAuditLog.objects.create(barangay=active_barangay, actor_name=actor_name, actor_role=actor_role, action_type='KP_PATAWAG_RESCHEDULED', target_reference=bc.case_number, details=f'Attempt #{cur} rescheduled ({reason}){merged_note}. Moved to 04B-2 & unlocked Card 2B.')
+        pass
         messages.success(request, f'{bc.case_number} moved to 04B-2. Rescheduled & Card 2B unlocked{merged_note}.')
         from urllib.parse import urlencode; qs=urlencode({'kp_tab':'R','kp_ack':'1','ack_case':bc.case_number,'ack_att':cur,'ack_file':up_file.name if up_file else ''}); return redirect(f'{request.path}?{qs}')
     if act in ('MARK_SUMMON_ATTENDED','MARK_SUMMON_NOT_ATTENDED','BULK_SUMMON_ATTENDANCE'):

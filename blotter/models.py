@@ -313,6 +313,24 @@ class BlotterCase(models.Model):
             f"   Barangay {brgy_title}, {city_raw}, {prov_raw}",
             "================================================================================",
         ]
+        _hlogs = list(self.hearing_logs.all().order_by("attempt_number", "id"))
+        if _hlogs:
+            out.extend([
+                "",
+                "\f================================================================================",
+                "PAGE 2 — VI. OFFICIAL LUPON HEARING, NON-AVAILABILITY & RESCHEDULE NOTATIONS",
+                "================================================================================",
+            ])
+            for _hl in _hlogs:
+                _hdt = timezone.localtime(_hl.created_at).strftime("%B %d, %Y at %I:%M %p") if getattr(_hl, "created_at", None) else "Recorded"
+                _out_lbl = _hl.get_outcome_display() if hasattr(_hl, "get_outcome_display") else _hl.outcome
+                out.extend([
+                    f"   [NOTATION — ATTEMPT #{_hl.attempt_number}] Outcome: {_out_lbl}",
+                    f"   Logged By  : {_hl.logged_by or officer} on {_hdt}",
+                    f"   Summary    : {_hl.roll_call_summary or 'N/A'}",
+                    f"   Official Note / Reason: {_hl.remarks or 'N/A'}",
+                    "--------------------------------------------------------------------------------",
+                ])
         return "\n".join(out)
 
     @property
