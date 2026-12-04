@@ -6,6 +6,10 @@ VALID_ATT = {'ATTENDED':'Attended (In Person)','NOT_ATTENDED_BUSY':'Busy / Unexc
 def handle_kp3(request, active_barangay, actor_name, actor_role):
     act = request.POST.get('action','')
     if act in ('MARK_SUMMON_ATTENDED','MARK_SUMMON_NOT_ATTENDED','BULK_SUMMON_ATTENDANCE'):
+        stag = request.POST.get("single_summon_tag", "").strip()
+        if ":" in stag and stag.split(":",1)[0].isdigit():
+            LuponSummonNotice.objects.filter(id=int(stag.split(":",1)[0]), barangay=brgy).update(status=stag.split(":",1)[1])
+            return redirect(request.get_full_path())
         st = 'NOT_ATTENDED' if act=='MARK_SUMMON_NOT_ATTENDED' else ('ATTENDED' if act=='MARK_SUMMON_ATTENDED' else request.POST.get('attendance_status','ATTENDED'))
         st = st if st in VALID_ATT else 'ATTENDED'
         note = request.POST.get('attendance_note','').strip()[:180]
