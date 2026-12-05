@@ -169,6 +169,61 @@ window.addEventListener("afterprint", function(){
     </div>
   </div>
 </div>
+<style>
+@keyframes bioasSpinDisc { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+</style>
+<div id="bioasPdfLoadingOverlay" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,.72);backdrop-filter:blur(2px);z-index:99999;align-items:center;justify-content:center;padding:16px;font-family:system-ui,sans-serif;">
+  <div style="background:#ffffff;border-radius:16px;max-width:380px;width:100%;padding:26px 24px;box-shadow:0 24px 60px rgba(0,0,0,.45);text-align:center;">
+    <div style="width:54px;height:54px;margin:0 auto 14px;border-radius:50%;border:5px solid #e2e8f0;border-top-color:#1e40af;border-right-color:#0f766e;animation:bioasSpinDisc .85s linear infinite;"></div>
+    <div style="font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#1e40af;">Official Document Engine</div>
+    <h3 style="margin:6px 0 4px;font-size:18px;color:#0f172a;">Generating Merged PDF&hellip;</h3>
+    <p style="margin:0 0 14px;font-size:13px;color:#475569;line-height:1.45;">Please wait while your official blotter and attachments are compiled. Do not refresh or click Print again.</p>
+    <div style="width:100%;height:10px;background:#e2e8f0;border-radius:999px;overflow:hidden;">
+      <div id="bioasPdfProgressBar" style="width:8%;height:100%;background:linear-gradient(90deg,#1e40af,#0f766e);border-radius:999px;transition:width .35s ease;"></div>
+    </div>
+    <div id="bioasPdfProgressPct" style="margin-top:6px;font-size:12px;font-weight:700;color:#334155;">8%</div>
+  </div>
+</div>
+<script>
+(function(){
+  var timer = null, pct = 0;
+  function showPdfOverlay(){
+    var ov = document.getElementById("bioasPdfLoadingOverlay");
+    var bar = document.getElementById("bioasPdfProgressBar");
+    var lbl = document.getElementById("bioasPdfProgressPct");
+    if(!ov) return;
+    pct = 10;
+    if(bar) bar.style.width = pct + "%";
+    if(lbl) lbl.textContent = pct + "%";
+    ov.style.display = "flex";
+    clearInterval(timer);
+    timer = setInterval(function(){
+      if(pct < 92){
+        pct += (pct < 50 ? 9 : (pct < 78 ? 4 : 1));
+        if(pct > 92) pct = 92;
+        if(bar) bar.style.width = pct + "%";
+        if(lbl) lbl.textContent = pct + "%";
+      }
+    }, 350);
+  }
+  function hidePdfOverlay(){
+    var ov = document.getElementById("bioasPdfLoadingOverlay");
+    var bar = document.getElementById("bioasPdfProgressBar");
+    var lbl = document.getElementById("bioasPdfProgressPct");
+    clearInterval(timer);
+    if(bar) bar.style.width = "100%";
+    if(lbl) lbl.textContent = "100% ? Opening Print Dialog";
+    setTimeout(function(){ if(ov) ov.style.display = "none"; }, 280);
+  }
+  document.addEventListener("DOMContentLoaded", function(){
+    document.querySelectorAll("button[onclick*='printMergedKp7SameScreen']").forEach(function(btn){
+      new MutationObserver(function(){
+        if(btn.disabled){ showPdfOverlay(); } else { hidePdfOverlay(); }
+      }).observe(btn, { attributes: true, attributeFilter: ["disabled"] });
+    });
+  });
+})();
+</script>
 <script>
 function printMergedKp7SameScreen(btn){
   var f = document.getElementById("kpMergedPdfFrame");
