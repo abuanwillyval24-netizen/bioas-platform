@@ -4,6 +4,31 @@ from blotter.models import BlotterCase, LuponSummonNotice, LuponHearingAttemptLo
 VALID_ATT = {'ATTENDED':'Attended (In Person)','NOT_ATTENDED_BUSY':'Busy / Unexcused','NOT_ATTENDED_EXCUSED':'Valid Excuse','REPRESENTATIVE_SENT':'Representative Sent (Sec. 415 Invalid)','NOT_ATTENDED':'No-Show'}
 def handle_kp3(request, active_barangay, actor_name, actor_role):
     act = request.POST.get('action','')
+    if act == 'DASH_RELEASE_HIGHER_COURT':
+        from django.shortcuts import redirect
+        from django.contrib import messages
+        from django.utils import timezone
+        from blotter.models import BlotterInternalAnnex
+        bid=request.POST.get('blotter_id','').strip()
+        reason=request.POST.get('release_reason','').strip()
+        bc=BlotterCase.objects.filter(id=bid,barangay=active_barangay).first() if bid.isdigit() else None
+        if not bc or not reason:
+            messages.error(request,'Case or release reason missing.')
+            return redirect(request.get_full_path())
+        cur=bc.current_attempt_number
+        ls=bc.summons.filter(attempt_number=cur).order_by('-id').first()
+        LuponHearingAttemptLog.objects.create(barangay=active_barangay,blotter_case=bc,attempt_number=cur,hearing_date=ls.hearing_date if ls else None,hearing_time=ls.hearing_time if ls else None,venue=ls.venue if ls else 'Barangay Lupon Session Hall',roll_call_summary=f'Released to Higher Court (CFA Issued) at Attempt #{cur} by {actor_name}: {reason}',outcome='CFA_ISSUED',remarks=reason[:255],logged_by=actor_name)
+        uf=request.FILES.get('release_proof_file')
+        if uf:
+            rb=uf.read(); uf.seek(0)
+            BlotterInternalAnnex.objects.create(blotter_case=bc,title=f'CFA Release Endorsement - {uf.name}'[:160],file=uf,file_data=rb,content_type=getattr(uf,'content_type','') or 'application/octet-stream',uploaded_by=actor_name)
+        ts=timezone.localtime().strftime('%Y-%m-%d %I:%M %p')
+        bc.stage='CFA_ISSUED'
+        if hasattr(bc,'is_clearance_hold'): bc.is_clearance_hold=False
+        bc.narrative_summary=(bc.narrative_summary or '')+f'\n\n[Released to Higher Court / CFA Issued - {ts} by {actor_name}]: {reason}'
+        bc.save()
+        messages.success(request,f'{bc.case_number} released to Higher Court (CFA Issued) and locked in 04E. Protected Archive Vault.')
+        return redirect(f'{request.path}?kp_tab=E')
     if act == 'DASH_RESCHEDULE_PATAWAG':
         from django.shortcuts import redirect
         from django.contrib import messages
