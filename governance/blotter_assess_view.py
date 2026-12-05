@@ -373,6 +373,16 @@ def blotter_assess_page(request, blotter_id):
             if not h_date or not h_time:
                 request.session['bioas_blotter_assess_err'] = 'Please set both Hearing Date and Hearing Time before issuing KP Form No. 9 e-Summons.'
                 return redirect(request.get_full_path())
+            from datetime import datetime as _dt
+            _now_loc = timezone.localtime()
+            try:
+                _hd = _dt.strptime(h_date, '%Y-%m-%d').date()
+                _ht = _dt.strptime(h_time[:5], '%H:%M').time()
+                if _hd < _now_loc.date() or (_hd == _now_loc.date() and _ht < _now_loc.time().replace(second=0, microsecond=0)):
+                    request.session['bioas_blotter_assess_err'] = f'Invalid Schedule - Cannot set a hearing time ({h_time}) in the past for today ({_now_loc.strftime("%b %d, %Y %I:%M %p")}).'
+                    return redirect(request.get_full_path())
+            except ValueError:
+                pass
             created_cnt = 0
             for item in raw_targets:
                 if ':' not in item:
