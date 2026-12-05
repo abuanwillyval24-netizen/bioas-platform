@@ -429,8 +429,15 @@ class BarangayStaffProfile(models.Model):
             self.allowed_modules = list(self.ROLE_DEFAULT_MODULES.get(self.role, ["OVERVIEW", "POLICY"]))
         super().save(*args, **kwargs)
         if not self.official_code:
-            b_code = (getattr(self.barangay, "tenant_code", None) or getattr(self.barangay, "code", None) or self.jurisdiction_level)
-            self.official_code = f"OFF-{b_code}-{timezone.now().year}-{self.id:04d}"
+            import secrets
+            prefix = 'SUP' if self.jurisdiction_level in ('LGU_CITY', 'PROVINCE', 'DILG') else 'OFF'
+            scope_tag = self.dilg_scope if (self.jurisdiction_level == 'DILG' and self.dilg_scope != 'NONE') else (getattr(self.barangay, 'tenant_code', None) or getattr(self.assigned_city, 'psgc_code', None) or getattr(self.assigned_province, 'psgc_code', None) or self.jurisdiction_level)
+            role_tag = self.role[:6].upper()
+            while True:
+                cand = f'{prefix}-{scope_tag}-{role_tag}-{secrets.token_hex(3).upper()}'
+                if not type(self).objects.filter(official_code=cand).exists():
+                    self.official_code = cand
+                    break
             type(self).objects.filter(pk=self.pk).update(official_code=self.official_code)
 
     def __str__(self):
