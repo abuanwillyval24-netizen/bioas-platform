@@ -23,7 +23,7 @@ from django.core.mail import send_mail
 from django.conf import settings as _djs
 from citizens.models import CitizenProfile
 from blotter.models import BlotterCase, LuponSummonNotice, LuponHearingAttemptLog, BlotterInternalAnnex
-from governance.models import BarangayStaffProfile, SystemAuditLog
+from governance.models import BarangayStaffProfile
 ROUND_NAMES = {1:'1st Summon (Initial Patawag)',2:'2nd Summon (Rescheduled Patawag)',3:'3rd & Final Summon (Final Patawag)'}
 def handle_kp_reschedule_and_cfa(request, bc, brgy, actor_name, actor_role, is_decision_official, is_endorsed_next_tier):
     act = request.POST.get('assess_action','')
