@@ -312,8 +312,19 @@ def blotter_assess_page(request, blotter_id):
                     _nxt = CitizenProfile.objects.filter(barangay=brgy, citizen_qr_id=_cur_qrs[0], is_archived=False).first()
                     if _nxt: bc.respondent_citizen = _nxt; bc.respondent_name = _nxt.full_name
             bc.save()
-            SystemAuditLog.objects.create(barangay=brgy, action_type="BLOTTER_RESPONDENT_DELISTED_PRIVACY", actor_name=actor_name, actor_role=actor_role, reference_code=bc.case_number, details=f"Data Privacy Rectification: Delisted {del_name} ({del_qr}) from {bc.case_number} with zero blotter record retained.")
-            request.session["bioas_blotter_assess_notice"] = f"Data Privacy Rectification: Delisted {del_name} ({del_qr}) from {bc.case_number}. Zero blotter record remains on their 201 profile."
+            import secrets as _sec
+            wt_cat = request.POST.get("wrong_tag_category", "").strip() or "Wrong Tagging Rectification"
+            wt_notes = request.POST.get("wrong_tag_notes", "").strip()
+            if not wt_notes:
+                request.session["bioas_blotter_assess_notice"] = "Action Blocked: Please complete the Incident Documentation pop-up explaining the wrong tagging before delisting."
+                return redirect(request.get_full_path())
+            yr = timezone.now().year
+            inc_no = f"INC-{yr}-{_sec.randbelow(9000)+1000}"
+            while BlotterCase.objects.filter(case_number=inc_no).exists():
+                inc_no = f"INC-{yr}-{_sec.randbelow(9000)+1000}-{_sec.token_hex(1).upper()}"
+            BlotterCase.objects.create(barangay=brgy, case_number=inc_no, category="POLICE_BLOTTER", is_vawc_confidential=False, complainant_name=f"Barangay Desk Audit ({actor_name})", respondent_citizen=None, respondent_name=f"Wrong-Tagging Documentation ({bc.case_number})", incident_date=timezone.localdate(), incident_location=bc.incident_location or "Barangay Hall / Desk", narrative_summary=f"[AUTO-GENERATED WRONG-TAGGING INCIDENT - Source Case {bc.case_number}]\nCategory - {wt_cat}\nDelisted Party - {del_name} ({del_qr}) removed with zero blotter record or clearance hold retained on 201 profile.\nDocumentation Notes - {wt_notes}", stage="ASSESSING", blocks_clearance=False, presiding_officer=actor_name)
+            SystemAuditLog.objects.create(barangay=brgy, action_type="BLOTTER_RESPONDENT_DELISTED_PRIVACY", actor_name=actor_name, actor_role=actor_role, reference_code=inc_no, details=f"Created Incident {inc_no} ({wt_cat}) and Delisted {del_name} ({del_qr}) from {bc.case_number} with zero blotter record retained. Notes - {wt_notes}")
+            request.session["bioas_blotter_assess_notice"] = f"Incident {inc_no} created for Wrong-Tagging Documentation ({wt_cat}) and {del_name} ({del_qr}) delisted from {bc.case_number} with zero blotter record retained."
             return redirect(request.get_full_path())
         elif act == "UPLOAD_SIGNED_SUMMON":
             f_up = request.FILES.get("signed_summon_file")
