@@ -473,7 +473,28 @@ def blotter_assess_page(request, blotter_id):
     staff_lupon = [s for s in _active_staff if s.role == 'LUPON']
     staff_secretaries = [s for s in _active_staff if s.role in ('SECRETARY', 'ASST_SECRETARY')]
     staff_chief_tanod = [s for s in _active_staff if s.role == 'HEPE']
+    _all_sm = list(bc.summons.select_related("recipient_citizen").order_by("attempt_number", "id"))
+    _att_nums = sorted({s.attempt_number for s in _all_sm}) or [1]
+    summon_matrix_cols = []
+    for _an in _att_nums:
+        _samp = next((s for s in _all_sm if s.attempt_number == _an), None)
+        _lbl = (_samp.round_label if (_samp and _samp.round_label) else ("1st Summon" if _an == 1 else f"Reschedule #{_an - 1} (Attempt {_an})"))
+        summon_matrix_cols.append({"num": _an, "label": _lbl, "reason": (_samp.reschedule_reason if _samp else "")})
+    _party_map = {}
+    for s in _all_sm:
+        _pid = s.recipient_citizen_id or s.id
+        if _pid not in _party_map:
+            _party_map[_pid] = {"name": s.recipient_citizen.full_name if s.recipient_citizen else "Citizen", "role": s.get_party_role_display(), "by_att": {}}
+        _party_map[_pid]["by_att"][s.attempt_number] = s
+    summon_matrix_rows = []
+    for _p in _party_map.values():
+        _cells = []
+        for _c in summon_matrix_cols:
+            _s = _p["by_att"].get(_c["num"])
+            _cells.append({"date": _s.hearing_date.strftime("%b %d, %Y") if (_s and _s.hearing_date) else "—", "time": _s.hearing_time.strftime("%I:%M %p") if (_s and _s.hearing_time) else "", "code": f"SUM-{bc.case_number}" if _s else "", "status": _s.get_status_display() if _s else "Not Issued", "reason": (_s.reschedule_reason if _s else "")})
+        summon_matrix_rows.append({"name": _p["name"], "role": _p["role"], "cells": _cells})
     return render(request, "governance/blotter_assess.html", {
+        "summon_matrix_cols": summon_matrix_cols, "summon_matrix_rows": summon_matrix_rows,
         "staff_captains": staff_captains, "staff_councilors": staff_councilors, "staff_lupon": staff_lupon, "staff_secretaries": staff_secretaries, "staff_chief_tanod": staff_chief_tanod,
         "city_logo_url": city_logo_url, "brgy_logo_url": brgy_logo_url, "lgu_prov_name": lgu_prov_name, "lgu_city_name": lgu_city_name,
         "bc": bc, "brgy": brgy, "actor_name": actor_name, "actor_role": actor_role, "is_decision_official": is_decision_official, "is_front_desk": is_front_desk, "is_endorsed_next_tier": is_endorsed_next_tier,
