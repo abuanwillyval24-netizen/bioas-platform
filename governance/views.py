@@ -2356,3 +2356,22 @@ def public_anonymous_report(request):
         "created_code": created_code, "lookup_rep": lookup_rep, "fb_notice": fb_notice, "error": error,
     })
 
+
+
+from django.views.decorators.http import require_POST
+
+@require_POST
+def update_staff_avatar(request):
+    if not request.user.is_authenticated:
+        return JsonResponse({"ok": False, "error": "Not authenticated"}, status=403)
+    prof = getattr(request.user, "staff_profile", None)
+    if not prof:
+        return JsonResponse({"ok": False, "error": "No staff profile linked to this account."}, status=400)
+    f = request.FILES.get("avatar")
+    if not f:
+        return JsonResponse({"ok": False, "error": "No image file selected."}, status=400)
+    if f.size > 5 * 1024 * 1024:
+        return JsonResponse({"ok": False, "error": "Max file size is 5MB."}, status=400)
+    prof.avatar = f
+    prof.save(update_fields=["avatar"])
+    return JsonResponse({"ok": True, "avatar_url": prof.avatar_url})

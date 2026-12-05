@@ -104,11 +104,82 @@
   <div class="layout">
     {% if tier == "BARANGAY" %}
     <aside class="sidebar" id="bioasOffSidebar" style="padding-top:0;">
-      <div style="position:sticky;top:0;z-index:15;background:#0f172a;padding:10px 4px 8px;border-bottom:1px solid rgba(255,255,255,.1);margin-bottom:6px;"><div style="background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);border-radius:8px;padding:8px 10px;font-size:.76rem;">
-        <div style="color:#fbbf24;font-weight:800;text-transform:uppercase;letter-spacing:.05em;">Active Officer Seat</div>
-        <div style="color:#fff;font-weight:700;margin-top:2px;">{{ staff_profile.full_name|default:request.user.username }}</div>
-        <div style="color:#94a3b8;font-size:.71rem;">{{ staff_profile.get_role_display|default:"System Administrator" }}</div>
-      </div></div>
+      <div style="position:sticky;top:0;z-index:15;background:#0f172a;padding:10px 4px 8px;border-bottom:1px solid rgba(255,255,255,.1);margin-bottom:6px;"><div style="background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);border-radius:10px;padding:10px;font-size:.76rem;display:flex;align-items:center;gap:10px;position:relative;">
+        <div style="position:relative;flex-shrink:0;">
+          <button type="button" onclick="openOfficerLightbox()" title="Click to enlarge photo" style="width:46px;height:46px;border-radius:50%;padding:0;border:2px solid #fbbf24;overflow:hidden;background:#1e293b;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,.35);">
+            {% if staff_profile.avatar_url %}
+              <img id="sidebarOfficerImg" src="{{ staff_profile.avatar_url }}" alt="Officer Photo" style="width:100%;height:100%;object-fit:cover;">
+            {% else %}
+              <img id="sidebarOfficerImg" src="" alt="Officer Photo" style="display:none;width:100%;height:100%;object-fit:cover;">
+              <span id="sidebarOfficerInitials" style="color:#fbbf24;font-weight:800;font-size:.95rem;">{{ staff_profile.full_name|default:request.user.username|slice:":2"|upper }}</span>
+            {% endif %}
+          </button>
+          {% if staff_profile %}
+          <label for="sidebarAvatarInput" title="Change photo" style="position:absolute;bottom:-2px;right:-2px;width:19px;height:19px;border-radius:50%;background:#2563eb;color:#fff;border:1.5px solid #0f172a;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:10px;box-shadow:0 1px 4px rgba(0,0,0,.4);">&#128247;</label>
+          <input type="file" id="sidebarAvatarInput" accept="image/*" style="display:none;" onchange="uploadOfficerAvatar(this)">
+          {% endif %}
+        </div>
+        <div style="min-width:0;flex:1;">
+          <div style="color:#fbbf24;font-weight:800;text-transform:uppercase;letter-spacing:.05em;font-size:.66rem;">Active Officer Seat</div>
+          <div style="color:#fff;font-weight:700;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ staff_profile.full_name|default:request.user.username }}</div>
+          <div style="color:#94a3b8;font-size:.70rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ staff_profile.get_role_display|default:"System Administrator" }}</div>
+          {% if staff_profile %}
+          <div style="margin-top:4px;display:flex;gap:8px;align-items:center;">
+            <span onclick="openOfficerLightbox()" style="color:#93c5fd;font-size:.67rem;cursor:pointer;text-decoration:underline;">Enlarge</span>
+            <label for="sidebarAvatarInput" style="color:#fde68a;font-size:.67rem;cursor:pointer;text-decoration:underline;margin:0;">Change Photo</label>
+          </div>
+          {% endif %}
+        </div>
+      </div>
+      <div id="officerAvatarLightbox" onclick="if(event.target===this)this.style.display='none'" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,.84);z-index:99998;align-items:center;justify-content:center;padding:16px;">
+        <div style="background:#0f172a;border:1px solid rgba(255,255,255,.18);border-radius:16px;max-width:340px;width:100%;padding:20px;text-align:center;color:#fff;box-shadow:0 24px 60px rgba(0,0,0,.55);">
+          <div style="font-size:.7rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#fbbf24;">Official Identification Card</div>
+          <div style="width:170px;height:170px;border-radius:50%;margin:14px auto;border:3px solid #fbbf24;overflow:hidden;background:#1e293b;display:flex;align-items:center;justify-content:center;">
+            <img id="lightboxOfficerImg" src="{{ staff_profile.avatar_url|default:'' }}" alt="Officer Photo" style="{% if not staff_profile.avatar_url %}display:none;{% endif %}width:100%;height:100%;object-fit:cover;">
+            <span id="lightboxOfficerInitials" style="{% if staff_profile.avatar_url %}display:none;{% endif %}color:#fbbf24;font-weight:800;font-size:2.6rem;">{{ staff_profile.full_name|default:request.user.username|slice:":2"|upper }}</span>
+          </div>
+          <div style="font-size:1.05rem;font-weight:800;">{{ staff_profile.full_name|default:request.user.username }}</div>
+          <div style="color:#94a3b8;font-size:.82rem;margin-top:2px;">{{ staff_profile.get_role_display|default:"System Administrator" }}</div>
+          {% if staff_profile.official_code %}
+          <div style="margin-top:8px;display:inline-block;background:rgba(251,191,36,.14);border:1px solid rgba(251,191,36,.35);color:#fde68a;font-family:monospace;font-size:.75rem;padding:3px 9px;border-radius:6px;">{{ staff_profile.official_code }}</div>
+          {% endif %}
+          <div style="margin-top:16px;display:flex;gap:8px;justify-content:center;">
+            {% if staff_profile %}
+            <label for="sidebarAvatarInput" style="background:#2563eb;color:#fff;border-radius:8px;padding:8px 14px;font-size:.78rem;font-weight:600;cursor:pointer;margin:0;">Upload New Photo</label>
+            {% endif %}
+            <button type="button" onclick="document.getElementById('officerAvatarLightbox').style.display='none'" style="background:rgba(255,255,255,.12);color:#fff;border:none;border-radius:8px;padding:8px 14px;font-size:.78rem;font-weight:600;cursor:pointer;">Close</button>
+          </div>
+        </div>
+      </div>
+      <script>
+      function openOfficerLightbox(){
+        var lb = document.getElementById('officerAvatarLightbox');
+        if(lb) lb.style.display = 'flex';
+      }
+      function uploadOfficerAvatar(inp){
+        if(!inp.files || !inp.files[0]) return;
+        var fd = new FormData();
+        fd.append('avatar', inp.files[0]);
+        var csrf = (document.cookie.match(/csrftoken=([^;]+)/)||[])[1] || '';
+        fetch('/staff/update-avatar/', {method:'POST', headers:{'X-CSRFToken': csrf}, body: fd})
+          .then(function(r){ return r.json(); })
+          .then(function(d){
+            if(d.ok && d.avatar_url){
+              var url = d.avatar_url + '?t=' + Date.now();
+              ['sidebarOfficerImg','lightboxOfficerImg'].forEach(function(id){
+                var el = document.getElementById(id);
+                if(el){ el.src = url; el.style.display = 'block'; }
+              });
+              ['sidebarOfficerInitials','lightboxOfficerInitials'].forEach(function(id){
+                var el = document.getElementById(id);
+                if(el) el.style.display = 'none';
+              });
+            } else {
+              alert(d.error || 'Could not update photo.');
+            }
+          }).catch(function(){ alert('Upload failed. Please try again.'); });
+      }
+      </script></div>
       <details class="side-grp" data-gid="grp_Command" style="margin:4px 0;"><summary class="side-group" style="list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;padding:9px 11px;border-radius:8px;background:rgba(255,255,255,.07);border-left:3px solid #fbbf24;font-size:.83rem;font-weight:900;color:#f8fafc;letter-spacing:.09em;text-transform:uppercase;"><span>Command</span><span>&#9662;</span></summary>
       <a href="?tier=BARANGAY&module=OVERVIEW" class="{% if module == 'OVERVIEW' %}active{% endif %}"><span>Command Overview</span><span class="pill">{{ visible_modules|length }}</span></a>
       </details><details class="side-grp" data-gid="grp_FrontlineServices" style="margin:4px 0;"><summary class="side-group" style="list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;padding:9px 11px;border-radius:8px;background:rgba(255,255,255,.07);border-left:3px solid #fbbf24;font-size:.83rem;font-weight:900;color:#f8fafc;letter-spacing:.09em;text-transform:uppercase;"><span>Frontline Services</span><span>&#9662;</span></summary>

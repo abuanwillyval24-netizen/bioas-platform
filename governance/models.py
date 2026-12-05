@@ -421,6 +421,16 @@ class BarangayStaffProfile(models.Model):
             mods.remove("VAWC")
         return mods
 
+    avatar = models.ImageField(upload_to='staff_avatars/', blank=True, null=True)
+
+    @property
+    def avatar_url(self):
+        if self.avatar:
+            return self.avatar.url
+        if getattr(self, 'citizen', None) and getattr(self.citizen, 'photo', None):
+            return self.citizen.photo.url
+        return ''
+
     def save(self, *args, **kwargs):
         role_j_map = {"MAYOR_LGU": "LGU_CITY", "GOVERNOR_PROVINCE": "PROVINCE", "DILG_OFFICER": "DILG"}
         if self.role in role_j_map and self.jurisdiction_level == "BARANGAY":

@@ -3,7 +3,7 @@ from django.contrib import admin
 from django.urls import path, re_path
 from bioas_core.hybrid_sync import hybrid_sync_pull
 from sk_youth.views import sk_portal
-from governance.views import public_anonymous_report
+from governance.views import public_anonymous_report, update_staff_avatar
 from django.conf import settings
 from django.views.static import serve
 from governance.views import command_dashboard, theme_settings, staff_login, staff_logout
@@ -32,6 +32,7 @@ urlpatterns = [
     path("", command_dashboard, name="command_dashboard"),
     path("theme-settings/", theme_settings, name="theme_settings"),
     path("staff-roster/", staff_roster_and_turnover, name="staff_roster"),
+    path("staff/update-avatar/", update_staff_avatar, name="update_staff_avatar"),
     path("staff-roster/approve/<int:profile_id>/<str:new_status>/", approve_staff_account, name="approve_staff"),
     path("staff-roster/archive/<int:archive_id>/", download_term_archive, name="download_term_archive"),
     path("portal/", citizen_portal, name="citizen_portal"),
