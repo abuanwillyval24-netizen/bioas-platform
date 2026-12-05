@@ -1,5 +1,24 @@
 ﻿import re as _re, secrets
+from datetime import datetime as _dt
 from django.utils import timezone
+
+def _parse_local_dt(d_val, t_val):
+    if not d_val:
+        return None
+    d_str = str(d_val).strip()
+    t_str = str(t_val or '00:00').strip()
+    for fmt in ('%Y-%m-%d %H:%M:%S', '%Y-%m-%d %H:%M', '%Y-%m-%d %I:%M %p'):
+        try:
+            naive = _dt.strptime(f'{d_str} {t_str}', fmt)
+            return timezone.make_aware(naive, timezone.get_current_timezone())
+        except Exception:
+            pass
+    try:
+        naive = _dt.strptime(d_str, '%Y-%m-%d')
+        return timezone.make_aware(naive, timezone.get_current_timezone())
+    except Exception:
+        return None
+
 from django.core.mail import send_mail
 from django.conf import settings as _djs
 from citizens.models import CitizenProfile
@@ -13,6 +32,13 @@ def handle_kp_reschedule_and_cfa(request, bc, brgy, actor_name, actor_role, is_d
         if not is_decision_official: request.session['bioas_blotter_assess_err']='Decision Authority Required.'; return True
         cur = bc.current_attempt_number
         if cur >= 3: request.session['bioas_blotter_assess_err']='All 3 mandatory summonses (3 of 3) are already exhausted.'; return True
+        s_chk = bc.summons.filter(attempt_number=cur).first()
+        if s_chk and s_chk.hearing_date:
+            sched_dt = _parse_local_dt(s_chk.hearing_date, s_chk.hearing_time)
+            if sched_dt and timezone.localtime(timezone.now()) < sched_dt:
+                request.session['bioas_blotter_assess_err'] = f'Advance Reschedule Blocked: Attempt #{cur} is scheduled for {sched_dt.strftime("%b %d, %Y %I:%M %p")}. Staff can only reschedule after the scheduled hearing date and time have passed.'
+                return True
+        if False: request.session['bioas_blotter_assess_err']='All 3 mandatory summonses (3 of 3) are already exhausted.'; return True
         reason = request.POST.get('reschedule_reason','').strip(); f_up = request.FILES.get('reschedule_proof_file')
         if not reason or not f_up: request.session['bioas_blotter_assess_err']='Both Reason for Rescheduling and Supporting Document Upload are mandatory.'; return True
         rb = f_up.read(); ct = (getattr(f_up,'content_type','') or '').lower(); nm = (getattr(f_up,'name','Proof.pdf') or 'Proof.pdf'); nxt = cur + 1
@@ -31,6 +57,10 @@ def handle_kp_reschedule_and_cfa(request, bc, brgy, actor_name, actor_role, is_d
         t_att = bc.next_attempt_number if has_ex else 1
         hd, ht, vn = request.POST.get('hearing_date','').strip(), request.POST.get('hearing_time','').strip(), request.POST.get('venue','').strip() or 'Barangay Lupon Session Hall'
         if not hd or not ht: request.session['bioas_blotter_assess_err']='Set Hearing Date & Time.'; return True
+        new_sched_dt = _parse_local_dt(hd, ht)
+        if not new_sched_dt or new_sched_dt <= timezone.localtime(timezone.now()):
+            request.session['bioas_blotter_assess_err'] = 'Invalid Hearing Schedule: You cannot schedule a hearing in the past (yesterday or earlier today). Choose a future date and time.'
+            return True
         old_no = bc.case_number
         blt_no = old_no if old_no.startswith('BLT-') else (old_no.replace('INC-','BLT-',1).replace('KP-','BLT-',1) if (old_no.startswith('INC-') or old_no.startswith('KP-')) else f'BLT-{timezone.now().year}-{secrets.randbelow(9000)+1000}')
         bc.case_number = blt_no; r_lbl = ROUND_NAMES.get(t_att, f'Attempt #{t_att}')
