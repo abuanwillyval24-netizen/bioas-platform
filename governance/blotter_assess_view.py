@@ -42,7 +42,10 @@ def blotter_assess_page(request, blotter_id):
     if bc.is_vawc_confidential and sp and sp.role not in ("CAPTAIN", "SECRETARY", "VAWC_OFFICER") and not request.user.is_superuser:
         return HttpResponseForbidden("RA 9262 / BCPC Restricted: Confidential VAWC access required.")
 
-    brgy = bc.barangay
+    brgy = bc.barangay or (sp.barangay if (sp and getattr(sp, "barangay_id", None)) else None) or BarangayTenant.objects.first()
+    if bc.barangay_id is None and brgy is not None:
+        bc.barangay = brgy
+        bc.save(update_fields=["barangay"])
     sec_sp = sp or BarangayStaffProfile.objects.filter(barangay=brgy, role="SECRETARY", approval_status="ACTIVE").first()
     actor_name = sec_sp.full_name if sec_sp else (request.user.get_full_name() or request.user.username)
     actor_role = sec_sp.get_role_display() if sec_sp else "Barangay Secretary"
@@ -387,7 +390,7 @@ def blotter_assess_page(request, blotter_id):
             for field_nm, role_lbl in [('official_captain_id', 'Punong Barangay'), ('official_councilor1_id', 'Councilor #1'), ('official_councilor2_id', 'Councilor #2'), ('official_lupon_id', 'Lupon Justice'), ('official_secretary_id', 'Barangay Secretary'), ('official_chief_tanod_id', 'Chief of Tanod (Peace & Order Standby)')]:
                 oid = request.POST.get(field_nm, '').strip()
                 if oid.isdigit():
-                    st_obj = BarangayStaffProfile.objects.filter(id=int(oid), barangay=brgy, is_term_active=True).select_related('user').first()
+                    st_obj = (BarangayStaffProfile.objects.filter(id=int(oid), barangay=brgy, is_term_active=True).select_related('user').first() or BarangayStaffProfile.objects.filter(id=int(oid), is_term_active=True, approval_status='ACTIVE').select_related('user').first())
                     if st_obj:
                         official_tags.append(f'{role_lbl}: {st_obj.full_name}')
                         if st_obj.role == 'HEPE':
