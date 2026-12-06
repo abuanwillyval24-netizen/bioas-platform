@@ -355,9 +355,18 @@ window.addEventListener("afterprint", function(){
     var bar = document.getElementById("bioasPdfProgressBar");
     var lbl = document.getElementById("bioasPdfProgressPct");
     clearInterval(timer);
-    if(bar) bar.style.width = "100%";
-    if(lbl) lbl.textContent = "100% ? Opening Print Dialog";
-    setTimeout(function(){ if(ov) ov.style.display = "none"; }, 280);
+    if(bar) bar.style.width = "98%";
+    if(lbl) lbl.textContent = "98% ? Rendering Print Preview, please wait...";
+    var closeOv = function(){
+      if(bar) bar.style.width = "100%";
+      if(lbl) lbl.textContent = "100% ? Print Dialog Opened";
+      if(ov) ov.style.display = "none";
+      window.removeEventListener("focus", closeOv);
+      window.removeEventListener("afterprint", closeOv);
+    };
+    window.addEventListener("focus", closeOv);
+    window.addEventListener("afterprint", closeOv);
+    setTimeout(closeOv, 6000);
   }
   document.addEventListener("DOMContentLoaded", function(){
     document.querySelectorAll("button[onclick*='printMergedKp7SameScreen']").forEach(function(btn){
