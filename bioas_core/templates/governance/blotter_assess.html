@@ -43,8 +43,9 @@ function confirmSummonParticipants(form) {
   var htEl = form.querySelector('input[name="hearing_time"]');
   if (hdEl && htEl && hdEl.value && htEl.value) {
     var chosen = new Date(hdEl.value + 'T' + htEl.value);
-    if (!isNaN(chosen.getTime()) && chosen.getTime() <= Date.now()) {
-      alert('Invalid Hearing Schedule: You cannot schedule a hearing in the past (yesterday or earlier today). Please choose a future date and time.');
+    var graceCutoff = Date.now() - (15 * 60 * 1000);
+    if (!isNaN(chosen.getTime()) && chosen.getTime() < graceCutoff) {
+      alert('Invalid Hearing Schedule: You cannot schedule a hearing more than 15 minutes in the past. Please choose a current or future date and time.');
       return false;
     }
   }

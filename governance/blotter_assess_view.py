@@ -410,21 +410,23 @@ def blotter_assess_page(request, blotter_id):
             from blotter.models import LuponSummonNotice
             h_date = request.POST.get('hearing_date', '').strip()
             h_time = request.POST.get('hearing_time', '').strip()
-            if _is_past_schedule(h_date, h_time, timezone.localtime()):
-                request.session["bioas_blotter_assess_err"] = f"Invalid Schedule: Date and time cannot be set backward earlier than current time ({timezone.localtime().strftime('%b %d, %Y %I:%M %p')})."
+            from datetime import datetime as _dt, timedelta as _td
+            _now_loc = timezone.localtime()
+            _grace_loc = _now_loc - _td(minutes=15)
+            if _is_past_schedule(h_date, h_time, _grace_loc):
+                request.session["bioas_blotter_assess_err"] = f"Invalid Schedule: Date and time cannot be set earlier than 15 minutes ago ({_now_loc.strftime('%b %d, %Y %I:%M %p')})."
                 return redirect(request.get_full_path())
             venue = request.POST.get('venue', '').strip() or 'Barangay Lupon Session Hall'
             raw_targets = request.POST.getlist('summon_target')
             if not h_date or not h_time:
                 request.session['bioas_blotter_assess_err'] = 'Please set both Hearing Date and Hearing Time before issuing KP Form No. 9 e-Summons.'
                 return redirect(request.get_full_path())
-            from datetime import datetime as _dt
-            _now_loc = timezone.localtime()
             try:
                 _hd = _dt.strptime(h_date, '%Y-%m-%d').date()
                 _ht = _dt.strptime(h_time[:5], '%H:%M').time()
-                if _hd < _now_loc.date() or (_hd == _now_loc.date() and _ht < _now_loc.time().replace(second=0, microsecond=0)):
-                    request.session['bioas_blotter_assess_err'] = f'Invalid Schedule - Cannot set a hearing time ({h_time}) in the past for today ({_now_loc.strftime("%b %d, %Y %I:%M %p")}).'
+                _chosen_dt = timezone.make_aware(_dt.combine(_hd, _ht), _now_loc.tzinfo)
+                if _chosen_dt < _grace_loc.replace(second=0, microsecond=0):
+                    request.session['bioas_blotter_assess_err'] = f'Invalid Schedule - Cannot set a hearing time ({h_time}) more than 15 minutes in the past for today ({_now_loc.strftime("%b %d, %Y %I:%M %p")}).'
                     return redirect(request.get_full_path())
             except ValueError:
                 pass
