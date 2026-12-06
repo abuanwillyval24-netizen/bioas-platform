@@ -230,11 +230,22 @@ def blotter_assess_page(request, blotter_id):
 
         elif act == "LOG_WALKIN_INTERVIEW":
             import uuid
+            from datetime import datetime
             w_off = (request.POST.get("walkin_officer") or actor_name).strip()
             w_dt_raw = (request.POST.get("walkin_datetime") or "").strip()
             w_notes = (request.POST.get("walkin_notes") or "Citizen proceeded to Barangay Hall for in-person interview.").strip()
+            filed_local = timezone.localtime(bc.created_at)
+            parsed_dt = None
+            if w_dt_raw:
+                try:
+                    parsed_dt = timezone.make_aware(datetime.strptime(w_dt_raw[:16], "%Y-%m-%dT%H:%M"), timezone.get_current_timezone())
+                except Exception:
+                    parsed_dt = None
+            if parsed_dt and parsed_dt < filed_local.replace(second=0, microsecond=0):
+                request.session["bioas_blotter_assess_err"] = f"Invalid Walk-In Date/Time: Cannot be earlier than when the blotter was filed ({filed_local.strftime('%b %d, %Y %I:%M %p')})."
+                return redirect(request.get_full_path())
             w_ref = f"INT-{timezone.localtime().year}-{uuid.uuid4().hex[:6].upper()}"
-            w_dt_disp = w_dt_raw.replace("T", " ") if w_dt_raw else timezone.localtime().strftime("%b %d, %Y %I:%M %p")
+            w_dt_disp = parsed_dt.strftime("%b %d, %Y %I:%M %p") if parsed_dt else timezone.localtime().strftime("%b %d, %Y %I:%M %p")
             bc.narrative_summary = (bc.narrative_summary or "") + f"\n\n[Walk-In Interview Logged | Ref#: {w_ref} | Officer: {w_off} | Date: {w_dt_disp}]:\n{w_notes}"
             bc.reopen_reason = f"[Walk-In Interview Completed | Ref# {w_ref}] {w_notes[:120]}"
             bc.presiding_officer = w_off
