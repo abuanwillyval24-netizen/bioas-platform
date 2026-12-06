@@ -402,9 +402,14 @@ class BlotterCase(models.Model):
         return f"{self.case_number} — {self.complainant_name} vs. {self.respondent_name}{ex}"
 
     @property
+    def has_last_chance_grant(self):
+        return "[LAST_CHANCE_ICN:" in (self.reopen_reason or "")
+
+    @property
     def current_attempt_number(self):
         mx = self.summons.aggregate(models.Max("attempt_number")).get("attempt_number__max") or 1
-        return min(max(int(mx), 1), 3)
+        cap = 4 if self.has_last_chance_grant else 3
+        return min(max(int(mx), 1), cap)
 
     @property
     def active_summons(self):
@@ -413,7 +418,8 @@ class BlotterCase(models.Model):
     @property
     def is_reschedule_unlocked(self):
         cur = self.current_attempt_number
-        if cur >= 3 or not self.summons.exists():
+        cap = 4 if self.has_last_chance_grant else 3
+        if cur >= cap or not self.summons.exists():
             return False
         return self.hearing_logs.filter(attempt_number=cur, outcome="RESUMMON_NEXT").exists()
 
@@ -421,7 +427,8 @@ class BlotterCase(models.Model):
     def next_attempt_number(self):
         if not self.summons.exists():
             return 1
-        return min(self.current_attempt_number + 1, 3)
+        cap = 4 if self.has_last_chance_grant else 3
+        return min(self.current_attempt_number + 1, cap)
 
     def __str__(self):
         return self.masked_title

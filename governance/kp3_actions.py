@@ -29,6 +29,64 @@ def handle_kp3(request, active_barangay, actor_name, actor_role):
         bc.save()
         messages.success(request,f'{bc.case_number} released to Higher Court (CFA Issued) and locked in 04E. Protected Archive Vault.')
         return redirect(f'{request.path}?tier=BARANGAY&module=BLOTTER&kp_tab=E')
+    if act == "GRANT_LAST_CHANCE_CONCILIATION":
+        from django.shortcuts import redirect
+        from django.contrib import messages
+        from django.utils import timezone
+        from governance.models import WalkInIncidentTicket
+        bid = request.POST.get("blotter_id", "").strip()
+        icn_ref = request.POST.get("last_chance_icn", "").strip()
+        consent_ok = request.POST.get("complainant_consent") == "1"
+        justification = request.POST.get("last_chance_reason", "").strip()
+        bc = BlotterCase.objects.filter(id=bid, barangay=active_barangay).first() if bid.isdigit() else None
+        if not bc:
+            messages.error(request, "Blotter case not found for Last-Chance Conciliation.")
+            return redirect(f"{request.path}?tier=BARANGAY&module=BLOTTER&kp_tab=E")
+        if not consent_ok:
+            messages.error(request, "Complainant consent confirmation is required before granting a Last-Chance Conciliation.")
+            return redirect(f"{request.path}?tier=BARANGAY&module=BLOTTER&kp_tab=E")
+        if not icn_ref or not justification:
+            messages.error(request, "Valid Incident Control Number (ICN) and justification are required.")
+            return redirect(f"{request.path}?tier=BARANGAY&module=BLOTTER&kp_tab=E")
+        valid_icn = (
+            WalkInIncidentTicket.objects.filter(barangay=active_barangay, icn_code__iexact=icn_ref).exists()
+            or BlotterCase.objects.filter(barangay=active_barangay, case_number__iexact=icn_ref).exists()
+            or BlotterCase.objects.filter(barangay=active_barangay, narrative_summary__icontains=icn_ref).exists()
+        )
+        if not valid_icn:
+            messages.error(request, f"Reference ICN {icn_ref} was not found in {active_barangay.name} Incident Desk / Blotter records. Log the walk-in request in Incident Desk first.")
+            return redirect(f"{request.path}?tier=BARANGAY&module=BLOTTER&kp_tab=E")
+        if "[LAST_CHANCE_ICN:" in (bc.reopen_reason or ""):
+            messages.warning(request, f"{bc.case_number} already used its one-time ICN-regulated Last-Chance Conciliation.")
+            return redirect(f"{request.path}?tier=BARANGAY&module=BLOTTER&kp_tab=R")
+        cur = bc.current_attempt_number
+        ls = bc.summons.filter(attempt_number=cur).order_by("-id").first()
+        LuponHearingAttemptLog.objects.create(
+            barangay=active_barangay,
+            blotter_case=bc,
+            attempt_number=cur,
+            hearing_date=ls.hearing_date if ls else None,
+            hearing_time=ls.hearing_time if ls else None,
+            venue=ls.venue if ls else "Barangay Lupon Session Hall",
+            roll_call_summary=f"Last-Chance Conciliation Granted (ICN Ref: {icn_ref}) with Complainant Consent by {actor_name}: {justification}",
+            outcome="RESUMMON_NEXT",
+            remarks=f"[ICN: {icn_ref}] {justification}"[:255],
+            logged_by=actor_name,
+        )
+        ts = timezone.localtime().strftime("%Y-%m-%d %I:%M %p")
+        bc.stage = "SUMMONS_ISSUED"
+        if hasattr(bc, "blocks_clearance"):
+            bc.blocks_clearance = True
+        if hasattr(bc, "is_clearance_hold"):
+            bc.is_clearance_hold = True
+        bc.reopen_reason = ((bc.reopen_reason or "") + f"
+[LAST_CHANCE_ICN:{icn_ref}] Granted {ts} by {actor_name} (Complainant Consented): {justification}").strip()
+        bc.narrative_summary = (bc.narrative_summary or "") + f"
+
+[Special Last-Chance Conciliation Granted - {ts} | Ref ICN: {icn_ref} | Authorized by: {actor_name}]: Complainant consented to one final Barangay settlement conference. Reason: {justification}"
+        bc.save()
+        messages.success(request, f"{bc.case_number} unlocked under ICN {icn_ref} for Final Last-Chance Conciliation (Moved to 04B-2 & Card 2B unlocked).")
+        return redirect(f"{request.path}?tier=BARANGAY&module=BLOTTER&kp_tab=R")
     if act == 'DASH_RESCHEDULE_PATAWAG':
         from django.shortcuts import redirect
         from django.contrib import messages
