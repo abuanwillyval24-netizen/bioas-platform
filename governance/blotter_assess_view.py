@@ -485,7 +485,7 @@ def blotter_assess_page(request, blotter_id):
             bc.stage = 'SUMMONS_ISSUED'
             bc.presiding_officer = actor_name
             bc.save()
-            for s_n in LuponSummonNotice.objects.filter(blotter_case=bc).select_related('recipient_citizen'):
+            for s_n in LuponSummonNotice.objects.filter(blotter_case=bc, attempt_number=bc.current_attempt_number).select_related('recipient_citizen'):
                 _rc = s_n.recipient_citizen
                 if _rc and _rc.email_address:
                     try:

@@ -30,7 +30,9 @@ def render_kp9_summon_pdf(bc):
     for txt, fnt in [('REPUBLIC OF THE PHILIPPINES',fh),(f'PROVINCE OF {prov_n}' if prov_n else '',fh),(f'CITY OF {city_n}' if city_n else '',fh),(f'BARANGAY {brgy_n}',fh_b),('OFFICE OF THE LUPONG TAGAPAMAYAPA',ft)]:
         if txt: d.text((W//2, y), txt, fill='#111111', font=fnt, anchor='mt'); y += 31
     y = max(y + 12, MT + 148); d.line([(ML,y),(W-MR,y)],fill='#111111',width=4); y += 22
-    sm_list = list(bc.summons.select_related('recipient_citizen').all()); s0 = sm_list[0] if sm_list else None
+    cur_att = bc.current_attempt_number
+    sm_list = list(bc.summons.select_related('recipient_citizen').filter(attempt_number=cur_att).order_by('id')) or list(bc.summons.select_related('recipient_citizen').order_by('-attempt_number','id'))
+    s0 = sm_list[0] if sm_list else None
     comps = [bc.complainant_name or (bc.complainant_citizen.full_name if bc.complainant_citizen else 'Complainant')]
     resps, resp_rows, all_rows = [], [], []
     for sm in sm_list:
@@ -58,8 +60,8 @@ def render_kp9_summon_pdf(bc):
     p_body = f'You are hereby summoned to appear before me in person, together with your witnesses, on the {hd_str} at {ht_str}, at the {vn_str}, then and there to answer to a complaint made before me, copy of which is attached hereto, for mediation/conciliation of your dispute with complainant/s.'
     for ln in textwrap.wrap(p_body,width=88): d.text((ML,y),ln,fill='#111111',font=fb); y += 30
     y += 14
-    for ln in textwrap.wrap('You are hereby warned that if you refuse or willfully fail to appear in obedience to this summons, you may be barred from filing any counterclaim arising from said complaint.',width=88): d.text((ML,y),ln,fill='#111111',font=fb); y += 30
-    y += 14; d.text((ML,y),'FAIL NOT or else face punishment as for contempt of court.',fill='#111111',font=fb_b); y += 36
+    for ln in textwrap.wrap('You are hereby notified that if you refuse or willfully fail to appear in obedience to this summons, you may be barred from filing any counterclaim arising from said complaint, and the Lupong Tagapamayapa may proceed to issue a Certificate to File Action (CFA) elevating this dispute to the proper court or office.',width=88): d.text((ML,y),ln,fill='#111111',font=fb); y += 30
+    y += 14; d.text((ML,y),'Your personal appearance is earnestly enjoined for the peaceful settlement of this matter at the Barangay level.',fill='#111111',font=fb_b); y += 36
     td = timezone.localdate(); d.text((ML,y),f'Done this {_ord(td.day)} day of {td.strftime("%B, %Y")}.',fill='#111111',font=fb); y += 64
     cap_m = re.search(r'Punong Barangay:\s*([^,\]]+)', bc.narrative_summary or ''); sec_m = re.search(r'Barangay Secretary:\s*([^,\]]+)', bc.narrative_summary or '')
     cap_obj = BarangayStaffProfile.objects.filter(barangay=brgy,role='CAPTAIN',is_term_active=True).first(); sec_obj = BarangayStaffProfile.objects.filter(barangay=brgy,role='SECRETARY',is_term_active=True).first()

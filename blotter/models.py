@@ -352,6 +352,22 @@ class BlotterCase(models.Model):
             f"   Barangay {brgy_title}, {city_raw}, {prov_raw}",
             "================================================================================",
         ]
+        _all_sms = list(self.summons.select_related("recipient_citizen").order_by("attempt_number", "id"))
+        if _all_sms:
+            out.extend(["", "-"*88, "VI-A. KP FORM NO. 9 SUMMONS ISSUANCE TRAIL (ATTEMPTS 1 TO 3)", "-"*88])
+            for _att_no in sorted({x.attempt_number for x in _all_sms}):
+                _grp = [x for x in _all_sms if x.attempt_number == _att_no]
+                _s_rep = _grp[0]
+                _hd = _s_rep.hearing_date.strftime("%B %d, %Y") if _s_rep.hearing_date else "TBD"
+                _ht = _s_rep.hearing_time.strftime("%I:%M %p") if _s_rep.hearing_time else "TBD"
+                _rlbl = _s_rep.round_label or ("1st Summon" if _att_no == 1 else f"Reschedule #{_att_no - 1} (Attempt {_att_no})")
+                out.append(f"   [KP FORM NO. 9 - {_rlbl.upper()}] Schedule: {_hd} at {_ht} | Venue: {_s_rep.venue}")
+                if _s_rep.reschedule_reason:
+                    out.append(f"      Reschedule Basis : {_s_rep.reschedule_reason}")
+                for _item in _grp:
+                    _ack = timezone.localtime(_item.acknowledged_at).strftime("%b %d, %Y %I:%M") if _item.acknowledged_at else "Pending"
+                    _note = f" | Note: {_item.citizen_note}" if _item.citizen_note else ""
+                    out.append(f"      - {_item.recipient_citizen.full_name} ({_item.party_role}): {_item.get_status_display()} (Ack: {_ack}){_note}")
         _hlogs = list(self.hearing_logs.all().order_by("attempt_number", "id"))
         if _hlogs:
             out.extend([
