@@ -28,6 +28,17 @@ def _close_linked_blotter_icn(brgy, bc, note):
             status="CLOSED_ARCHIVED", resolution_note=note[:240], closed_at=timezone.now()
         )
 
+def _is_past_schedule(d_str, t_str, now_local):
+    from datetime import datetime
+    if not d_str or not t_str:
+        return False
+    try:
+        dt_val = timezone.make_aware(datetime.strptime(f"{d_str.strip()} {t_str.strip()[:5]}", "%Y-%m-%d %H:%M"), timezone.get_current_timezone())
+        return dt_val < now_local.replace(second=0, microsecond=0)
+    except Exception:
+        return False
+
+
 def blotter_assess_page(request, blotter_id):
     sp = getattr(request.user, "staff_profile", None)
     j_level = getattr(sp, "jurisdiction_level", "BARANGAY") if sp else ("DILG" if request.user.is_superuser else "BARANGAY")
@@ -234,7 +245,7 @@ def blotter_assess_page(request, blotter_id):
             w_off = (request.POST.get("walkin_officer") or actor_name).strip()
             w_dt_raw = (request.POST.get("walkin_datetime") or "").strip()
             w_notes = (request.POST.get("walkin_notes") or "Citizen proceeded to Barangay Hall for in-person interview.").strip()
-            filed_local = timezone.localtime(bc.created_at)
+            filed_local = timezone.localtime()
             parsed_dt = None
             if w_dt_raw:
                 try:
@@ -242,7 +253,7 @@ def blotter_assess_page(request, blotter_id):
                 except Exception:
                     parsed_dt = None
             if parsed_dt and parsed_dt < filed_local.replace(second=0, microsecond=0):
-                request.session["bioas_blotter_assess_err"] = f"Invalid Walk-In Date/Time: Cannot be earlier than when the blotter was filed ({filed_local.strftime('%b %d, %Y %I:%M %p')})."
+                request.session["bioas_blotter_assess_err"] = f"Invalid Walk-In Date/Time: Cannot be set backward earlier than current time ({filed_local.strftime('%b %d, %Y %I:%M %p')})."
                 return redirect(request.get_full_path())
             w_ref = f"INT-{timezone.localtime().year}-{uuid.uuid4().hex[:6].upper()}"
             w_dt_disp = parsed_dt.strftime("%b %d, %Y %I:%M %p") if parsed_dt else timezone.localtime().strftime("%b %d, %Y %I:%M %p")
@@ -399,6 +410,9 @@ def blotter_assess_page(request, blotter_id):
             from blotter.models import LuponSummonNotice
             h_date = request.POST.get('hearing_date', '').strip()
             h_time = request.POST.get('hearing_time', '').strip()
+            if _is_past_schedule(h_date, h_time, timezone.localtime()):
+                request.session["bioas_blotter_assess_err"] = f"Invalid Schedule: Date and time cannot be set backward earlier than current time ({timezone.localtime().strftime('%b %d, %Y %I:%M %p')})."
+                return redirect(request.get_full_path())
             venue = request.POST.get('venue', '').strip() or 'Barangay Lupon Session Hall'
             raw_targets = request.POST.getlist('summon_target')
             if not h_date or not h_time:
