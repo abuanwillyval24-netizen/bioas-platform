@@ -29,6 +29,57 @@ def handle_kp3(request, active_barangay, actor_name, actor_role):
         bc.save()
         messages.success(request,f'{bc.case_number} released to Higher Court (CFA Issued) and locked in 04E. Protected Archive Vault.')
         return redirect(f'{request.path}?tier=BARANGAY&module=BLOTTER&kp_tab=E')
+    if act == "DASH_WITHDRAW_BLOTTER_CASE":
+        from django.shortcuts import redirect
+        from django.contrib import messages
+        from django.utils import timezone
+        from blotter.models import BlotterInternalAnnex
+        bid = request.POST.get("blotter_id", "").strip()
+        w_reason = request.POST.get("withdrawal_reason", "").strip()
+        vol_ok = request.POST.get("anti_coercion_ok") == "1"
+        bc = BlotterCase.objects.filter(id=bid, barangay=active_barangay).first() if bid.isdigit() else None
+        if not bc:
+            messages.error(request, "Blotter case not found for withdrawal.")
+            return redirect(f"{request.path}?tier=BARANGAY&module=BLOTTER&kp_tab=B")
+        if not w_reason or not vol_ok:
+            messages.error(request, "Withdrawal reason and anti-coercion verification are required.")
+            return redirect(f"{request.path}?tier=BARANGAY&module=BLOTTER&kp_tab=B")
+        cur = bc.current_attempt_number
+        ls = bc.summons.filter(attempt_number=cur).order_by("-id").first()
+        LuponHearingAttemptLog.objects.create(
+            barangay=active_barangay,
+            blotter_case=bc,
+            attempt_number=cur,
+            hearing_date=ls.hearing_date if ls else None,
+            hearing_time=ls.hearing_time if ls else None,
+            venue=ls.venue if ls else "Barangay Lupon Session Hall",
+            roll_call_summary=f"Withdrawn / Desisted by Complainant (Verified by {actor_name}): {w_reason}",
+            outcome="SETTLED",
+            remarks=f"[WITHDRAWN] {w_reason}"[:255],
+            logged_by=actor_name,
+        )
+        uf = request.FILES.get("desistance_proof_file")
+        if uf:
+            rb = uf.read(); uf.seek(0)
+            BlotterInternalAnnex.objects.create(
+                blotter_case=bc,
+                title=f"Affidavit of Desistance / Withdrawal - {uf.name}"[:160],
+                file=uf,
+                file_data=rb,
+                content_type=getattr(uf, "content_type", "") or "application/octet-stream",
+                uploaded_by=actor_name,
+            )
+        ts = timezone.localtime().strftime("%Y-%m-%d %I:%M %p")
+        bc.stage = "CLOSED_ARCHIVED"
+        if hasattr(bc, "blocks_clearance"):
+            bc.blocks_clearance = False
+        if hasattr(bc, "is_clearance_hold"):
+            bc.is_clearance_hold = False
+        bc.reopen_reason = ((bc.reopen_reason or "") + f"\n[WITHDRAWN_DESISTED] {ts} verified by {actor_name}: {w_reason}").strip()
+        bc.narrative_summary = (bc.narrative_summary or "") + f"\n\n[Case Withdrawn / Desisted by Complainant - {ts} | Verified by: {actor_name}]: {w_reason}. Respondent Barangay Clearance hold lifted and record archived in 04E."
+        bc.save()
+        messages.success(request, f"{bc.case_number} closed as Withdrawn / Desisted by Complainant. Clearance hold lifted and archived in 04E.")
+        return redirect(f"{request.path}?tier=BARANGAY&module=BLOTTER&kp_tab=E")
     if act == "GRANT_LAST_CHANCE_CONCILIATION":
         from django.shortcuts import redirect
         from django.contrib import messages

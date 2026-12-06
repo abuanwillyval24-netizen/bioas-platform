@@ -588,6 +588,37 @@ def citizen_home(request):
         if citizen.status != "ACTIVE_RESIDENT" and request.POST.get("action") not in ("UNLOCK_STAGING_EDIT", "RESUBMIT_201_APPLICATION", "CHANGE_PASSWORD"):
             return redirect("/citizen-home/")
         act = request.POST.get("action")
+        if act == "REQUEST_BLOTTER_WITHDRAWAL":
+            from django.utils import timezone
+            from blotter.models import BlotterCase, BlotterInternalAnnex
+            bid = (request.POST.get("blotter_id") or "").strip()
+            w_reason = (request.POST.get("withdrawal_reason") or "").strip()
+            vol_ok = request.POST.get("voluntary_confirm") == "1"
+            bc_w = BlotterCase.objects.filter(id=bid, complainant_citizen=citizen).first() if bid.isdigit() else None
+            if not bc_w:
+                error = "Case not found or you are not the complainant on record."
+            elif bc_w.stage in ("SETTLED_AMICABLE", "RESOLVED_INFORMAL", "DISMISSED_INFORMAL", "CFA_ISSUED", "CLOSED_ARCHIVED"):
+                error = "This case is already closed or archived and can no longer be withdrawn."
+            elif not vol_ok or not w_reason:
+                error = "Please provide your withdrawal reason and confirm that your desistance is completely voluntary."
+            else:
+                ts = timezone.localtime().strftime("%Y-%m-%d %I:%M %p")
+                uf = request.FILES.get("desistance_file")
+                if uf:
+                    rb = uf.read(); uf.seek(0)
+                    BlotterInternalAnnex.objects.create(
+                        blotter_case=bc_w,
+                        title=f"Complainant Affidavit of Desistance / Withdrawal - {uf.name}"[:160],
+                        file=uf,
+                        file_data=rb,
+                        content_type=getattr(uf, "content_type", "") or "application/octet-stream",
+                        uploaded_by=f"{citizen.full_name} (Complainant Portal)",
+                    )
+                bc_w.reopen_reason = ((bc_w.reopen_reason or "") + f"\n[WITHDRAWAL_REQUESTED] {ts} by {citizen.full_name}: {w_reason}").strip()
+                bc_w.narrative_summary = (bc_w.narrative_summary or "") + f"\n\n[Complainant Withdrawal / Desistance Requested - {ts} via Citizen Portal]: {w_reason}" + (f" (Attached: {uf.name})" if uf else "")
+                bc_w.save(update_fields=["reopen_reason", "narrative_summary", "updated_at"])
+                request.session["bioas_flash_notice"] = f"Withdrawal / Desistance request submitted for {bc_w.case_number}. The Lupon Secretary will verify your voluntary desistance and lift any clearance hold."
+                return redirect("/citizen-home/")
         if act == "UNLOCK_STAGING_EDIT" and citizen.status == "REJECTED_RETURNED":
             from django.contrib.auth.hashers import check_password
             if check_password(request.POST.get("verify_password", ""), citizen.portal_password_hash):
