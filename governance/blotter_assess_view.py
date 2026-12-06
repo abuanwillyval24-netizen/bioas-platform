@@ -782,42 +782,71 @@ def blotter_merged_pdf(request, case_id):
         _render_block(part_txt, (H - MB) - y)
     pages.append(cur)
 
+    import gc
     kb = io.BytesIO()
     pages[0].save(kb, format="PDF", resolution=200.0, save_all=True, append_images=pages[1:])
+    for _pg in pages:
+        try:
+            _pg.close()
+        except Exception:
+            pass
+    pages.clear()
+    gc.collect()
     kb.seek(0)
     writer = PdfWriter()
     for p in PdfReader(kb).pages:
         writer.add_page(p)
+    kb.close()
 
-    for idx, ax in enumerate(bc.internal_annexes.all(), start=1):
+    for idx, ax in enumerate(bc.internal_annexes.all().iterator(chunk_size=1), start=1):
         rb = bytes(ax.file_data) if ax.file_data else (ax.file.read() if (ax.file and ax.file.storage.exists(ax.file.name)) else None)
         if not rb:
             continue
         if ax.is_pdf:
             try:
-                for p in PdfReader(io.BytesIO(rb)).pages:
+                _bio_p = io.BytesIO(rb)
+                for p in PdfReader(_bio_p).pages:
                     writer.add_page(p)
+                _bio_p.close()
             except Exception:
                 pass
         elif ax.is_image:
             try:
-                im = ImageOps.contain(Image.open(io.BytesIO(rb)).convert("RGB"), (CW, H - MT - MB - 60))
+                _bio_i = io.BytesIO(rb)
+                _raw_im = Image.open(_bio_i)
+                try:
+                    _raw_im.draft("RGB", (CW, H - MT - MB - 60))
+                except Exception:
+                    pass
+                _conv_im = _raw_im.convert("RGB")
+                _raw_im.close()
+                im = ImageOps.contain(_conv_im, (CW, H - MT - MB - 60))
+                _conv_im.close()
                 pg_i = Image.new("RGB", (W, H), "white")
                 di = ImageDraw.Draw(pg_i)
                 di.text((ML, MT), f"ANNEX #{idx} - {ax.title}", fill="#111111", font=ft)
                 di.line([(ML, MT + 32), (W - MR, MT + 32)], fill="#111111", width=3)
                 pg_i.paste(im, (ML + (CW - im.width) // 2, MT + 48))
+                im.close()
                 ib = io.BytesIO()
                 pg_i.save(ib, format="PDF", resolution=200.0)
+                pg_i.close()
                 ib.seek(0)
                 for p in PdfReader(ib).pages:
                     writer.add_page(p)
+                ib.close()
+                _bio_i.close()
             except Exception:
                 pass
+        del rb
+        gc.collect()
 
     fb_out = io.BytesIO()
     writer.write(fb_out)
-    resp = HttpResponse(fb_out.getvalue(), content_type="application/pdf")
+    pdf_bytes_out = fb_out.getvalue()
+    fb_out.close()
+    gc.collect()
+    resp = HttpResponse(pdf_bytes_out, content_type="application/pdf")
     resp["Content-Disposition"] = f"inline; filename=KP7_{bc.case_number}.pdf"
     return resp
 
