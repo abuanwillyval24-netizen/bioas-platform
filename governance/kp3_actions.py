@@ -28,7 +28,7 @@ def handle_kp3(request, active_barangay, actor_name, actor_role):
         bc.narrative_summary=(bc.narrative_summary or '')+f'\n\n[Released to Higher Court / CFA Issued - {ts} by {actor_name}]: {reason}'
         bc.save()
         messages.success(request,f'{bc.case_number} released to Higher Court (CFA Issued) and locked in 04E. Protected Archive Vault.')
-        return redirect(f'{request.path}?kp_tab=E')
+        return redirect(f'{request.path}?tier=BARANGAY&module=BLOTTER&kp_tab=E')
     if act == 'DASH_RESCHEDULE_PATAWAG':
         from django.shortcuts import redirect
         from django.contrib import messages
@@ -41,7 +41,7 @@ def handle_kp3(request, active_barangay, actor_name, actor_role):
             bc = BlotterCase.objects.select_for_update().filter(id=bid, barangay=active_barangay).first() if bid.isdigit() else None
             if bc and LuponHearingAttemptLog.objects.filter(blotter_case=bc, attempt_number=bc.current_attempt_number, outcome='RESUMMON_NEXT').exists():
                 messages.warning(request, f'{bc.case_number} Attempt #{bc.current_attempt_number} was already returned/rescheduled by another facilitator.')
-                return redirect(f'{request.path}?kp_tab=R')
+                return redirect(f'{request.path}?tier=BARANGAY&module=BLOTTER&kp_tab=R')
         if not bc:
             messages.error(request, 'Blotter case not found for rescheduling.')
             return redirect(request.get_full_path())
@@ -70,7 +70,7 @@ def handle_kp3(request, active_barangay, actor_name, actor_role):
         bc.save(update_fields=['narrative_summary', 'updated_at'])
         pass
         messages.success(request, f'{bc.case_number} moved to 04B-2. Rescheduled & Card 2B unlocked{merged_note}.')
-        from urllib.parse import urlencode; qs=urlencode({'kp_tab':'R','kp_ack':'1','ack_case':bc.case_number,'ack_att':cur,'ack_file':up_file.name if up_file else ''}); return redirect(f'{request.path}?{qs}')
+        from urllib.parse import urlencode; qs=urlencode({'tier':'BARANGAY','module':'BLOTTER','kp_tab':'R','kp_ack':'1','ack_case':bc.case_number,'ack_att':cur,'ack_file':up_file.name if up_file else ''}); return redirect(f'{request.path}?{qs}')
     if act in ('MARK_SUMMON_ATTENDED','MARK_SUMMON_NOT_ATTENDED','BULK_SUMMON_ATTENDANCE'):
         from django.utils import timezone
         stag = request.POST.get("single_summon_tag", "").strip()
