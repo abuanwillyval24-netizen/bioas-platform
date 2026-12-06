@@ -2,6 +2,22 @@ import io, re, textwrap
 from django.utils import timezone
 from PIL import Image, ImageDraw, ImageFont, ImageOps
 from governance.models import BarangayStaffProfile
+def _draw_just(d, text, x, y, max_w, font, fill='#111111', line_h=30):
+    words = text.split()
+    if not words: return y
+    lines, cur = [], []
+    for w in words:
+        t = ' '.join(cur + [w])
+        if d.textlength(t, font=font) <= max_w or not cur: cur.append(w)
+        else: lines.append(cur); cur = [w]
+    if cur: lines.append(cur)
+    for i, lw in enumerate(lines):
+        if i == len(lines) - 1 or len(lw) == 1: d.text((x, y), ' '.join(lw), fill=fill, font=font)
+        else:
+            gap = (max_w - sum(d.textlength(w, font=font) for w in lw)) / (len(lw) - 1); cx = float(x)
+            for w in lw: d.text((int(round(cx)), y), w, fill=fill, font=font); cx += d.textlength(w, font=font) + gap
+        y += line_h
+    return y
 def _ord(n): return f'{n}{"th" if 11<=n%100<=13 else {1:"st",2:"nd",3:"rd"}.get(n%10,"th")}'
 def render_kp9_summon_pdf(bc):
     brgy = bc.barangay; W, H, ML, MR, MT = 1654, 2339, 115, 115, 100
@@ -58,9 +74,9 @@ def render_kp9_summon_pdf(bc):
     ht_str = s0.hearing_time.strftime('%I:%M %p').lstrip('0') if s0 else '9:00 AM'
     vn_str = f'{s0.venue}, Barangay {brgy_n.title()}, {city_n.title()} City' if s0 else f'Barangay Session Hall / Lupon Mediation Room, Barangay {brgy_n.title()}, {city_n.title()} City'
     p_body = f'You are hereby summoned to appear before me in person, together with your witnesses, on the {hd_str} at {ht_str}, at the {vn_str}, then and there to answer to a complaint made before me, copy of which is attached hereto, for mediation/conciliation of your dispute with complainant/s.'
-    for ln in textwrap.wrap(p_body,width=88): d.text((ML,y),ln,fill='#111111',font=fb); y += 30
+    y = _draw_just(d, p_body, ML, y, W - ML - MR, fb, '#111111', 30)
     y += 14
-    for ln in textwrap.wrap('You are hereby notified that if you refuse or willfully fail to appear in obedience to this summons, you may be barred from filing any counterclaim arising from said complaint, and the Lupong Tagapamayapa may proceed to issue a Certificate to File Action (CFA) elevating this dispute to the proper court or office.',width=88): d.text((ML,y),ln,fill='#111111',font=fb); y += 30
+    y = _draw_just(d, 'You are hereby notified that if you refuse or willfully fail to appear in obedience to this summons, you may be barred from filing any counterclaim arising from said complaint, and the Lupong Tagapamayapa may proceed to issue a Certificate to File Action (CFA) elevating this dispute to the proper court or office.', ML, y, W - ML - MR, fb, '#111111', 30)
     y += 14; d.text((ML,y),'Your personal appearance is earnestly enjoined for the peaceful settlement of this matter at the Barangay level.',fill='#111111',font=fb_b); y += 36
     td = timezone.localdate(); d.text((ML,y),f'Done this {_ord(td.day)} day of {td.strftime("%B, %Y")}.',fill='#111111',font=fb); y += 64
     cap_m = re.search(r'Punong Barangay:\s*([^,\]]+)', bc.narrative_summary or ''); sec_m = re.search(r'Barangay Secretary:\s*([^,\]]+)', bc.narrative_summary or '')
