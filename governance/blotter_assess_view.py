@@ -228,6 +228,26 @@ def blotter_assess_page(request, blotter_id):
                 request.session["bioas_blotter_assess_notice"] = f"Interview prompt sent to {bc.complainant_name} on Citizen Portal ({bc.case_number})!"
             return redirect(request.get_full_path())
 
+        elif act == "LOG_WALKIN_INTERVIEW":
+            import uuid
+            w_off = (request.POST.get("walkin_officer") or actor_name).strip()
+            w_dt_raw = (request.POST.get("walkin_datetime") or "").strip()
+            w_notes = (request.POST.get("walkin_notes") or "Citizen proceeded to Barangay Hall for in-person interview.").strip()
+            w_ref = f"INT-{timezone.localtime().year}-{uuid.uuid4().hex[:6].upper()}"
+            w_dt_disp = w_dt_raw.replace("T", " ") if w_dt_raw else timezone.localtime().strftime("%b %d, %Y %I:%M %p")
+            bc.narrative_summary = (bc.narrative_summary or "") + f"\n\n[Walk-In Interview Logged | Ref#: {w_ref} | Officer: {w_off} | Date: {w_dt_disp}]:\n{w_notes}"
+            bc.reopen_reason = f"[Walk-In Interview Completed | Ref# {w_ref}] {w_notes[:120]}"
+            bc.presiding_officer = w_off
+            bc.save()
+            w_files = request.FILES.getlist("walkin_scan_file")
+            for f_item in w_files:
+                _raw_b = f_item.read()
+                f_item.seek(0)
+                BlotterInternalAnnex.objects.create(blotter_case=bc, title=f"{w_ref} ? Signed Walk-In Interview ({f_item.name})", file=f_item, file_data=_raw_b, content_type=getattr(f_item, "content_type", "application/octet-stream") or "application/octet-stream", uploaded_by=f"{actor_name} ({actor_role})")
+            SystemAuditLog.objects.create(barangay=brgy, action_type="BLOTTER_WALKIN_INTERVIEW_LOGGED", actor_name=actor_name, actor_role=actor_role, reference_code=w_ref, details=f"Logged in-person walk-in interview {w_ref} for {bc.case_number} (scans attached: {len(w_files)}).")
+            request.session["bioas_blotter_assess_notice"] = f"Walk-in interview logged ({w_ref}) & reflected in Section 3! Citizen Portal online prompt locked."
+            return redirect(request.get_full_path())
+
         elif act == "TRACK_A_ESCALATE_SUMMON":
             if bc.is_vawc_confidential:
                 request.session["bioas_blotter_assess_err"] = "RA 9262 Prohibition: KP mediation / e-Summon cannot be issued on VAWC or Child Protection cases."

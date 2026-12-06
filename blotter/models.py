@@ -137,12 +137,51 @@ class BlotterCase(models.Model):
         return self.latest_interview_answer_text if self.has_interview_answer else self.initial_statement_text
 
     @property
+    def walkin_interview_meta(self):
+        import re
+        pat = r"\[Walk-In Interview Logged \| Ref#:\s*([^|\]]+)\s*\|\s*Officer:\s*([^|\]]+)\s*\|\s*Date:\s*([^\]]+)\]:\s*([\s\S]*?)(?=\n\n\[|$)"
+        m = re.search(pat, self.narrative_summary or "")
+        if not m:
+            return None
+        ref = m.group(1).strip()
+        return {
+            "ref": ref,
+            "officer": m.group(2).strip(),
+            "dt": m.group(3).strip(),
+            "notes": m.group(4).strip(),
+            "has_scan": self.internal_annexes.filter(title__icontains=ref).exists(),
+        }
+
+    @property
     def formal_section_iii_text(self):
         init_txt = self.initial_statement_text
         iv_txt = self.latest_interview_answer_text
+        wim = self.walkin_interview_meta
+        parts = [init_txt]
         if iv_txt:
-            return f"{init_txt}\n\n--------------------------------------------------------------------------------\nSUPPLEMENTAL COMPLAINANT INTERVIEW STATEMENT (LATEST VERIFIED RESPONSE)\n--------------------------------------------------------------------------------\n{iv_txt}"
-        return init_txt
+            parts.append(
+                "--------------------------------------------------------------------------------\n"
+                "SUPPLEMENTAL COMPLAINANT INTERVIEW STATEMENT (LATEST VERIFIED RESPONSE)\n"
+                "--------------------------------------------------------------------------------\n"
+                + iv_txt
+            )
+        if wim:
+            st = (
+                "VERIFIED & MERGED (Signed Sheet Attached under " + wim["ref"] + ")"
+                if wim["has_scan"]
+                else "LOGGED AT BARANGAY HALL ? PENDING SCANNED SHEET UPLOAD"
+            )
+            parts.append(
+                "--------------------------------------------------------------------------------\n"
+                "IN-PERSON BARANGAY WALK-IN INTERVIEW RECORD (REF# " + wim["ref"] + ")\n"
+                "--------------------------------------------------------------------------------\n"
+                "Reference No.   : " + wim["ref"] + "\n"
+                "Conducted By    : " + wim["officer"] + "\n"
+                "Date & Time     : " + wim["dt"] + "\n"
+                "Document Status : " + st + "\n"
+                "Interview Notes : " + wim["notes"]
+            )
+        return "\n\n".join(parts)
 
     @property
     def has_statement_revisions(self):
