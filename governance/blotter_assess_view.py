@@ -439,14 +439,18 @@ def blotter_assess_page(request, blotter_id):
                 if not cit_obj:
                     continue
                 scode = f'SUM-{bc.case_number}-{cit_obj.id}'
-                LuponSummonNotice.objects.update_or_create(blotter_case=bc, recipient_citizen=cit_obj, defaults={'barangay': brgy, 'summon_code': scode, 'party_role': role_code[:25], 'hearing_date': h_date, 'hearing_time': h_time, 'venue': venue, 'issued_by': f'{actor_name} ({actor_role})'})
+                t_att = bc.next_attempt_number if bc.is_reschedule_unlocked else bc.current_attempt_number
+                scode = f'SUM-{bc.case_number}-{cit_obj.id}-T{t_att}' if t_att > 1 else scode
+                LuponSummonNotice.objects.update_or_create(blotter_case=bc, recipient_citizen=cit_obj, attempt_number=t_att, defaults={'barangay': brgy, 'summon_code': scode, 'party_role': role_code[:25], 'hearing_date': h_date, 'hearing_time': h_time, 'venue': venue, 'issued_by': f'{actor_name} ({actor_role})', 'status': 'ISSUED_UNREAD', 'acknowledged_at': None, 'citizen_note': '', 'reschedule_reason': ''})
                 created_cnt += 1
             witness_id = request.POST.get('witness_citizen_id', '').strip()
             if witness_id.isdigit():
                 w_cit = CitizenProfile.objects.filter(id=int(witness_id), barangay=brgy, is_archived=False).first()
                 if w_cit:
                     scode = f'SUM-{bc.case_number}-{w_cit.id}'
-                    LuponSummonNotice.objects.update_or_create(blotter_case=bc, recipient_citizen=w_cit, defaults={'barangay': brgy, 'summon_code': scode, 'party_role': 'WITNESS', 'hearing_date': h_date, 'hearing_time': h_time, 'venue': venue, 'issued_by': f'{actor_name} ({actor_role})'})
+                    t_att = bc.next_attempt_number if bc.is_reschedule_unlocked else bc.current_attempt_number
+                    scode = f'SUM-{bc.case_number}-{w_cit.id}-T{t_att}' if t_att > 1 else scode
+                    LuponSummonNotice.objects.update_or_create(blotter_case=bc, recipient_citizen=w_cit, attempt_number=t_att, defaults={'barangay': brgy, 'summon_code': scode, 'party_role': 'WITNESS', 'hearing_date': h_date, 'hearing_time': h_time, 'venue': venue, 'issued_by': f'{actor_name} ({actor_role})', 'status': 'ISSUED_UNREAD', 'acknowledged_at': None, 'citizen_note': '', 'reschedule_reason': ''})
                     created_cnt += 1
             if created_cnt == 0:
                 request.session['bioas_blotter_assess_err'] = 'Select at least one party (Complainant, Respondent, or 201 Witness) to issue an e-Summon.'

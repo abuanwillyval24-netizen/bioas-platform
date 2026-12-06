@@ -52,8 +52,11 @@ def handle_kp3(request, active_barangay, actor_name, actor_role):
         if cur >= 3:
             messages.warning(request, f'{bc.case_number} reached Attempt 3 of 3. Issue CFA in workspace.')
             return redirect(request.get_full_path())
-        latest_s = bc.summons.filter(attempt_number=cur).order_by('-id').first()
-        LuponHearingAttemptLog.objects.create(barangay=active_barangay, blotter_case=bc, attempt_number=cur, hearing_date=latest_s.hearing_date if latest_s else None, hearing_time=latest_s.hearing_time if latest_s else None, venue=latest_s.venue if latest_s else 'Barangay Lupon Session Hall', roll_call_summary=f'Attempt #{cur} Rescheduled from Dashboard by {actor_name}: {reason}', outcome='RESUMMON_NEXT', remarks=reason[:255], logged_by=actor_name)
+        cur_sm = list(bc.summons.select_related('recipient_citizen').filter(attempt_number=cur).order_by('id'))
+        latest_s = cur_sm[-1] if cur_sm else None
+        r_lines = [f'* {x.recipient_citizen.full_name} ({x.get_party_role_display()}): {x.get_status_display()}' + (f' - Note: {x.citizen_note}' if x.citizen_note else '') for x in cur_sm]
+        r_txt = ('\n'.join(r_lines) + '\n') if r_lines else ''
+        LuponHearingAttemptLog.objects.create(barangay=active_barangay, blotter_case=bc, attempt_number=cur, hearing_date=latest_s.hearing_date if latest_s else None, hearing_time=latest_s.hearing_time if latest_s else None, venue=latest_s.venue if latest_s else 'Barangay Lupon Session Hall', roll_call_summary=f'{r_txt}Rescheduled from Dashboard by {actor_name}: {reason}', outcome='RESUMMON_NEXT', remarks=reason[:255], logged_by=actor_name)
         bc.summons.filter(attempt_number=cur).update(reschedule_reason=reason[:255])
         up_file = request.FILES.get('reschedule_proof_file')
         merged_note = ''
@@ -73,7 +76,7 @@ def handle_kp3(request, active_barangay, actor_name, actor_role):
         stag = request.POST.get("single_summon_tag", "").strip()
         if ":" in stag and stag.split(":",1)[0].isdigit():
             sid_s, st_s = stag.split(":", 1)
-            sm_one = LuponSummonNotice.objects.select_related('blotter_case', 'recipient_citizen').filter(id=int(sid_s), barangay=brgy).first()
+            sm_one = LuponSummonNotice.objects.select_related('blotter_case', 'recipient_citizen').filter(id=int(sid_s), barangay=active_barangay).first()
             if sm_one:
                 ind_r = request.POST.get(f'remark_{sm_one.id}', '').strip()[:180]
                 sm_one.status = st_s
