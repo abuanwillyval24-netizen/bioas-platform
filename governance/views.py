@@ -1671,7 +1671,7 @@ def command_dashboard(request):
     _cb = {}
     for _sp in councilor_staff_list:
         for _pk in purok_names:
-            if _pk.lower() in (_sp.assigned_purok or '').lower() or _pk.lower() in (_sp.committee_assignment or '').lower(): _cb.setdefault(_pk, f'Hon. {_sp.full_name}')
+            if _pk.lower() in (getattr(_sp, 'assigned_purok', '') or '').lower() or _pk.lower() in (getattr(_sp, 'committee_assignment', '') or '').lower(): _cb.setdefault(_pk, f'Hon. {_sp.full_name}')
     purok_rows = []
     for p in purok_names:
         _pm = [c for c in active_citizens if (c.purok or 'Purok I') == p]
