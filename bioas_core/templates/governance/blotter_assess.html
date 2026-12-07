@@ -907,5 +907,100 @@ function setKpTimeNow(){
   applyKpTimePop();
 }
 </script>
+
+<!-- BIOAS Modern Confirmation Modal -->
+<div id="bioasModernConfirmModal" style="display:none; position:fixed; inset:0; z-index:99999; background:rgba(15,23,42,0.55); backdrop-filter:blur(4px); align-items:center; justify-content:center; padding:16px;">
+  <div style="background:#ffffff; width:100%; max-width:440px; border-radius:16px; box-shadow:0 24px 48px -12px rgba(15,23,42,0.28); border:1px solid #e2e8f0; overflow:hidden; animation:bioasPopIn 0.18s ease-out;">
+    <div style="padding:20px 24px 14px 24px; display:flex; align-items:flex-start; gap:14px;">
+      <div style="width:42px; height:42px; border-radius:12px; background:#eff6ff; color:#1d4ed8; display:flex; align-items:center; justify-content:center; flex-shrink:0; font-size:1.2rem; font-weight:700;">
+        &#9878;
+      </div>
+      <div style="flex:1;">
+        <h3 id="bioasConfirmTitle" style="margin:0 0 6px 0; font-size:1.05rem; font-weight:700; color:#0f172a;">Confirm Official Action</h3>
+        <p id="bioasConfirmBody" style="margin:0; font-size:0.88rem; line-height:1.5; color:#475569;"></p>
+      </div>
+    </div>
+    <div style="margin:0 24px 18px 24px; padding:10px 12px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; font-size:0.78rem; color:#64748b;">
+      This action updates the official Katarungang Pambarangay blotter record and immutable audit log.
+    </div>
+    <div style="padding:14px 24px; background:#f8fafc; border-top:1px solid #e2e8f0; display:flex; justify-content:flex-end; gap:10px;">
+      <button type="button" id="bioasConfirmCancelBtn" style="padding:9px 16px; border-radius:9px; border:1px solid #cbd5e1; background:#ffffff; color:#334155; font-size:0.86rem; font-weight:600; cursor:pointer;">
+        Cancel
+      </button>
+      <button type="button" id="bioasConfirmOkBtn" style="padding:9px 18px; border-radius:9px; border:none; background:linear-gradient(135deg,#1e40af,#2563eb); color:#ffffff; font-size:0.86rem; font-weight:600; cursor:pointer; box-shadow:0 4px 12px rgba(37,99,235,0.28);">
+        Confirm &amp; Proceed
+      </button>
+    </div>
+  </div>
+</div>
+<style>
+@keyframes bioasPopIn {
+  from { opacity:0; transform:scale(0.95) translateY(6px); }
+  to { opacity:1; transform:scale(1) translateY(0); }
+}
+</style>
+<script>
+(function(){
+  var pendingForm = null;
+  var pendingSubmitter = null;
+  var bypassConfirm = false;
+
+  window.showBioasConfirm = function(message, onConfirm){
+    var modal = document.getElementById('bioasModernConfirmModal');
+    var body = document.getElementById('bioasConfirmBody');
+    var okBtn = document.getElementById('bioasConfirmOkBtn');
+    var cancelBtn = document.getElementById('bioasConfirmCancelBtn');
+    if(!modal || !body || !okBtn || !cancelBtn) return;
+
+    var cleanMsg = (message || '').replace(/^Confirm Submission:\s*/i, '').trim();
+    body.textContent = cleanMsg || 'Are you sure you want to proceed with this official submission?';
+    modal.style.display = 'flex';
+
+    cancelBtn.onclick = function(){
+      modal.style.display = 'none';
+      pendingForm = null;
+      pendingSubmitter = null;
+    };
+    modal.onclick = function(e){
+      if(e.target === modal) cancelBtn.onclick();
+    };
+    okBtn.onclick = function(){
+      modal.style.display = 'none';
+      if(typeof onConfirm === 'function') onConfirm();
+    };
+  };
+
+  document.addEventListener('submit', function(e){
+    if(bypassConfirm) return;
+    var form = e.target;
+    if(!form || form.tagName !== 'FORM') return;
+    var method = (form.getAttribute('method') || 'GET').toUpperCase();
+    if(method !== 'POST') return;
+
+    var submitter = e.submitter || document.activeElement;
+    var btnLabel = submitter ? (submitter.innerText || submitter.value || '').trim() : 'Submit';
+    if(submitter && submitter.hasAttribute('data-no-confirm')) return;
+
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    pendingForm = form;
+    pendingSubmitter = submitter;
+
+    var promptText = 'Proceed with "' + btnLabel + '"?';
+    showBioasConfirm(promptText, function(){
+      bypassConfirm = true;
+      if(pendingSubmitter && pendingSubmitter.name){
+        var hiddenBtn = document.createElement('input');
+        hiddenBtn.type = 'hidden';
+        hiddenBtn.name = pendingSubmitter.name;
+        hiddenBtn.value = pendingSubmitter.value || '1';
+        pendingForm.appendChild(hiddenBtn);
+      }
+      pendingForm.submit();
+    });
+  }, true);
+})();
+</script>
+
 </body>
 </html>
