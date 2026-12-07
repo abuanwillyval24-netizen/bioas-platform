@@ -36,7 +36,7 @@ function toggleTrackAEdit(editing){
   if(editActs) editActs.style.display = editing ? "flex" : "none";
 }
 </script></div>{% endif %}{% if not bc.is_vawc_confidential %}<div class="card" style="border-top:4px solid #0f766e"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><strong style="color:#0f766e;font-size:.96rem">2B. Proceed to KP Form No. 9 e-Summon (Patawag) &amp; Official BLT</strong>{% if bc.summons.exists and not bc.is_reschedule_unlocked %}<span class="badge" style="background:#fef3c7;color:#92400e">&#128274; LOCKED &mdash; Attempt {{ bc.current_attempt_number }} of 3</span>{% elif bc.is_reschedule_unlocked %}<span class="badge" style="background:#dcfce7;color:#166534">&#128275; UNLOCKED &mdash; Reschedule Round {{ bc.next_attempt_number }}/3</span>{% elif not is_endorsed_next_tier %}<span class="badge" style="background:#fef3c7;color:#92400e">⏳ IDLE (Awaiting Front-Desk Endorsement)</span>{% elif not is_decision_official %}<span class="badge" style="background:#f1f5f9;color:#475569">🔒 Lupon / Councilor / Captain Only</span>{% else %}<span class="badge" style="background:#dcfce7;color:#166534">✓ Unlocked — Decision Tier</span>{% endif %}</div><p style="margin:4px 0 10px;font-size:.77rem;color:#475569">Choose involved participants (Complainant, Respondent, Captain, Lupon Justice, Witness) &amp; set hearing schedule to generate Official Blotter <strong>BLT</strong> and dispatch e-Summons.</p>{% include "governance/partials/kp_reschedule_cfa_panel.html" %}{% if not bc.summons.exists and not is_endorsed_next_tier or not bc.summons.exists and not is_decision_official %}<div style="background:#f8fafc;border:1px dashed #94a3b8;border-radius:8px;padding:10px 12px;font-size:.78rem;color:#475569;margin-bottom:8px">{% if not is_endorsed_next_tier %}⏳ <strong>Button Idle During Assessment:</strong> Front-Desk must first verify parties and click <em>Submit &amp; Endorse to Next Tier</em> before KP Form No. 9 e-Summon &amp; Official BLT can be issued.{% else %}🔒 <strong>Restricted to Decision Authority:</strong> Only the Punong Barangay (Captain), Peace &amp; Order Councilor, or Lupon Member can issue KP Form No. 9 e-Summon &amp; Official BLT.{% endif %}</div>{% endif %}<fieldset {% if bc.summons.exists and not bc.is_reschedule_unlocked or not is_endorsed_next_tier or not is_decision_official %}disabled style="border:0;padding:0;margin:0;opacity:.55;pointer-events:none"{% else %}style="border:0;padding:0;margin:0"{% endif %}><form method="post" style="display:grid;gap:8px">{% csrf_token %}<input type="hidden" name="assess_action" value="ISSUE_KP_ESUMMON"><div style="display:grid;grid-template-columns:1fr 1fr 1.3fr;gap:6px"><div><label>Hearing Date *</label><input type="date" id="kpHearingDateInput" name="hearing_date" min="{{ today_iso }}" required onchange="syncKpHearingTimeGuard()"></div><div><label>Hearing Time *</label><div id="kpTimeWrap" style="position:relative;display:flex;align-items:center;">
-  <input type="time" id="kpHearingTimeInput" name="hearing_time"  oninput="syncKpHearingTimeGuard()" onchange="syncKpHearingTimeGuard()" id="kpHearingTimeInput" required onclick="openKpTimePop()">
+  <input type="hidden" name="hearing_time" id="kpHearingTimeHidden" value=""><input type="text" id="kpHearingTimeInput" readonly placeholder="--:-- --" onclick="openKpTimePop()" style="width:100%; padding:8px 34px 8px 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.88rem; color:#0f172a; background:#ffffff url('data:image/svg+xml;utf8,<svg xmlns=%22http://w3.org width=%2216%22 height=%2216%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%23475569%22 stroke-width=%222%22><circle cx=%2212%22 cy=%2212%22 r=%2210%22/><polyline points=%2212 6 12 12 16 14%22/></svg>') no-repeat right 10px center; cursor:pointer; box-sizing:border-box;">
   <div id="kpTimePop" style="display:none;position:absolute;top:100%;left:0;margin-top:6px;z-index:9999;background:#fff;border:1px solid #cbd5e1;border-top:4px solid #0f766e;border-radius:11px;box-shadow:0 16px 36px rgba(15,23,42,.24);padding:11px 12px;width:248px;">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
       <span style="font-size:.73rem;font-weight:800;color:#0f172a;">Select Hearing Time</span>
@@ -744,6 +744,12 @@ function showBioasProgress(){
   });
 })();
 
+function formatKp12Hour(h24, min){
+  var ap = h24 >= 12 ? 'PM' : 'AM';
+  var h12 = h24 % 12; if(h12 === 0) h12 = 12;
+  return (h12 < 10 ? '0' : '') + h12 + ':' + (min < 10 ? '0' : '') + min + ' ' + ap;
+}
+
 function isKpSelectedDateToday(){
   var hd = document.querySelector('input[name="hearing_date"]');
   if(!hd || !hd.value) return true;
@@ -766,7 +772,6 @@ function syncKpTimeConstraints(autoBump){
   var isToday = isKpSelectedDateToday();
   var minMins = isToday ? getKpMinAllowedMinutes() : 0;
 
-  // Enable/disable AM vs PM
   Array.from(apSel.options).forEach(function(opt){
     if(!isToday){ opt.disabled = false; return; }
     var maxSlotForAp = (opt.value === 'AM') ? (11 * 60 + 59) : (23 * 60 + 59);
@@ -779,7 +784,6 @@ function syncKpTimeConstraints(autoBump){
 
   var ap = apSel.value || 'AM';
 
-  // Enable/disable Hours for selected AM/PM
   Array.from(hSel.options).forEach(function(opt){
     if(!isToday){ opt.disabled = false; return; }
     var h12 = parseInt(opt.value, 10) || 12;
@@ -789,13 +793,12 @@ function syncKpTimeConstraints(autoBump){
   });
   if(autoBump || (hSel.options[hSel.selectedIndex] && hSel.options[hSel.selectedIndex].disabled)){
     var validHr = Array.from(hSel.options).find(function(o){ return !o.disabled; });
-    if(validHr && (autoBump || hSel.options[hSel.selectedIndex].disabled)) hSel.value = validHr.value;
+    if(validHr) hSel.value = validHr.value;
   }
 
   var selH12 = parseInt(hSel.value, 10) || 12;
   var selH24 = (selH12 % 12) + (ap === 'PM' ? 12 : 0);
 
-  // Enable/disable Minutes for selected Hour + AM/PM
   Array.from(mSel.options).forEach(function(opt){
     if(!isToday){ opt.disabled = false; return; }
     var mm = parseInt(opt.value, 10) || 0;
@@ -809,11 +812,11 @@ function syncKpTimeConstraints(autoBump){
 }
 
 function openKpTimePop(){
-  var inp = document.getElementById('kpHearingTimeInput');
+  var hid = document.getElementById('kpHearingTimeHidden');
   var pop = document.getElementById('kpTimePop');
-  if(!inp || !pop) return;
+  if(!pop) return;
   if(pop.style.display === 'block') return;
-  var val = inp.value;
+  var val = hid ? hid.value : '';
   var d = new Date();
   d.setMinutes(d.getMinutes() + 1);
   var h24 = d.getHours(), min = d.getMinutes();
@@ -824,9 +827,9 @@ function openKpTimePop(){
   }
   var ap = h24 >= 12 ? 'PM' : 'AM';
   var h12 = h24 % 12; if(h12 === 0) h12 = 12;
+  document.getElementById('kpTpAmPm').value = ap;
   document.getElementById('kpTpHour').value = (h12 < 10 ? '0' : '') + h12;
   document.getElementById('kpTpMin').value = (min < 10 ? '0' : '') + min;
-  document.getElementById('kpTpAmPm').value = ap;
   syncKpTimeConstraints(false);
   pop.style.display = 'block';
 }
@@ -838,13 +841,19 @@ function closeKpTimePop(){
 
 function applyKpTimePop(){
   var inp = document.getElementById('kpHearingTimeInput');
-  if(!inp) return;
+  var hid = document.getElementById('kpHearingTimeHidden');
   var h12 = parseInt(document.getElementById('kpTpHour').value, 10) || 12;
-  var mm = document.getElementById('kpTpMin').value || '00';
+  var mm = parseInt(document.getElementById('kpTpMin').value, 10) || 0;
   var ap = document.getElementById('kpTpAmPm').value || 'AM';
   var h24 = (h12 % 12) + (ap === 'PM' ? 12 : 0);
-  inp.value = (h24 < 10 ? '0' : '') + h24 + ':' + mm;
-  inp.dispatchEvent(new Event('change', {bubbles:true}));
+  var val24 = (h24 < 10 ? '0' : '') + h24 + ':' + (mm < 10 ? '0' : '') + mm;
+  if(hid){
+    hid.value = val24;
+    hid.dispatchEvent(new Event('change', {bubbles:true}));
+  }
+  if(inp){
+    inp.value = formatKp12Hour(h24, mm);
+  }
   closeKpTimePop();
 }
 
@@ -858,11 +867,9 @@ function setKpTimeNow(){
   var h24 = d.getHours(), min = d.getMinutes();
   var ap = h24 >= 12 ? 'PM' : 'AM';
   var h12 = h24 % 12; if(h12 === 0) h12 = 12;
-  var hStr = (h12 < 10 ? '0' : '') + h12;
-  var mStr = (min < 10 ? '0' : '') + min;
   document.getElementById('kpTpAmPm').value = ap;
-  document.getElementById('kpTpHour').value = hStr;
-  document.getElementById('kpTpMin').value = mStr;
+  document.getElementById('kpTpHour').value = (h12 < 10 ? '0' : '') + h12;
+  document.getElementById('kpTpMin').value = (min < 10 ? '0' : '') + min;
   applyKpTimePop();
 }
 </script>
