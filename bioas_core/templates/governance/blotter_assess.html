@@ -736,6 +736,13 @@ function showBioasProgress(){
   var hdEl = document.querySelector('input[name="hearing_date"]');
   if(hdEl){
     hdEl.addEventListener('change', function(){ syncKpTimeConstraints(true); });
+    var frm = hdEl.closest('form');
+    if(frm){
+      frm.addEventListener('submit', function(){
+        var hid = document.getElementById('kpHearingTimeHidden');
+        if(hid && !hid.value){ applyKpTimePop(); }
+      });
+    }
   }
   document.addEventListener('click', function(e){
     var w = document.getElementById('kpTimeWrap');
@@ -754,8 +761,12 @@ function isKpSelectedDateToday(){
   var hd = document.querySelector('input[name="hearing_date"]');
   if(!hd || !hd.value) return true;
   var d = new Date();
-  var todayStr = d.getFullYear() + '-' + ((d.getMonth()+1<10?'0':'')+(d.getMonth()+1)) + '-' + ((d.getDate()<10?'0':'')+d.getDate());
-  return hd.value === todayStr;
+  var yyyy = d.getFullYear();
+  var mm = (d.getMonth()+1<10?'0':'')+(d.getMonth()+1);
+  var dd = (d.getDate()<10?'0':'')+d.getDate();
+  var isoToday = yyyy + '-' + mm + '-' + dd;
+  var usToday = mm + '/' + dd + '/' + yyyy;
+  return hd.value === isoToday || hd.value === usToday;
 }
 
 function getKpMinAllowedMinutes(){
@@ -772,39 +783,62 @@ function syncKpTimeConstraints(autoBump){
   var isToday = isKpSelectedDateToday();
   var minMins = isToday ? getKpMinAllowedMinutes() : 0;
 
+  // Enable/disable AM vs PM (PM is never disabled on today)
   Array.from(apSel.options).forEach(function(opt){
-    if(!isToday){ opt.disabled = false; return; }
-    var maxSlotForAp = (opt.value === 'AM') ? (11 * 60 + 59) : (23 * 60 + 59);
-    opt.disabled = maxSlotForAp < minMins;
+    if(!isToday || opt.value === 'PM'){ opt.disabled = false; return; }
+    opt.disabled = (11 * 60 + 59) < minMins;
   });
   if(apSel.options[apSel.selectedIndex] && apSel.options[apSel.selectedIndex].disabled){
-    var validAp = Array.from(apSel.options).find(function(o){ return !o.disabled; });
-    if(validAp) apSel.value = validAp.value;
+    apSel.value = 'PM';
   }
 
   var ap = apSel.value || 'AM';
 
+  // Enable/disable Hours for selected AM/PM
   Array.from(hSel.options).forEach(function(opt){
-    if(!isToday){ opt.disabled = false; return; }
     var h12 = parseInt(opt.value, 10) || 12;
+    var baseLabel = (h12 < 10 ? '0' : '') + h12;
+    if(!isToday){
+      opt.disabled = false;
+      opt.textContent = baseLabel;
+      return;
+    }
     var h24 = (h12 % 12) + (ap === 'PM' ? 12 : 0);
     var maxSlotForHr = h24 * 60 + 59;
-    opt.disabled = maxSlotForHr < minMins;
+    var isPast = maxSlotForHr < minMins;
+    opt.disabled = isPast;
+    opt.textContent = isPast ? (baseLabel + ' (past ' + ap + ')') : baseLabel;
   });
+
   if(autoBump || (hSel.options[hSel.selectedIndex] && hSel.options[hSel.selectedIndex].disabled)){
     var validHr = Array.from(hSel.options).find(function(o){ return !o.disabled; });
-    if(validHr) hSel.value = validHr.value;
+    if(validHr){
+      hSel.value = validHr.value;
+    } else if(ap === 'AM'){
+      apSel.value = 'PM';
+      syncKpTimeConstraints(true);
+      return;
+    }
   }
 
   var selH12 = parseInt(hSel.value, 10) || 12;
   var selH24 = (selH12 % 12) + (ap === 'PM' ? 12 : 0);
 
+  // Enable/disable Minutes for selected Hour + AM/PM
   Array.from(mSel.options).forEach(function(opt){
-    if(!isToday){ opt.disabled = false; return; }
     var mm = parseInt(opt.value, 10) || 0;
+    var baseMin = (mm < 10 ? '0' : '') + mm;
+    if(!isToday){
+      opt.disabled = false;
+      opt.textContent = baseMin;
+      return;
+    }
     var slotMins = selH24 * 60 + mm;
-    opt.disabled = slotMins < minMins;
+    var isPast = slotMins < minMins;
+    opt.disabled = isPast;
+    opt.textContent = isPast ? (baseMin + ' (past)') : baseMin;
   });
+
   if(mSel.options[mSel.selectedIndex] && mSel.options[mSel.selectedIndex].disabled){
     var validMin = Array.from(mSel.options).find(function(o){ return !o.disabled; });
     if(validMin) mSel.value = validMin.value;
