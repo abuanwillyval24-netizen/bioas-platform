@@ -396,7 +396,7 @@ def blotter_assess_page(request, blotter_id):
             SystemAuditLog.objects.create(barangay=brgy, action_type="BLOTTER_RETURNED_FRONTDESK", actor_name=actor_name, actor_role=actor_role, reference_code=bc.case_number, details=f"Returned {bc.case_number} to Front-Desk for further intake verification. {notes}".strip())
             request.session["bioas_blotter_assess_notice"] = f"Case {bc.case_number} returned to Front-Desk Intake queue."
             return redirect(request.get_full_path())
-        elif act in ("TRIGGER_KP_RESCHEDULE", "ISSUE_KP_ESUMMON", "ISSUE_KP_CFA"):
+        elif act in ("TRIGGER_KP_RESCHEDULE", "ISSUE_KP_ESUMMON", "ISSUE_KP_CFA", "ISSUE_KP_SETTLEMENT", "ISSUE_KP_EXECUTION"):
             from governance.kp_reschedule_flow import handle_kp_reschedule_and_cfa
             if handle_kp_reschedule_and_cfa(request, bc, brgy, actor_name, actor_role, is_decision_official, is_endorsed_next_tier):
                 return redirect(request.get_full_path())
@@ -576,7 +576,7 @@ def blotter_assess_page(request, blotter_id):
             _cells.append({"date": _s.hearing_date.strftime("%b %d, %Y") if (_s and _s.hearing_date) else "—", "time": _s.hearing_time.strftime("%I:%M %p") if (_s and _s.hearing_time) else "", "code": f"SUM-{bc.case_number}" if _s else "", "status": _s.get_status_display() if _s else "Not Issued", "reason": (_s.reschedule_reason if _s else "")})
         summon_matrix_rows.append({"name": _p["name"], "role": _p["role"], "cells": _cells})
     return render(request, "governance/blotter_assess.html", {
-        "summon_matrix_cols": summon_matrix_cols, "summon_matrix_rows": summon_matrix_rows,
+        "settlement_meta": __import__("governance.kp_settlement_exec_pdf", fromlist=["parse_settlement_meta"]).parse_settlement_meta(bc), "summon_matrix_cols": summon_matrix_cols, "summon_matrix_rows": summon_matrix_rows,
         "staff_captains": staff_captains, "staff_councilors": staff_councilors, "staff_lupon": staff_lupon, "staff_secretaries": staff_secretaries, "staff_chief_tanod": staff_chief_tanod,
         "city_logo_url": city_logo_url, "brgy_logo_url": brgy_logo_url, "lgu_prov_name": lgu_prov_name, "lgu_city_name": lgu_city_name,
         "bc": bc, "brgy": brgy, "actor_name": actor_name, "actor_role": actor_role, "is_decision_official": is_decision_official, "is_front_desk": is_front_desk, "is_endorsed_next_tier": is_endorsed_next_tier,
@@ -901,7 +901,7 @@ def blotter_summon_pdf(request, case_id):
 def blotter_cfa_pdf(request, case_id):
     from django.http import HttpResponse, HttpResponseForbidden
     from django.shortcuts import get_object_or_404
-    from governance.kp20_cfa_pdf import render_kp20_cfa_pdf
+    from governance.kp_cfa_pdf import render_kp_cfa_pdf
     from citizens.models import CitizenProfile
     bc = get_object_or_404(BlotterCase, id=case_id)
     sp = getattr(request.user, "staff_profile", None)
@@ -911,7 +911,28 @@ def blotter_cfa_pdf(request, case_id):
     is_party = bool(cit and (bc.complainant_citizen_id == cit.id or bc.respondent_citizen_id == cit.id or bc.summons.filter(recipient_citizen=cit).exists()))
     if not (is_staff or is_party):
         return HttpResponseForbidden("Access Restricted")
-    resp = HttpResponse(render_kp20_cfa_pdf(bc), content_type="application/pdf")
+    resp = HttpResponse(render_kp_cfa_pdf(bc), content_type="application/pdf")
     disp = "attachment" if (request.GET.get("raw") or "").strip() == "1" else "inline"
     resp["Content-Disposition"] = f'{disp}; filename="CFA-{bc.case_number}.pdf"'
+    return resp
+@xframe_options_sameorigin
+def blotter_settlement_pdf(request, case_id):
+    from django.http import HttpResponse, HttpResponseForbidden
+    from django.shortcuts import get_object_or_404
+    from governance.kp_settlement_exec_pdf import render_kp_settlement_exec_pdf
+    from citizens.models import CitizenProfile
+    bc = get_object_or_404(BlotterCase, id=case_id)
+    sp = getattr(request.user, "staff_profile", None)
+    cid = request.session.get("citizen_auth_id")
+    cit = CitizenProfile.objects.filter(id=cid).first() if cid else getattr(request.user, "citizen_profile", None)
+    is_staff = bool(getattr(request.user, "is_authenticated", False) and (request.user.is_superuser or (sp and sp.barangay_id == bc.barangay_id)))
+    is_party = bool(cit and (bc.complainant_citizen_id == cit.id or bc.respondent_citizen_id == cit.id or bc.summons.filter(recipient_citizen=cit).exists()))
+    if not (is_staff or is_party):
+        return HttpResponseForbidden("Access Restricted")
+    doc_type = (request.GET.get("form") or "KP15").strip().upper()
+    if doc_type not in ("KP15", "KP19", "KP23", "KP24"):
+        doc_type = "KP15"
+    resp = HttpResponse(render_kp_settlement_exec_pdf(bc, doc_type=doc_type), content_type="application/pdf")
+    disp = "attachment" if (request.GET.get("raw") or "").strip() == "1" else "inline"
+    resp["Content-Disposition"] = f'{disp}; filename="{doc_type}-{bc.case_number}.pdf"'
     return resp
