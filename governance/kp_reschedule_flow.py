@@ -84,6 +84,16 @@ def handle_kp_reschedule_and_cfa(request, bc, brgy, actor_name, actor_role, is_d
         else:
             bc.narrative_summary = (bc.narrative_summary or '') + f'{nl}[CHRONOLOGY - {r_lbl.upper()} ISSUED (Attempt {t_att} of 3)]{nl}- Updated Schedule & Venue: {hd} at {ht} - {vn}{nl}- Re-Validated Facilitators: {odesc}{nl}- Re-Validated Parties & Witnesses: {pdesc}'
         bc.stage = 'SUMMONS_ISSUED'; bc.presiding_officer = actor_name; bc.save()
+        try:
+            from governance.kp9_summon_pdf import render_kp9_summon_pdf
+            _s_pdf = render_kp9_summon_pdf(bc, as_png=False, attempt_num=t_att)
+            _s_title = f'KP Form No. 9 e-Summon (Attempt {t_att} of 3) - {blt_no}'
+            BlotterInternalAnnex.objects.update_or_create(
+                blotter_case=bc, title=_s_title,
+                defaults={'file_data': _s_pdf, 'is_pdf': True, 'is_image': False, 'uploaded_by': f'{actor_name} ({actor_role})'}
+            )
+        except Exception:
+            pass
         request.session['bioas_blotter_assess_notice'] = f'Issued {r_lbl} ({len(items)} notices) under {blt_no}. 2B is now locked.'; return True
     if act == 'ISSUE_KP_CFA':
         if not is_decision_official or bc.current_attempt_number < 3: request.session['bioas_blotter_assess_err']='All 3 mandatory summonses must be exhausted first.'; return True
@@ -96,5 +106,17 @@ def handle_kp_reschedule_and_cfa(request, bc, brgy, actor_name, actor_role, is_d
         LuponHearingAttemptLog.objects.update_or_create(barangay=brgy,blotter_case=bc,attempt_number=3,defaults={'hearing_date':s0.hearing_date if s0 else None,'hearing_time':s0.hearing_time if s0 else None,'venue':s0.venue if s0 else 'Barangay Lupon Session Hall','roll_call_summary':nl.join(rl) or '3rd Summons Exhausted','outcome':oc,'remarks':f'{ft}: {att}'[:250],'logged_by':actor_name})
         ts = timezone.localtime(timezone.now()).strftime('%b %d, %Y %I:%M %p')
         bc.narrative_summary = (bc.narrative_summary or '') + f'{nl}[CHRONOLOGY - 4TH STEP FINAL DISPOSITION ({ts})]{nl}- Issuance: {ft}{nl}- Docket: {bc.case_number} (3 of 3 Summonses Exhausted){nl}- Attestation: {att}{nl}- Officer: {actor_name} ({actor_role})'
-        bc.save(); request.session['bioas_blotter_assess_notice'] = f'Generated {ft} and closed {bc.case_number}.'; return True
+        bc.save()
+        try:
+            from governance.kp_cfa_pdf import render_kp_cfa_pdf
+            _c_pdf = render_kp_cfa_pdf(bc, as_png=False)
+            _c_title = f'Official KP Form No. {ccode} ({ft.split(" - ")[0]}) - {bc.case_number}'
+            BlotterInternalAnnex.objects.filter(blotter_case=bc, title__startswith='Official KP Form No. ').delete()
+            BlotterInternalAnnex.objects.create(
+                blotter_case=bc, title=_c_title[:180], file_data=_c_pdf, is_pdf=True, is_image=False,
+                uploaded_by=f'{actor_name} ({actor_role})'
+            )
+        except Exception:
+            pass
+        request.session['bioas_blotter_assess_notice'] = f'Generated {ft}, archived to Case Repository, and merged into Formal Blotter {bc.case_number}.'; return True
     return False

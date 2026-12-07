@@ -19,7 +19,7 @@ def _draw_just(d, text, x, y, max_w, font, fill='#111111', line_h=30):
         y += line_h
     return y
 def _ord(n): return f'{n}{"th" if 11<=n%100<=13 else {1:"st",2:"nd",3:"rd"}.get(n%10,"th")}'
-def render_kp9_summon_pdf(bc, as_png=False):
+def render_kp9_summon_pdf(bc, as_png=False, attempt_num=None):
     brgy = bc.barangay; W, H, ML, MR, MT = 1654, 2339, 115, 115, 100
     def _fnt(sz, b=False, m=False):
         ps = ['C:/Windows/Fonts/courbd.ttf','/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf'] if (m and b) else (['C:/Windows/Fonts/cour.ttf','/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf'] if m else (['C:/Windows/Fonts/timesbd.ttf','/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf'] if b else ['C:/Windows/Fonts/times.ttf','/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf']))
@@ -46,7 +46,7 @@ def render_kp9_summon_pdf(bc, as_png=False):
     for txt, fnt in [('REPUBLIC OF THE PHILIPPINES',fh),(f'PROVINCE OF {prov_n}' if prov_n else '',fh),(f'CITY OF {city_n}' if city_n else '',fh),(f'BARANGAY {brgy_n}',fh_b),('OFFICE OF THE LUPONG TAGAPAMAYAPA',ft)]:
         if txt: d.text((W//2, y), txt, fill='#111111', font=fnt, anchor='mt'); y += 31
     y = max(y + 12, MT + 148); d.line([(ML,y),(W-MR,y)],fill='#111111',width=4); y += 22
-    cur_att = bc.current_attempt_number
+    cur_att = attempt_num or bc.current_attempt_number
     sm_list = list(bc.summons.select_related('recipient_citizen').filter(attempt_number=cur_att).order_by('id')) or list(bc.summons.select_related('recipient_citizen').order_by('-attempt_number','id'))
     s0 = sm_list[0] if sm_list else None
     comps = [bc.complainant_name or (bc.complainant_citizen.full_name if bc.complainant_citizen else 'Complainant')]
@@ -61,7 +61,7 @@ def render_kp9_summon_pdf(bc, as_png=False):
             all_rows.append((nm, st_lbl))
         else: all_rows.append((f'{nm} (Witness)', st_lbl))
     if not resps and bc.respondent_name: resps.append(bc.respondent_name); resp_rows.append((bc.respondent_name, f'Barangay {brgy_n.title()}, {city_n.title()} City'))
-    d.text((ML,y),f'Barangay Case No. : {bc.case_number}',fill='#111111',font=fb_b); d.text((W-MR,y),f'Summon Ref No. : SUM-{bc.case_number}',fill='#111111',font=fb_b,anchor='ra'); y += 32
+    d.text((ML,y),f'Barangay Case No. : {bc.case_number}',fill='#111111',font=fb_b); d.text((W-MR,y),f'Summon Ref No. : SUM-{bc.case_number}-R{cur_att}',fill='#111111',font=fb_b,anchor='ra'); y += 32
     d.text((ML,y),f'For               : {bc.get_category_display()}',fill='#111111',font=fb_b); y += 42
     for cn in comps: d.text((ML,y),cn,fill='#111111',font=fb_b); y += 28
     d.text((ML+120,y),'Complainant/s,',fill='#111111',font=fb); y += 34; d.text((ML+120,y),'— against —',fill='#111111',font=fb_b); y += 36

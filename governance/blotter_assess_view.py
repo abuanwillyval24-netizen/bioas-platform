@@ -497,6 +497,17 @@ def blotter_assess_page(request, blotter_id):
             bc.stage = 'SUMMONS_ISSUED'
             bc.presiding_officer = actor_name
             bc.save()
+            try:
+                from governance.kp9_summon_pdf import render_kp9_summon_pdf
+                _t_cur = bc.current_attempt_number or 1
+                _s_pdf0 = render_kp9_summon_pdf(bc, as_png=False, attempt_num=_t_cur)
+                _s_ttl0 = f'KP Form No. 9 e-Summon (Attempt {_t_cur} of 3) - {bc.case_number}'
+                BlotterInternalAnnex.objects.update_or_create(
+                    blotter_case=bc, title=_s_ttl0,
+                    defaults={'file_data': _s_pdf0, 'is_pdf': True, 'is_image': False, 'uploaded_by': f'{actor_name} ({actor_role})'}
+                )
+            except Exception:
+                pass
             for s_n in LuponSummonNotice.objects.filter(blotter_case=bc, attempt_number=bc.current_attempt_number).select_related('recipient_citizen'):
                 _rc = s_n.recipient_citizen
                 if _rc and _rc.email_address:
@@ -875,12 +886,13 @@ def blotter_summon_pdf(request, case_id):
     if not (is_staff or is_party):
         return HttpResponseForbidden("Access Restricted")
     raw_mode = (request.GET.get("raw") or "").strip().lower()
+    _att_q = int(request.GET.get('attempt')) if (request.GET.get('attempt') or '').isdigit() else None
     if raw_mode == "img":
-        png_bytes = render_kp9_summon_pdf(bc, as_png=True)
+        png_bytes = render_kp9_summon_pdf(bc, as_png=True, attempt_num=_att_q)
         resp = HttpResponse(png_bytes, content_type="image/png")
         resp["Content-Disposition"] = f'inline; filename="SUM-{bc.case_number}.png"'
         return resp
-    pdf_bytes = render_kp9_summon_pdf(bc, as_png=False)
+    pdf_bytes = render_kp9_summon_pdf(bc, as_png=False, attempt_num=_att_q)
     resp = HttpResponse(pdf_bytes, content_type="application/pdf")
     disp = "attachment" if raw_mode == "1" else "inline"
     resp["Content-Disposition"] = f'{disp}; filename="SUM-{bc.case_number}.pdf"'
