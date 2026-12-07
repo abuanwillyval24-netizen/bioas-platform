@@ -27,8 +27,8 @@ def handle_kp3(request, active_barangay, actor_name, actor_role):
         if hasattr(bc,'is_clearance_hold'): bc.is_clearance_hold=False
         bc.narrative_summary=(bc.narrative_summary or '')+f'\n\n[Released to Higher Court / CFA Issued - {ts} by {actor_name}]: {reason}'
         bc.save()
-        messages.success(request,f'{bc.case_number} released to Higher Court (CFA Issued) and locked in 04E. Protected Archive Vault.')
-        return redirect(f'{request.path}?tier=BARANGAY&module=BLOTTER&kp_tab=E')
+        messages.success(request,f'{bc.case_number} released to Higher Court (CFA Issued) and locked in 04F. CFA & Higher Court Release desk.')
+        return redirect(f'{request.path}?tier=BARANGAY&module=BLOTTER&kp_tab=F')
     if act == "DASH_WITHDRAW_BLOTTER_CASE":
         from django.shortcuts import redirect
         from django.contrib import messages
