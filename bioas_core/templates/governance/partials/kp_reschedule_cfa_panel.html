@@ -1,6 +1,51 @@
 ﻿{% if bc.is_vawc_confidential or bc.category == 'VAWC_RA9262' or bc.category == 'CHILD_PROTECTION' %}
 <div style="background:#fef2f2;border:2px solid #dc2626;border-radius:8px;padding:11px 14px;margin-bottom:10px;font-size:.78rem;color:#7f1d1d;">
-  <strong>🛡️ RA 9262 / Section 412(b) Guardrail — No CFA Required:</strong> VAWC and Child Protection cases are strictly prohibited from Barangay conciliation and bypass CFA issuance directly to the Court or Prosecutor's Office.
+  <strong>🛡️ RA 9262 / Section 412(b) Guardrail — No KP Settlement or CFA Permitted:</strong> VAWC and Child Protection cases are strictly prohibited from Barangay mediation/settlement and bypass directly to the Court or Prosecutor's Office.
+</div>
+{% elif bc.stage == 'SETTLED_AMICABLE' %}
+<div style="background:#ecfdf5;border:2px solid #059669;border-radius:8px;padding:12px 14px;margin-bottom:10px;">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+    <strong style="font-size:.86rem;color:#065f46;">🤝 Amicably Settled (KP Form No. 15 — Kasunduang Pag-aayos)</strong>
+    <a href="/blotter-settlement-pdf/{{ bc.id }}/?form=KP15" target="_blank" class="btn" style="background:#065f46;color:#fff;text-decoration:none;font-size:.76rem;padding:6px 11px;">📄 View / Print KP Form 15 PDF &nearr;</a>
+  </div>
+  <div style="font-size:.75rem;color:#047857;margin-bottom:8px;">
+    Settlement Date: <strong>{{ settlement_meta.settlement_date_pretty|default:"Recorded" }}</strong> &bull;
+    10-Day Statutory Finality Date: <strong>{{ settlement_meta.finality_date_pretty|default:"10 Days from Execution" }}</strong> &bull;
+    Clearance Hit: <strong>Cleared</strong>
+  </div>
+
+  {% if settlement_meta.has_execution %}
+  <div style="background:#eff6ff;border:1.5px solid #2563eb;border-radius:7px;padding:10px 12px;margin-top:6px;">
+    <div style="font-size:.8rem;font-weight:800;color:#1e40af;margin-bottom:6px;">⚖️ Execution Proceedings Issued (RA 7160 Section 417)</div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;">
+      <a href="/blotter-settlement-pdf/{{ bc.id }}/?form=KP23" target="_blank" class="btn" style="background:#1d4ed8;color:#fff;text-decoration:none;font-size:.74rem;padding:5px 10px;">📄 KP Form 23 (Motion) &nearr;</a>
+      <a href="/blotter-settlement-pdf/{{ bc.id }}/?form=KP19" target="_blank" class="btn" style="background:#1d4ed8;color:#fff;text-decoration:none;font-size:.74rem;padding:5px 10px;">📄 KP Form 19 (Hearing Notice) &nearr;</a>
+      <a href="/blotter-settlement-pdf/{{ bc.id }}/?form=KP24" target="_blank" class="btn" style="background:#0f172a;color:#fff;text-decoration:none;font-size:.74rem;padding:5px 10px;">📄 KP Form 24 (Notice of Execution) &nearr;</a>
+    </div>
+  </div>
+  {% elif settlement_meta.is_final %}
+  <div style="background:#fffbeb;border:1.5px solid #d97706;border-radius:7px;padding:10px 12px;margin-top:6px;">
+    <strong style="font-size:.8rem;color:#92400e;">⚖️ 10-Day Finality Reached — Enforce Unfulfilled Settlement (Section 417)</strong>
+    <p style="margin:4px 0 8px;font-size:.74rem;color:#78350f;">The 10-day repudiation period has lapsed. If the respondent fails to comply, issue KP Form 23 (Motion), KP Form 19 (Hearing Notice), and KP Form 24 (Notice of Execution).</p>
+    <form method="post" style="display:grid;gap:7px;">
+      {% csrf_token %}
+      <input type="hidden" name="assess_action" value="ISSUE_KP_EXECUTION">
+      <div>
+        <label style="font-size:.72rem;font-weight:800;color:#92400e;">Execution Hearing Date &amp; Time</label>
+        <input type="text" name="exec_hearing_schedule" placeholder="e.g. December 15, 2026 at 9:00 AM" style="font-size:.77rem;">
+      </div>
+      <div>
+        <label style="font-size:.72rem;font-weight:800;color:#92400e;">Verified Non-Compliance / Execution Remarks *</label>
+        <textarea name="exec_notes" rows="2" required placeholder="Specify unpaid amount or unfulfilled settlement obligation..."></textarea>
+      </div>
+      <button type="submit" class="btn" style="background:#b45309;font-size:.78rem;padding:8px 12px;">⚖️ Issue KP Forms 23, 19 &amp; 24 (Execution of Settlement)</button>
+    </form>
+  </div>
+  {% else %}
+  <div style="background:#f0fdf4;border:1px dashed #16a34a;border-radius:7px;padding:8px 11px;font-size:.74rem;color:#166534;">
+    ⏳ <strong>10-Day Statutory Repudiation Window Active:</strong> <strong>{{ settlement_meta.days_remaining }} day(s)</strong> remaining before final judgment status on <strong>{{ settlement_meta.finality_date_pretty }}</strong>. Execution (KP Forms 23, 19, 24) unlocks automatically upon finality.
+  </div>
+  {% endif %}
 </div>
 {% elif bc.stage == 'CFA_ISSUED' or bc.stage == 'CLOSED_ARCHIVED' and 'KP Form No. 21' in bc.narrative_summary %}
 <div style="background:#ecfdf5;border:2px solid #059669;border-radius:8px;padding:12px 14px;margin-bottom:10px;">
@@ -16,6 +61,39 @@
     🔒 <strong>Locked &mdash; Attempt {{ bc.current_attempt_number }} of 3 Active:</strong> Click <strong>🔄 Reschedule Patawag</strong> inside <strong>2. Track A</strong> above to log remarks &amp; upload supporting proof, which will unlock this Card 2B for Attempt {{ bc.next_attempt_number }} of 3.
   </div>
   {% endif %}
+
+  <div style="background:#f0fdf4;border:2px solid #059669;border-radius:8px;padding:12px 14px;margin-bottom:10px">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:6px">
+      <strong style="font-size:.84rem;color:#065f46">🤝 Conclude via Amicable Settlement (KP Form No. 15)</strong>
+      <span class="badge" style="background:#dcfce7;color:#166534">Section 411 &amp; 416 • Lifts Clearance Hit</span>
+    </div>
+    <form method="post" style="display:grid;gap:8px">
+      {% csrf_token %}
+      <input type="hidden" name="assess_action" value="ISSUE_KP_SETTLEMENT">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <div>
+          <label style="font-size:.73rem;font-weight:800;color:#065f46">Date Signed *</label>
+          <input type="date" name="settlement_date" value="{{ today_iso }}" required style="font-size:.78rem;">
+        </div>
+        <div>
+          <label style="font-size:.73rem;font-weight:800;color:#065f46">Compliance / Payment Deadline</label>
+          <input type="date" name="settlement_deadline" style="font-size:.78rem;">
+        </div>
+      </div>
+      <div>
+        <label style="font-size:.73rem;font-weight:800;color:#065f46">Facilitating Body *</label>
+        <select name="settlement_body" style="font-size:.78rem;font-weight:700">
+          <option value="Punong Barangay / Lupon Chairman">Punong Barangay / Lupon Chairman (Mediation)</option>
+          <option value="3-Member Pangkat ng Tagapagkasundo">3-Member Pangkat ng Tagapagkasundo (Conciliation)</option>
+        </select>
+      </div>
+      <div>
+        <label style="font-size:.73rem;font-weight:800;color:#065f46">Agreed Terms &amp; Conditions (Kasunduan) *</label>
+        <textarea name="settlement_terms" rows="2" required placeholder="State exact obligations, payment amounts, restitution, or mutual undertakings..."></textarea>
+      </div>
+      <button type="submit" class="btn" style="background:#059669;padding:9px 14px;font-size:.81rem">🤝 Record Amicable Settlement &amp; Generate KP Form 15 PDF</button>
+    </form>
+  </div>
 
   <div style="background:#fef2f2;border:2px solid #dc2626;border-radius:8px;padding:12px 14px;margin-bottom:10px">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:6px">
@@ -38,56 +116,3 @@
           {% if bc.current_attempt_number >= 3 %}
           <option value="NON_APPEARANCE_RESPONDENT">1. Willful Non-Appearance of Respondent (After 3 Mandatory Summonses) &rarr; KP Form No. 20-A</option>
           {% endif %}
-          <option value="FAILED_MEDIATION_CONCILIATION">2. No Amicable Settlement Reached After Mediation / Conciliation &rarr; KP Form No. 20 / 20-B</option>
-          <option value="REPUDIATION_OF_SETTLEMENT">3. Sworn Repudiation of Amicable Settlement (Within 10 Days due to Fraud, Violence, or Intimidation) &rarr; KP Form No. 20 / 20-B</option>
-          <option value="BREACH_RESCISSION">4. Non-Compliance / Breach of Settlement (Complainant Elects Rescission) &rarr; KP Form No. 20 / 20-B</option>
-          <option value="LAPSE_OF_PERIOD">5. Lapse of Statutory Conciliation Period / Failure to Constitute Pangkat (Without Complainant Fault) &rarr; KP Form No. 20</option>
-          {% if bc.current_attempt_number >= 3 %}
-          <option value="NON_APPEARANCE_COMPLAINANT">6. Willful Non-Appearance of Complainant (After 3 Mandatory Summonses) &rarr; Certificate to Bar Action (KP Form No. 21)</option>
-          {% endif %}
-        </select>
-      </div>
-      <div id="cfaBodyRow" style="display:none;">
-        <label style="font-size:.73rem;font-weight:800;color:#7f1d1d">Conciliation Body &amp; Signatories *</label>
-        <select id="cfaBodySelect" name="cfa_presiding_body" onchange="syncCfaGroundUi()" style="font-size:.77rem;font-weight:700">
-          <option value="LUPON">Punong Barangay / Lupon Chairman (KP Form No. 20 — Certified by Lupon Secretary)</option>
-          <option value="PANGKAT">3-Member Pangkat ng Tagapagkasundo (KP Form No. 20-B — Certified by Pangkat Secretary)</option>
-        </select>
-      </div>
-      <div id="cfaRepudiationRow" style="display:none;">
-        <label style="font-size:.73rem;font-weight:800;color:#7f1d1d">Date of Sworn Repudiation Statement *</label>
-        <input type="date" id="cfaRepudiationDate" name="cfa_repudiation_date" style="font-size:.78rem;">
-      </div>
-      <div>
-        <label style="font-size:.73rem;font-weight:800;color:#7f1d1d">Final Attestation Notes *</label>
-        <textarea name="cfa_attestation_notes" rows="2" required placeholder="State official Lupon/Pangkat findings and statutory basis under RA 7160..."></textarea>
-      </div>
-      <button type="submit" class="btn" style="background:#991b1b;padding:9px 14px;font-size:.81rem">📜 Issue Certificate, Notify Citizen &amp; Close {{ bc.case_number }}</button>
-    </form>
-  </div>
-  <script>
-  function syncCfaGroundUi(){
-    var g=document.getElementById('cfaGroundSelect'); if(!g) return;
-    var v=g.value, bRow=document.getElementById('cfaBodyRow'), rRow=document.getElementById('cfaRepudiationRow'), rInp=document.getElementById('cfaRepudiationDate'), bSel=document.getElementById('cfaBodySelect'), badge=document.getElementById('cfaAutoFormBadge');
-    var showBody=(v==='FAILED_MEDIATION_CONCILIATION'||v==='REPUDIATION_OF_SETTLEMENT'||v==='BREACH_RESCISSION');
-    if(bRow) bRow.style.display=showBody?'block':'none';
-    if(rRow) rRow.style.display=(v==='REPUDIATION_OF_SETTLEMENT')?'block':'none';
-    if(rInp) rInp.required=(v==='REPUDIATION_OF_SETTLEMENT');
-    if(badge){
-      if(v==='NON_APPEARANCE_RESPONDENT') badge.textContent='Auto-Selected: KP Form No. 20-A (CFA)';
-      else if(v==='NON_APPEARANCE_COMPLAINANT') badge.textContent='Auto-Selected: KP Form No. 21 (Bar Action)';
-      else if(showBody && bSel && bSel.value==='PANGKAT') badge.textContent='Auto-Selected: KP Form No. 20-B (CFA)';
-      else badge.textContent='Auto-Selected: KP Form No. 20 (CFA)';
-    }
-  }
-  syncCfaGroundUi();
-  </script>
-{% elif bc.is_reschedule_unlocked %}
-<div style="background:#ecfdf5;border:2px solid #0f766e;border-radius:8px;padding:10px 12px;margin-bottom:10px">
-  <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap">
-    <strong style="font-size:.82rem;color:#065f46">🔓 Active Overlay: Attempt {{ bc.next_attempt_number }} of 3 Summon</strong>
-    <span class="badge" style="background:#dcfce7;color:#166534">BLT Preserved: {{ bc.case_number }}</span>
-  </div>
-  <div style="font-size:.74rem;color:#047857;margin-top:3px">Re-validate Facilitators &amp; Witnesses below and set the new hearing schedule. Prior rounds remain preserved underneath.</div>
-</div>
-{% endif %}
