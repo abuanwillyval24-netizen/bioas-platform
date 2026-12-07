@@ -127,3 +127,14 @@ def render_kp_cfa_pdf(bc, as_png=False):
     d.text((ML,y),"Prepared & Certified Correct:",fill="#111111",font=fb)
     d.text((W-MR-440,y),"Attested By:",fill="#111111",font=fb); y += 74
     d.line([(ML,y),(ML+440,y)],fill="#111111",width=2); d.line([(W-MR-440,y),(W-MR,y)],fill="#111111",width=2); y += 8
+    d.text((ML+220,y),sec_nm,fill="#111111",font=fb_b,anchor="mt")
+    d.text((W-MR-220,y),cap_nm,fill="#111111",font=fb_b,anchor="mt"); y += 26
+    d.text((ML+220,y),"Barangay Secretary / Lupon Secretary",fill="#111111",font=fb,anchor="mt")
+    d.text((W-MR-220,y),"Punong Barangay / Lupon Chairman",fill="#111111",font=fb,anchor="mt")
+
+    buf = io.BytesIO()
+    if as_png:
+        pg.save(buf, format="PNG")
+    else:
+        pg.save(buf, format="PDF", resolution=200.0)
+    return buf.getvalue()
