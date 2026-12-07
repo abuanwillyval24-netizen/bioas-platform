@@ -19,7 +19,7 @@ def _draw_just(d, text, x, y, max_w, font, fill='#111111', line_h=30):
         y += line_h
     return y
 def _ord(n): return f'{n}{"th" if 11<=n%100<=13 else {1:"st",2:"nd",3:"rd"}.get(n%10,"th")}'
-def render_kp9_summon_pdf(bc):
+def render_kp9_summon_pdf(bc, as_png=False):
     brgy = bc.barangay; W, H, ML, MR, MT = 1654, 2339, 115, 115, 100
     def _fnt(sz, b=False, m=False):
         ps = ['C:/Windows/Fonts/courbd.ttf','/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf'] if (m and b) else (['C:/Windows/Fonts/cour.ttf','/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf'] if m else (['C:/Windows/Fonts/timesbd.ttf','/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf'] if b else ['C:/Windows/Fonts/times.ttf','/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf']))
@@ -88,4 +88,15 @@ def render_kp9_summon_pdf(bc):
     d.line([(ML,y),(W-MR,y)],fill='#111111',width=3); y += 14; d.text((W//2,y),"OFFICER'S RETURN / SERVICE LOG",fill='#111111',font=fb_b,anchor='mt'); y += 32; d.line([(ML,y),(W-MR,y)],fill='#111111',width=2); y += 18
     d.text((ML,y),'Served upon Respondent/s via BIOAS Verified e-Summon Portal & Personal Service:',fill='#111111',font=fb); y += 30
     for idx_a,(nm,st) in enumerate(all_rows[:8],1): d.text((ML+16,y),f'{idx_a}. {nm} — Status: {st}',fill='#111111',font=fb); y += 28
-    buf = io.BytesIO(); pg_opt = pg.convert('P', palette=Image.ADAPTIVE, colors=64); pg.close(); pg_opt.save(buf,format='PDF',resolution=150.0); pg_opt.close(); return buf.getvalue()
+    buf = io.BytesIO()
+    if as_png:
+        pg_small = pg.resize((1100, int(1100 * H / W)), Image.Resampling.LANCZOS)
+        pg.close()
+        pg_small.save(buf, format='PNG', optimize=True)
+        pg_small.close()
+        return buf.getvalue()
+    pg_opt = pg.convert('P', palette=Image.ADAPTIVE, colors=64)
+    pg.close()
+    pg_opt.save(buf, format='PDF', resolution=150.0)
+    pg_opt.close()
+    return buf.getvalue()

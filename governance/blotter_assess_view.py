@@ -865,20 +865,13 @@ def blotter_summon_pdf(request, case_id):
     is_party = bool(cit and (bc.complainant_citizen_id == cit.id or bc.respondent_citizen_id == cit.id or bc.summons.filter(recipient_citizen=cit).exists() or bc.summons.filter(recipient_citizen__barangay=cit.barangay, recipient_citizen__first_name__iexact=cit.first_name, recipient_citizen__last_name__iexact=cit.last_name).exists()))
     if not (is_staff or is_party):
         return HttpResponseForbidden("Access Restricted")
-    pdf_bytes = render_kp9_summon_pdf(bc)
     raw_mode = (request.GET.get("raw") or "").strip().lower()
     if raw_mode == "img":
-        try:
-            import fitz
-            doc = fitz.open(stream=pdf_bytes, filetype="pdf")
-            page = doc.load_page(0)
-            pix = page.get_pixmap(dpi=120)
-            png_bytes = pix.tobytes("png")
-            resp = HttpResponse(png_bytes, content_type="image/png")
-            resp["Content-Disposition"] = f'inline; filename="SUM-{bc.case_number}.png"'
-            return resp
-        except Exception:
-            pass
+        png_bytes = render_kp9_summon_pdf(bc, as_png=True)
+        resp = HttpResponse(png_bytes, content_type="image/png")
+        resp["Content-Disposition"] = f'inline; filename="SUM-{bc.case_number}.png"'
+        return resp
+    pdf_bytes = render_kp9_summon_pdf(bc, as_png=False)
     resp = HttpResponse(pdf_bytes, content_type="application/pdf")
     disp = "attachment" if raw_mode == "1" else "inline"
     resp["Content-Disposition"] = f'{disp}; filename="SUM-{bc.case_number}.pdf"'
