@@ -850,7 +850,6 @@ def blotter_merged_pdf(request, case_id):
     resp["Content-Disposition"] = f"inline; filename=KP7_{bc.case_number}.pdf"
     return resp
 
-@login_required(login_url="/login/")
 @xframe_options_sameorigin
 def blotter_summon_pdf(request, case_id):
     from django.http import HttpResponse, HttpResponseForbidden
