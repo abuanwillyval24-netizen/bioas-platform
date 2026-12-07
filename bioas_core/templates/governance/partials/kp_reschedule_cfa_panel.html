@@ -1,1 +1,93 @@
-﻿{% if bc.summons.exists and not bc.is_reschedule_unlocked %}{% if bc.current_attempt_number < 3 %}<div style="background:#fffbeb;border:1px solid #f59e0b;border-radius:8px;padding:9px 12px;font-size:.77rem;color:#92400e;margin-bottom:8px">&#128274; <strong>Locked &mdash; Attempt {{ bc.current_attempt_number }} of 3 Active:</strong> Click <strong>&#128260; Reschedule Patawag</strong> inside <strong>2. Track A</strong> above to log remarks &amp; upload supporting proof, which will unlock this Card 2B for Attempt {{ bc.next_attempt_number }} of 3.</div>{% else %}<div style="background:#fef2f2;border:2px solid #dc2626;border-radius:8px;padding:12px 14px;margin-bottom:10px"><div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:6px"><strong style="font-size:.84rem;color:#991b1b">&#128220; 3 Mandatory Summonses Exhausted &mdash; Ready for CFA Issuance</strong><span class="badge" style="background:#fee2e2;color:#991b1b">3 of 3 Attempts Complete</span></div><p style="margin:0 0 8px;font-size:.75rem;color:#7f1d1d">Routine rescheduling is now locked under RA 7160. Select the non-appearing party and enter final attestation notes to issue the official Certificate.</p><form method="post" style="display:grid;gap:7px">{% csrf_token %}<input type="hidden" name="assess_action" value="ISSUE_KP_CFA"><div><label style="font-size:.73rem;font-weight:800;color:#7f1d1d">Non-Appearing Party &amp; Statutory Certificate *</label><select name="cfa_non_appearing_party" style="font-size:.78rem;font-weight:700"><option value="RESPONDENT">Respondent Non-Appearance &rarr; Certificate to File Action (CFA &mdash; KP Form No. 20-A)</option><option value="COMPLAINANT">Complainant Non-Appearance &rarr; Certificate to Bar Action (KP Form No. 21)</option></select></div><div><label style="font-size:.73rem;font-weight:800;color:#7f1d1d">Final Attestation Notes *</label><textarea name="cfa_attestation_notes" rows="2" required placeholder="Attest that 3 mandatory summonses were served and party willfully failed to appear..."></textarea></div><button type="submit" class="btn" style="background:#991b1b;padding:9px 14px;font-size:.81rem">&#128220; Issue Certificate &amp; Close {{ bc.case_number }}</button></form></div>{% endif %}{% elif bc.is_reschedule_unlocked %}<div style="background:#ecfdf5;border:2px solid #0f766e;border-radius:8px;padding:10px 12px;margin-bottom:10px"><div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap"><strong style="font-size:.82rem;color:#065f46">&#128275; Active Overlay: Attempt {{ bc.next_attempt_number }} of 3 Summon</strong><span class="badge" style="background:#dcfce7;color:#166534">BLT Preserved: {{ bc.case_number }}</span></div><div style="font-size:.74rem;color:#047857;margin-top:3px">Re-validate Facilitators &amp; Witnesses below and set the new hearing schedule. Prior rounds remain preserved underneath.</div></div>{% endif %}
+﻿{% if bc.is_vawc_confidential or bc.category == 'VAWC_RA9262' or bc.category == 'CHILD_PROTECTION' %}
+<div style="background:#fef2f2;border:2px solid #dc2626;border-radius:8px;padding:11px 14px;margin-bottom:10px;font-size:.78rem;color:#7f1d1d;">
+  <strong>🛡️ RA 9262 / Section 412(b) Guardrail — No CFA Required:</strong> VAWC and Child Protection cases are strictly prohibited from Barangay conciliation and bypass CFA issuance directly to the Court or Prosecutor's Office.
+</div>
+{% elif bc.stage == 'CFA_ISSUED' or bc.stage == 'CLOSED_ARCHIVED' and 'KP Form No. 21' in bc.narrative_summary %}
+<div style="background:#ecfdf5;border:2px solid #059669;border-radius:8px;padding:12px 14px;margin-bottom:10px;">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+    <strong style="font-size:.85rem;color:#065f46;">📜 Official KP Certificate Issued &amp; Citizen Portal Notified</strong>
+    <a href="/blotter-cfa-pdf/{{ bc.id }}/" target="_blank" class="btn" style="background:#065f46;color:#fff;text-decoration:none;font-size:.77rem;padding:6px 12px;">📄 View / Print Issued KP Certificate PDF &nearr;</a>
+  </div>
+  <div style="font-size:.75rem;color:#047857;margin-top:4px;">Case <strong>{{ bc.case_number }}</strong> is closed at the Barangay level and archived in the Case Repository.</div>
+</div>
+{% elif bc.summons.exists and not bc.is_reschedule_unlocked %}
+  {% if bc.current_attempt_number < 3 %}
+  <div style="background:#fffbeb;border:1px solid #f59e0b;border-radius:8px;padding:9px 12px;font-size:.77rem;color:#92400e;margin-bottom:8px">
+    🔒 <strong>Locked &mdash; Attempt {{ bc.current_attempt_number }} of 3 Active:</strong> Click <strong>🔄 Reschedule Patawag</strong> inside <strong>2. Track A</strong> above to log remarks &amp; upload supporting proof, which will unlock this Card 2B for Attempt {{ bc.next_attempt_number }} of 3.
+  </div>
+  {% endif %}
+
+  <div style="background:#fef2f2;border:2px solid #dc2626;border-radius:8px;padding:12px 14px;margin-bottom:10px">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:6px">
+      <strong style="font-size:.84rem;color:#991b1b">📜 Release to Higher Court (CFA) &amp; KP Form Auto-Generator</strong>
+      <span id="cfaAutoFormBadge" class="badge" style="background:#fee2e2;color:#991b1b">{% if bc.current_attempt_number >= 3 %}KP Form No. 20-A • 3 of 3 Exhausted{% else %}KP Form No. 20 • Attempt {{ bc.current_attempt_number }} of 3{% endif %}</span>
+    </div>
+    <p style="margin:0 0 8px;font-size:.75rem;color:#7f1d1d">
+      {% if bc.current_attempt_number >= 3 %}
+      All 3 mandatory summonses are exhausted. Select the official RA 7160 legal ground to generate the corresponding KP Certificate and notify the Citizen Portal.
+      {% else %}
+      Non-appearance CFA requires all 3 summons attempts (3 of 3). Early CFA issuance is permitted below only if both parties appeared and mediation failed, or if a signed settlement was repudiated or breached.
+      {% endif %}
+    </p>
+    <form method="post" style="display:grid;gap:8px">
+      {% csrf_token %}
+      <input type="hidden" name="assess_action" value="ISSUE_KP_CFA">
+      <div>
+        <label style="font-size:.73rem;font-weight:800;color:#7f1d1d">Official Legal Ground (RA 7160 Katarungang Pambarangay) *</label>
+        <select id="cfaGroundSelect" name="cfa_release_ground" onchange="syncCfaGroundUi()" style="font-size:.78rem;font-weight:700">
+          {% if bc.current_attempt_number >= 3 %}
+          <option value="NON_APPEARANCE_RESPONDENT">1. Willful Non-Appearance of Respondent (After 3 Mandatory Summonses) &rarr; KP Form No. 20-A</option>
+          {% endif %}
+          <option value="FAILED_MEDIATION_CONCILIATION">2. No Amicable Settlement Reached After Mediation / Conciliation &rarr; KP Form No. 20 / 20-B</option>
+          <option value="REPUDIATION_OF_SETTLEMENT">3. Sworn Repudiation of Amicable Settlement (Within 10 Days due to Fraud, Violence, or Intimidation) &rarr; KP Form No. 20 / 20-B</option>
+          <option value="BREACH_RESCISSION">4. Non-Compliance / Breach of Settlement (Complainant Elects Rescission) &rarr; KP Form No. 20 / 20-B</option>
+          <option value="LAPSE_OF_PERIOD">5. Lapse of Statutory Conciliation Period / Failure to Constitute Pangkat (Without Complainant Fault) &rarr; KP Form No. 20</option>
+          {% if bc.current_attempt_number >= 3 %}
+          <option value="NON_APPEARANCE_COMPLAINANT">6. Willful Non-Appearance of Complainant (After 3 Mandatory Summonses) &rarr; Certificate to Bar Action (KP Form No. 21)</option>
+          {% endif %}
+        </select>
+      </div>
+      <div id="cfaBodyRow" style="display:none;">
+        <label style="font-size:.73rem;font-weight:800;color:#7f1d1d">Conciliation Body &amp; Signatories *</label>
+        <select id="cfaBodySelect" name="cfa_presiding_body" onchange="syncCfaGroundUi()" style="font-size:.77rem;font-weight:700">
+          <option value="LUPON">Punong Barangay / Lupon Chairman (KP Form No. 20 — Certified by Lupon Secretary)</option>
+          <option value="PANGKAT">3-Member Pangkat ng Tagapagkasundo (KP Form No. 20-B — Certified by Pangkat Secretary)</option>
+        </select>
+      </div>
+      <div id="cfaRepudiationRow" style="display:none;">
+        <label style="font-size:.73rem;font-weight:800;color:#7f1d1d">Date of Sworn Repudiation Statement *</label>
+        <input type="date" id="cfaRepudiationDate" name="cfa_repudiation_date" style="font-size:.78rem;">
+      </div>
+      <div>
+        <label style="font-size:.73rem;font-weight:800;color:#7f1d1d">Final Attestation Notes *</label>
+        <textarea name="cfa_attestation_notes" rows="2" required placeholder="State official Lupon/Pangkat findings and statutory basis under RA 7160..."></textarea>
+      </div>
+      <button type="submit" class="btn" style="background:#991b1b;padding:9px 14px;font-size:.81rem">📜 Issue Certificate, Notify Citizen &amp; Close {{ bc.case_number }}</button>
+    </form>
+  </div>
+  <script>
+  function syncCfaGroundUi(){
+    var g=document.getElementById('cfaGroundSelect'); if(!g) return;
+    var v=g.value, bRow=document.getElementById('cfaBodyRow'), rRow=document.getElementById('cfaRepudiationRow'), rInp=document.getElementById('cfaRepudiationDate'), bSel=document.getElementById('cfaBodySelect'), badge=document.getElementById('cfaAutoFormBadge');
+    var showBody=(v==='FAILED_MEDIATION_CONCILIATION'||v==='REPUDIATION_OF_SETTLEMENT'||v==='BREACH_RESCISSION');
+    if(bRow) bRow.style.display=showBody?'block':'none';
+    if(rRow) rRow.style.display=(v==='REPUDIATION_OF_SETTLEMENT')?'block':'none';
+    if(rInp) rInp.required=(v==='REPUDIATION_OF_SETTLEMENT');
+    if(badge){
+      if(v==='NON_APPEARANCE_RESPONDENT') badge.textContent='Auto-Selected: KP Form No. 20-A (CFA)';
+      else if(v==='NON_APPEARANCE_COMPLAINANT') badge.textContent='Auto-Selected: KP Form No. 21 (Bar Action)';
+      else if(showBody && bSel && bSel.value==='PANGKAT') badge.textContent='Auto-Selected: KP Form No. 20-B (CFA)';
+      else badge.textContent='Auto-Selected: KP Form No. 20 (CFA)';
+    }
+  }
+  syncCfaGroundUi();
+  </script>
+{% elif bc.is_reschedule_unlocked %}
+<div style="background:#ecfdf5;border:2px solid #0f766e;border-radius:8px;padding:10px 12px;margin-bottom:10px">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap">
+    <strong style="font-size:.82rem;color:#065f46">🔓 Active Overlay: Attempt {{ bc.next_attempt_number }} of 3 Summon</strong>
+    <span class="badge" style="background:#dcfce7;color:#166534">BLT Preserved: {{ bc.case_number }}</span>
+  </div>
+  <div style="font-size:.74rem;color:#047857;margin-top:3px">Re-validate Facilitators &amp; Witnesses below and set the new hearing schedule. Prior rounds remain preserved underneath.</div>
+</div>
+{% endif %}

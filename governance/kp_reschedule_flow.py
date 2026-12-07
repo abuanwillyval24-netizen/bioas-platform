@@ -1,6 +1,21 @@
 ﻿import re as _re, secrets
 from datetime import datetime as _dt
 from django.utils import timezone
+from citizens.models import CitizenProfile
+from blotter.models import BlotterCase, LuponSummonNotice, LuponHearingAttemptLog, BlotterInternalAnnex
+from governance.models import BarangayStaffProfile
+from audit_analytics.models import SystemAuditLog
+
+ROUND_NAMES = {1:'1st Summon (Initial Patawag)',2:'2nd Summon (Rescheduled Patawag)',3:'3rd & Final Summon (Final Patawag)'}
+
+CFA_GROUNDS = {
+    'NON_APPEARANCE_RESPONDENT': ('Willful Non-Appearance of Respondent (After 3 Mandatory Summonses)', 'KP Form No. 20-A', 'Certificate to File Action'),
+    'FAILED_MEDIATION_CONCILIATION': ('No Amicable Settlement Reached After Mediation / Conciliation', 'KP Form No. 20', 'Certificate to File Action'),
+    'REPUDIATION_OF_SETTLEMENT': ('Sworn Repudiation of Amicable Settlement (Within 10 Days due to Fraud, Violence, or Intimidation)', 'KP Form No. 20', 'Certificate to File Action'),
+    'BREACH_RESCISSION': ('Non-Compliance / Breach of Settlement (Complainant Elects Rescission)', 'KP Form No. 20', 'Certificate to File Action'),
+    'LAPSE_OF_PERIOD': ('Lapse of Statutory Conciliation Period / Failure to Constitute Pangkat (Without Complainant Fault)', 'KP Form No. 20', 'Certificate to File Action'),
+    'NON_APPEARANCE_COMPLAINANT': ('Willful Non-Appearance of Complainant (After 3 Mandatory Summonses)', 'KP Form No. 21', 'Certificate to Bar Action'),
+}
 
 def _parse_local_dt(d_val, t_val):
     if not d_val:
@@ -19,12 +34,6 @@ def _parse_local_dt(d_val, t_val):
     except Exception:
         return None
 
-from django.core.mail import send_mail
-from django.conf import settings as _djs
-from citizens.models import CitizenProfile
-from blotter.models import BlotterCase, LuponSummonNotice, LuponHearingAttemptLog, BlotterInternalAnnex
-from governance.models import BarangayStaffProfile
-ROUND_NAMES = {1:'1st Summon (Initial Patawag)',2:'2nd Summon (Rescheduled Patawag)',3:'3rd & Final Summon (Final Patawag)'}
 def handle_kp_reschedule_and_cfa(request, bc, brgy, actor_name, actor_role, is_decision_official, is_endorsed_next_tier):
     act = request.POST.get('assess_action','')
     nl = chr(10)
@@ -38,7 +47,6 @@ def handle_kp_reschedule_and_cfa(request, bc, brgy, actor_name, actor_role, is_d
             if sched_dt and timezone.localtime(timezone.now()) < sched_dt:
                 request.session['bioas_blotter_assess_err'] = f'Advance Reschedule Blocked: Attempt #{cur} is scheduled for {sched_dt.strftime("%b %d, %Y %I:%M %p")}. Staff can only reschedule after the scheduled hearing date and time have passed.'
                 return True
-        if False: request.session['bioas_blotter_assess_err']='All 3 mandatory summonses (3 of 3) are already exhausted.'; return True
         reason = request.POST.get('reschedule_reason','').strip(); f_up = request.FILES.get('reschedule_proof_file')
         if not reason or not f_up: request.session['bioas_blotter_assess_err']='Both Reason for Rescheduling and Supporting Document Upload are mandatory.'; return True
         rb = f_up.read(); ct = (getattr(f_up,'content_type','') or '').lower(); nm = (getattr(f_up,'name','Proof.pdf') or 'Proof.pdf'); nxt = cur + 1
@@ -50,6 +58,7 @@ def handle_kp_reschedule_and_cfa(request, bc, brgy, actor_name, actor_role, is_d
         bc.narrative_summary = (bc.narrative_summary or '') + f'{nl}[CHRONOLOGY - ATTEMPT #{cur} FAILED / RESCHEDULED ({ts})]{nl}- Reason: {reason}{nl}- Supporting Proof Auto-Merged: {ax.title}{nl}- Status: 2B Unlocked for {ROUND_NAMES.get(nxt)} (By {actor_name})'
         bc.save(update_fields=['narrative_summary','updated_at'])
         request.session['bioas_blotter_assess_notice'] = f'Reschedule #{cur} logged & proof merged to Annexes. 2B is now UNLOCKED for {ROUND_NAMES.get(nxt)}!'; return True
+
     if act == 'ISSUE_KP_ESUMMON':
         if not is_decision_official or not is_endorsed_next_tier: request.session['bioas_blotter_assess_err']='Decision Authority & Endorsement Required.'; return True
         has_ex = bc.summons.exists()
@@ -93,30 +102,3 @@ def handle_kp_reschedule_and_cfa(request, bc, brgy, actor_name, actor_role, is_d
                 defaults={'file_data': _s_pdf, 'is_pdf': True, 'is_image': False, 'uploaded_by': f'{actor_name} ({actor_role})'}
             )
         except Exception:
-            pass
-        request.session['bioas_blotter_assess_notice'] = f'Issued {r_lbl} ({len(items)} notices) under {blt_no}. 2B is now locked.'; return True
-    if act == 'ISSUE_KP_CFA':
-        if not is_decision_official or bc.current_attempt_number < 3: request.session['bioas_blotter_assess_err']='All 3 mandatory summonses must be exhausted first.'; return True
-        na = request.POST.get('cfa_non_appearing_party','RESPONDENT'); att = request.POST.get('cfa_attestation_notes','').strip()
-        if not att: request.session['bioas_blotter_assess_err']='Enter final attestation notes.'; return True
-        ft = 'Certificate to Bar Action (KP Form No. 21 - Complainant Non-Appearance)' if na=='COMPLAINANT' else 'Certificate to File Action (CFA - KP Form No. 20-A - Respondent Non-Appearance)'
-        oc = 'DISMISSED_NO_SHOW' if na=='COMPLAINANT' else 'CFA_ISSUED'; bc.stage = 'CLOSED_ARCHIVED' if na=='COMPLAINANT' else 'CFA_ISSUED'
-        sm3 = list(bc.summons.filter(attempt_number=3).select_related('recipient_citizen')); s0 = sm3[0] if sm3 else None
-        rl = [f'- {s.recipient_citizen.full_name} ({s.get_party_role_display()}): {s.get_status_display()}' for s in sm3]
-        LuponHearingAttemptLog.objects.update_or_create(barangay=brgy,blotter_case=bc,attempt_number=3,defaults={'hearing_date':s0.hearing_date if s0 else None,'hearing_time':s0.hearing_time if s0 else None,'venue':s0.venue if s0 else 'Barangay Lupon Session Hall','roll_call_summary':nl.join(rl) or '3rd Summons Exhausted','outcome':oc,'remarks':f'{ft}: {att}'[:250],'logged_by':actor_name})
-        ts = timezone.localtime(timezone.now()).strftime('%b %d, %Y %I:%M %p')
-        bc.narrative_summary = (bc.narrative_summary or '') + f'{nl}[CHRONOLOGY - 4TH STEP FINAL DISPOSITION ({ts})]{nl}- Issuance: {ft}{nl}- Docket: {bc.case_number} (3 of 3 Summonses Exhausted){nl}- Attestation: {att}{nl}- Officer: {actor_name} ({actor_role})'
-        bc.save()
-        try:
-            from governance.kp_cfa_pdf import render_kp_cfa_pdf
-            _c_pdf = render_kp_cfa_pdf(bc, as_png=False)
-            _c_title = f'Official KP Form No. {ccode} ({ft.split(" - ")[0]}) - {bc.case_number}'
-            BlotterInternalAnnex.objects.filter(blotter_case=bc, title__startswith='Official KP Form No. ').delete()
-            BlotterInternalAnnex.objects.create(
-                blotter_case=bc, title=_c_title[:180], file_data=_c_pdf, is_pdf=True, is_image=False,
-                uploaded_by=f'{actor_name} ({actor_role})'
-            )
-        except Exception:
-            pass
-        request.session['bioas_blotter_assess_notice'] = f'Generated {ft}, archived to Case Repository, and merged into Formal Blotter {bc.case_number}.'; return True
-    return False
