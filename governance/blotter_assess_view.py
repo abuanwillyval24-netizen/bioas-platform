@@ -897,3 +897,21 @@ def blotter_summon_pdf(request, case_id):
     disp = "attachment" if raw_mode == "1" else "inline"
     resp["Content-Disposition"] = f'{disp}; filename="SUM-{bc.case_number}.pdf"'
     return resp
+@xframe_options_sameorigin
+def blotter_cfa_pdf(request, case_id):
+    from django.http import HttpResponse, HttpResponseForbidden
+    from django.shortcuts import get_object_or_404
+    from governance.kp20_cfa_pdf import render_kp20_cfa_pdf
+    from citizens.models import CitizenProfile
+    bc = get_object_or_404(BlotterCase, id=case_id)
+    sp = getattr(request.user, "staff_profile", None)
+    cid = request.session.get("citizen_auth_id")
+    cit = CitizenProfile.objects.filter(id=cid).first() if cid else getattr(request.user, "citizen_profile", None)
+    is_staff = bool(getattr(request.user, "is_authenticated", False) and (request.user.is_superuser or (sp and sp.barangay_id == bc.barangay_id)))
+    is_party = bool(cit and (bc.complainant_citizen_id == cit.id or bc.respondent_citizen_id == cit.id or bc.summons.filter(recipient_citizen=cit).exists()))
+    if not (is_staff or is_party):
+        return HttpResponseForbidden("Access Restricted")
+    resp = HttpResponse(render_kp20_cfa_pdf(bc), content_type="application/pdf")
+    disp = "attachment" if (request.GET.get("raw") or "").strip() == "1" else "inline"
+    resp["Content-Disposition"] = f'{disp}; filename="CFA-{bc.case_number}.pdf"'
+    return resp

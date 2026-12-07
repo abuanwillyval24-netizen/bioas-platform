@@ -9,6 +9,7 @@ from django.views.static import serve
 from governance.views import command_dashboard, theme_settings, staff_login, staff_logout
 from governance.cert_assess_view import certificate_assess_page
 from governance.blotter_assess_view import blotter_assess_page, blotter_annex_serve, blotter_print_page, blotter_merged_pdf, blotter_summon_pdf
+path("blotter-cfa-pdf/<int:case_id>/", blotter_cfa_pdf, name="blotter_cfa_pdf"),
 from governance.template_studio import template_studio_page
 from governance.supervisory_auth import supervisory_login, activate_official_invite, download_inter_tier_vault
 from governance.portal_info import portal_info
