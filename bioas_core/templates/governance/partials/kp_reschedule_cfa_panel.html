@@ -116,3 +116,30 @@
           {% if bc.current_attempt_number >= 3 %}
           <option value="NON_APPEARANCE_RESPONDENT">1. Willful Non-Appearance of Respondent (After 3 Mandatory Summonses) &rarr; KP Form No. 20-A</option>
           {% endif %}
+          <option value="FAILED_MEDIATION_CONCILIATION">2. No Amicable Settlement Reached After Mediation / Conciliation &rarr; KP Form No. 20</option>
+          <option value="REPUDIATION_OF_SETTLEMENT">3. Sworn Repudiation of Amicable Settlement (Within 10 Days) &rarr; KP Form No. 20</option>
+          <option value="BREACH_RESCISSION">4. Non-Compliance / Breach of Settlement (Complainant Elects Rescission) &rarr; KP Form No. 20</option>
+          <option value="LAPSE_OF_PERIOD">5. Lapse of Statutory Conciliation Period / Failure to Constitute Pangkat &rarr; KP Form No. 20</option>
+          {% if bc.current_attempt_number >= 3 %}
+          <option value="NON_APPEARANCE_COMPLAINANT">6. Willful Non-Appearance of Complainant (After 3 Mandatory Summonses) &rarr; KP Form No. 21</option>
+          {% endif %}
+        </select>
+      </div>
+      <div>
+        <label style="font-size:.73rem;font-weight:800;color:#7f1d1d">Official Findings / Certification Remarks *</label>
+        <textarea name="cfa_notes" rows="2" required placeholder="Summarize hearing attendance, failure of conciliation, or ground for issuance..."></textarea>
+      </div>
+      <button type="submit" class="btn" style="background:#dc2626;padding:9px 14px;font-size:.81rem">📜 Issue Official KP Certificate (CFA) &amp; Close Barangay Proceeding</button>
+    </form>
+  </div>
+  <script>
+  function syncCfaGroundUi(){
+    var sel=document.getElementById('cfaGroundSelect'), b=document.getElementById('cfaAutoFormBadge');
+    if(!sel||!b) return;
+    var v=sel.value;
+    if(v==='NON_APPEARANCE_RESPONDENT') b.textContent='KP Form No. 20-A • Certificate to File Action';
+    else if(v==='NON_APPEARANCE_COMPLAINANT') b.textContent='KP Form No. 21 • Certificate to Bar Action';
+    else b.textContent='KP Form No. 20 • Certificate to File Action';
+  }
+  </script>
+{% endif %}
