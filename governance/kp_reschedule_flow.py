@@ -102,3 +102,4 @@ def handle_kp_reschedule_and_cfa(request, bc, brgy, actor_name, actor_role, is_d
                 defaults={'file_data': _s_pdf, 'is_pdf': True, 'is_image': False, 'uploaded_by': f'{actor_name} ({actor_role})'}
             )
         except Exception:
+            pass    
