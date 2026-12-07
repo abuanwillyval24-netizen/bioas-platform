@@ -115,3 +115,5 @@ elif EMAIL_PROVIDER == "SMTP":
     EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")
 else:
     EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
+
+X_FRAME_OPTIONS = "SAMEORIGIN"
