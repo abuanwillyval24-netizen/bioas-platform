@@ -59,6 +59,23 @@ class BlotterCase(models.Model):
     class Meta:
         ordering = ["-created_at"]
 
+    @property
+    def attendance_lock_reason(self):
+        if self.status in ("ATTENDED","NOT_ATTENDED_BUSY","NOT_ATTENDED_EXCUSED","REPRESENTATIVE_SENT","NOT_ATTENDED"):
+            return "Marked & Locked"
+        from datetime import datetime, timedelta
+        from django.utils import timezone
+        if self.hearing_date:
+            ht = self.hearing_time or datetime.min.time()
+            sched = timezone.make_aware(datetime.combine(self.hearing_date, ht), timezone.get_current_timezone())
+            if timezone.now() > sched + timedelta(hours=24):
+                return "24h Grace Window Expired"
+        return ""
+
+    @property
+    def is_attendance_locked(self):
+        return bool(self.attendance_lock_reason)
+
     def clean(self):
         if self.stage == "REOPENED_REVIEW" and not self.reopen_request_letter and not self.reopen_requested_by.strip():
             raise ValidationError(

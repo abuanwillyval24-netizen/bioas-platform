@@ -174,7 +174,7 @@ def handle_kp3(request, active_barangay, actor_name, actor_role):
         if ":" in stag and stag.split(":",1)[0].isdigit():
             sid_s, st_s = stag.split(":", 1)
             sm_one = LuponSummonNotice.objects.select_related('blotter_case', 'recipient_citizen').filter(id=int(sid_s), barangay=active_barangay).first()
-            if sm_one:
+            if sm_one and not sm_one.is_attendance_locked:
                 ind_r = request.POST.get(f'remark_{sm_one.id}', '').strip()[:180]
                 sm_one.status = st_s
                 if ind_r: sm_one.citizen_note = ind_r if ind_r.startswith('[Try #') else f'[Try #{sm_one.attempt_number}] {ind_r}'[:200]
@@ -197,6 +197,7 @@ def handle_kp3(request, active_barangay, actor_name, actor_role):
         if not ls: return 'Select at least one participant first.'
         cases_seen = {}
         for s in ls:
+            if s.is_attendance_locked: continue
             s.status = st
             ind_r = request.POST.get(f'remark_{s.id}', '').strip()[:180]
             chosen_r = ind_r or note
