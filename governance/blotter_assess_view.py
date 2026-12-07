@@ -872,7 +872,7 @@ def blotter_summon_pdf(request, case_id):
             import fitz
             doc = fitz.open(stream=pdf_bytes, filetype="pdf")
             page = doc.load_page(0)
-            pix = page.get_pixmap(dpi=180)
+            pix = page.get_pixmap(dpi=120)
             png_bytes = pix.tobytes("png")
             resp = HttpResponse(png_bytes, content_type="image/png")
             resp["Content-Disposition"] = f'inline; filename="SUM-{bc.case_number}.png"'
