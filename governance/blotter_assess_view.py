@@ -866,6 +866,20 @@ def blotter_summon_pdf(request, case_id):
     if not (is_staff or is_party):
         return HttpResponseForbidden("Access Restricted")
     pdf_bytes = render_kp9_summon_pdf(bc)
+    raw_mode = (request.GET.get("raw") or "").strip().lower()
+    if raw_mode == "img":
+        try:
+            import fitz
+            doc = fitz.open(stream=pdf_bytes, filetype="pdf")
+            page = doc.load_page(0)
+            pix = page.get_pixmap(dpi=180)
+            png_bytes = pix.tobytes("png")
+            resp = HttpResponse(png_bytes, content_type="image/png")
+            resp["Content-Disposition"] = f'inline; filename="SUM-{bc.case_number}.png"'
+            return resp
+        except Exception:
+            pass
     resp = HttpResponse(pdf_bytes, content_type="application/pdf")
-    resp["Content-Disposition"] = f"inline; filename=SUM-{bc.case_number}.pdf"
+    disp = "attachment" if raw_mode == "1" else "inline"
+    resp["Content-Disposition"] = f'{disp}; filename="SUM-{bc.case_number}.pdf"'
     return resp
