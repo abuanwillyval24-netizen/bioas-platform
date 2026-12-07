@@ -75,14 +75,6 @@ def handle_kp3(request, active_barangay, actor_name, actor_role):
             bc.blocks_clearance = False
         if hasattr(bc, "is_clearance_hold"):
             bc.is_clearance_hold = False
-        bc.reopen_reason = ((bc.reopen_reason or "") + f"\n[WITHDRAWN_DESISTED] {ts} verified by {actor_name}: {w_reason}").strip()
-        bc.narrative_summary = (bc.narrative_summary or "") + f"\n\n[Case Withdrawn / Desisted by Complainant - {ts} | Verified by: {actor_name}]: {w_reason}. Respondent Barangay Clearance hold lifted and record archived in 04E."
-        bc.save()
-        messages.success(request, f"{bc.case_number} closed as Withdrawn / Desisted by Complainant. Clearance hold lifted and archived in 04E.")
-        return redirect(f"{request.path}?tier=BARANGAY&module=BLOTTER&kp_tab=E")
-    if act == "GRANT_LAST_CHANCE_CONCILIATION":
-        from django.shortcuts import redirect
-        from django.contrib import messages
         from django.utils import timezone
         from governance.models import WalkInIncidentTicket
         bid = request.POST.get("blotter_id", "").strip()
@@ -92,13 +84,13 @@ def handle_kp3(request, active_barangay, actor_name, actor_role):
         bc = BlotterCase.objects.filter(id=bid, barangay=active_barangay).first() if bid.isdigit() else None
         if not bc:
             messages.error(request, "Blotter case not found for Last-Chance Conciliation.")
-            return redirect(f"{request.path}?tier=BARANGAY&module=BLOTTER&kp_tab=E")
+            return redirect(f"{request.path}?tier=BARANGAY&module=BLOTTER&kp_tab=F")
         if not consent_ok:
             messages.error(request, "Complainant consent confirmation is required before granting a Last-Chance Conciliation.")
-            return redirect(f"{request.path}?tier=BARANGAY&module=BLOTTER&kp_tab=E")
+            return redirect(f"{request.path}?tier=BARANGAY&module=BLOTTER&kp_tab=F")
         if not icn_ref or not justification:
             messages.error(request, "Valid Incident Control Number (ICN) and justification are required.")
-            return redirect(f"{request.path}?tier=BARANGAY&module=BLOTTER&kp_tab=E")
+            return redirect(f"{request.path}?tier=BARANGAY&module=BLOTTER&kp_tab=F")
         valid_icn = (
             WalkInIncidentTicket.objects.filter(barangay=active_barangay, icn_code__iexact=icn_ref).exists()
             or BlotterCase.objects.filter(barangay=active_barangay, case_number__iexact=icn_ref).exists()
@@ -106,8 +98,7 @@ def handle_kp3(request, active_barangay, actor_name, actor_role):
         )
         if not valid_icn:
             messages.error(request, f"Reference ICN {icn_ref} was not found in {active_barangay.name} Incident Desk / Blotter records. Log the walk-in request in Incident Desk first.")
-            return redirect(f"{request.path}?tier=BARANGAY&module=BLOTTER&kp_tab=E")
-        if "[LAST_CHANCE_ICN:" in (bc.reopen_reason or ""):
+            return redirect(f"{request.path}?tier=BARANGAY&module=BLOTTER&kp_tab=F")
             messages.warning(request, f"{bc.case_number} already used its one-time ICN-regulated Last-Chance Conciliation.")
             return redirect(f"{request.path}?tier=BARANGAY&module=BLOTTER&kp_tab=R")
         cur = bc.current_attempt_number
@@ -130,11 +121,9 @@ def handle_kp3(request, active_barangay, actor_name, actor_role):
             bc.blocks_clearance = True
         if hasattr(bc, "is_clearance_hold"):
             bc.is_clearance_hold = True
-        bc.reopen_reason = ((bc.reopen_reason or "") + f"
-[LAST_CHANCE_ICN:{icn_ref}] Granted {ts} by {actor_name} (Complainant Consented): {justification}").strip()
-        bc.narrative_summary = (bc.narrative_summary or "") + f"
 
-[Special Last-Chance Conciliation Granted - {ts} | Ref ICN: {icn_ref} | Authorized by: {actor_name}]: Complainant consented to one final Barangay settlement conference. Reason: {justification}"
+        bc.reopen_reason = ((bc.reopen_reason or "") + f"\n[LAST_CHANCE_ICN:{icn_ref}] Granted {ts} by {actor_name} (Complainant Consented): {justification}").strip()
+        bc.narrative_summary = (bc.narrative_summary or "") + f"\n\n[Special Last-Chance Conciliation Granted - {ts} | Ref ICN: {icn_ref} | Authorized by: {actor_name}]: Complainant consented to one final Barangay settlement conference. Reason: {justification}"
         bc.save()
         messages.success(request, f"{bc.case_number} unlocked under ICN {icn_ref} for Final Last-Chance Conciliation (Moved to 04B-2 & Card 2B unlocked).")
         return redirect(f"{request.path}?tier=BARANGAY&module=BLOTTER&kp_tab=R")
@@ -175,7 +164,6 @@ def handle_kp3(request, active_barangay, actor_name, actor_role):
             BlotterInternalAnnex.objects.create(blotter_case=bc, title=f'KP Form No. 9 Reschedule Proof (Attempt #{cur}) - {up_file.name}'[:160], file=up_file, file_data=raw_bytes, content_type=getattr(up_file, 'content_type', '') or 'application/octet-stream', uploaded_by=actor_name)
             merged_note = f' | Attachment {up_file.name} merged into Card 3 Official Formal Blotter Document'
         ts = timezone.localtime().strftime('%Y-%m-%d %I:%M %p')
-        bc.narrative_summary = (bc.narrative_summary or '') + f'\n\n[KP Patawag Attempt #{cur} Rescheduled - {ts} by {actor_name}]: {reason}' + (f' (Merged Attachment: {up_file.name})' if up_file else '')
         bc.save(update_fields=['narrative_summary', 'updated_at'])
         pass
         messages.success(request, f'{bc.case_number} moved to 04B-2. Rescheduled & Card 2B unlocked{merged_note}.')
