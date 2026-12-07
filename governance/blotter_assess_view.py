@@ -459,14 +459,24 @@ def blotter_assess_page(request, blotter_id):
                 return redirect(request.get_full_path())
             official_tags = []
             tanod_standby_officers = []
+            t_att_cur = bc.next_attempt_number if bc.is_reschedule_unlocked else bc.current_attempt_number
+            for _tqr in _tagged_qr_list:
+                _tc = CitizenProfile.objects.filter(barangay=brgy, citizen_qr_id__iexact=_tqr).first()
+                if _tc and not LuponSummonNotice.objects.filter(blotter_case=bc, recipient_citizen=_tc, attempt_number=t_att_cur).exists():
+                    _tcode = f'SUM-{bc.case_number}-{_tc.id}-T{t_att_cur}' if t_att_cur > 1 else f'SUM-{bc.case_number}-{_tc.id}'
+                    LuponSummonNotice.objects.update_or_create(blotter_case=bc, recipient_citizen=_tc, attempt_number=t_att_cur, defaults={'barangay': brgy, 'summon_code': _tcode, 'party_role': 'RESPONDENT', 'hearing_date': h_date, 'hearing_time': h_time, 'venue': venue, 'issued_by': f'{actor_name} ({actor_role})', 'status': 'ISSUED_UNREAD', 'acknowledged_at': None, 'citizen_note': '', 'reschedule_reason': ''})
             for field_nm, role_lbl in [('official_captain_id', 'Punong Barangay'), ('official_councilor1_id', 'Councilor #1'), ('official_councilor2_id', 'Councilor #2'), ('official_lupon_id', 'Lupon Justice'), ('official_secretary_id', 'Barangay Secretary'), ('official_chief_tanod_id', 'Chief of Tanod (Peace & Order Standby)')]:
                 oid = request.POST.get(field_nm, '').strip()
                 if oid.isdigit():
-                    st_obj = (BarangayStaffProfile.objects.filter(id=int(oid), barangay=brgy, is_term_active=True).select_related('user').first() or BarangayStaffProfile.objects.filter(id=int(oid), is_term_active=True, approval_status='ACTIVE').select_related('user').first())
+                    st_obj = (BarangayStaffProfile.objects.filter(id=int(oid), barangay=brgy, is_term_active=True).select_related('user', 'citizen').first() or BarangayStaffProfile.objects.filter(id=int(oid), is_term_active=True, approval_status='ACTIVE').select_related('user', 'citizen').first())
                     if st_obj:
                         official_tags.append(f'{role_lbl}: {st_obj.full_name}')
                         if st_obj.role == 'HEPE':
                             tanod_standby_officers.append(st_obj)
+                        off_cit = st_obj.citizen or next((c for c in CitizenProfile.objects.filter(barangay=brgy) if c.full_name.strip().lower() == (st_obj.full_name or '').strip().lower()), None)
+                        if off_cit and not LuponSummonNotice.objects.filter(blotter_case=bc, recipient_citizen=off_cit, attempt_number=t_att_cur).exists():
+                            _ocode = f'SUM-{bc.case_number}-{off_cit.id}-T{t_att_cur}' if t_att_cur > 1 else f'SUM-{bc.case_number}-{off_cit.id}'
+                            LuponSummonNotice.objects.update_or_create(blotter_case=bc, recipient_citizen=off_cit, attempt_number=t_att_cur, defaults={'barangay': brgy, 'summon_code': _ocode, 'party_role': 'HEARING_OFFICIAL', 'hearing_date': h_date, 'hearing_time': h_time, 'venue': venue, 'issued_by': f'{actor_name} ({actor_role})', 'status': 'ISSUED_UNREAD', 'acknowledged_at': None, 'citizen_note': '', 'reschedule_reason': ''})
             old_no = bc.case_number
             if not old_no.startswith('BLT-'):
                 blt_no = old_no.replace('INC-', 'BLT-', 1).replace('KP-', 'BLT-', 1) if (old_no.startswith('INC-') or old_no.startswith('KP-')) else f'BLT-{timezone.now().year}-{secrets.randbelow(9000)+1000}'
