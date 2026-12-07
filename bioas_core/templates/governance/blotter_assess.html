@@ -908,7 +908,23 @@ function setKpTimeNow(){
 }
 </script>
 
-<!-- BIOAS Modern Confirmation Modal -->
+<!-- BIOAS Modern Confirmation Modal & Slow-Connection Progress Overlay -->
+<div id="bioasTopProgressBar" style="display:none; position:fixed; top:0; left:0; width:0%; height:4px; z-index:100001; background:linear-gradient(90deg,#1d4ed8,#38bdf8,#2563eb); box-shadow:0 0 10px rgba(37,99,235,0.6); transition:width 0.4s ease;"></div>
+
+<div id="bioasLoadingOverlay" style="display:none; position:fixed; inset:0; z-index:100000; background:rgba(15,23,42,0.62); backdrop-filter:blur(4px); align-items:center; justify-content:center; padding:16px;">
+  <div style="background:#ffffff; width:100%; max-width:380px; border-radius:16px; padding:26px 24px; box-shadow:0 24px 48px -12px rgba(15,23,42,0.32); border:1px solid #e2e8f0; text-align:center;">
+    <div style="width:46px; height:46px; margin:0 auto 14px auto; border:4px solid #dbeafe; border-top-color:#1d4ed8; border-radius:50%; animation:bioasSpin 0.85s linear infinite;"></div>
+    <h4 id="bioasLoadingTitle" style="margin:0 0 6px 0; font-size:1.02rem; font-weight:700; color:#0f172a;">Processing Official Record...</h4>
+    <p id="bioasLoadingSub" style="margin:0 0 16px 0; font-size:0.84rem; line-height:1.45; color:#475569;">Please wait while BIOAS saves your update and generates the official record. Do not close or refresh this page.</p>
+    <div style="width:100%; height:8px; background:#e2e8f0; border-radius:999px; overflow:hidden;">
+      <div id="bioasCardProgressFill" style="width:15%; height:100%; background:linear-gradient(90deg,#1e40af,#3b82f6); border-radius:999px; transition:width 0.5s ease;"></div>
+    </div>
+    <div id="bioasSlowConnNote" style="display:none; margin-top:12px; font-size:0.78rem; color:#b45309; background:#fffbeb; border:1px solid #fde68a; border-radius:8px; padding:7px 10px;">
+      Connection is taking a little longer than usual. Your submission is still safely in progress...
+    </div>
+  </div>
+</div>
+
 <div id="bioasModernConfirmModal" style="display:none; position:fixed; inset:0; z-index:99999; background:rgba(15,23,42,0.55); backdrop-filter:blur(4px); align-items:center; justify-content:center; padding:16px;">
   <div style="background:#ffffff; width:100%; max-width:440px; border-radius:16px; box-shadow:0 24px 48px -12px rgba(15,23,42,0.28); border:1px solid #e2e8f0; overflow:hidden; animation:bioasPopIn 0.18s ease-out;">
     <div style="padding:20px 24px 14px 24px; display:flex; align-items:flex-start; gap:14px;">
@@ -938,12 +954,65 @@ function setKpTimeNow(){
   from { opacity:0; transform:scale(0.95) translateY(6px); }
   to { opacity:1; transform:scale(1) translateY(0); }
 }
+@keyframes bioasSpin {
+  to { transform:rotate(360deg); }
+}
 </style>
 <script>
 (function(){
   var pendingForm = null;
   var pendingSubmitter = null;
   var bypassConfirm = false;
+  var progressTimer = null;
+  var slowConnTimer = null;
+
+  window.showBioasProgress = function(titleText, subText, showFullModal){
+    var topBar = document.getElementById('bioasTopProgressBar');
+    var overlay = document.getElementById('bioasLoadingOverlay');
+    var fill = document.getElementById('bioasCardProgressFill');
+    var slowNote = document.getElementById('bioasSlowConnNote');
+    var tEl = document.getElementById('bioasLoadingTitle');
+    var sEl = document.getElementById('bioasLoadingSub');
+
+    if(titleText && tEl) tEl.textContent = titleText;
+    if(subText && sEl) sEl.textContent = subText;
+    if(slowNote) slowNote.style.display = 'none';
+
+    var pct = 18;
+    if(topBar){
+      topBar.style.display = 'block';
+      topBar.style.width = pct + '%';
+    }
+    if(showFullModal && overlay){
+      overlay.style.display = 'flex';
+      if(fill) fill.style.width = pct + '%';
+    }
+
+    clearInterval(progressTimer);
+    clearTimeout(slowConnTimer);
+
+    progressTimer = setInterval(function(){
+      if(pct < 88){
+        pct += (pct < 55) ? 9 : 3;
+        if(topBar) topBar.style.width = pct + '%';
+        if(fill) fill.style.width = pct + '%';
+      }
+    }, 650);
+
+    slowConnTimer = setTimeout(function(){
+      if(slowNote) slowNote.style.display = 'block';
+    }, 4500);
+  };
+
+  window.addEventListener('pageshow', function(){
+    clearInterval(progressTimer);
+    clearTimeout(slowConnTimer);
+    var topBar = document.getElementById('bioasTopProgressBar');
+    var overlay = document.getElementById('bioasLoadingOverlay');
+    if(topBar){ topBar.style.display = 'none'; topBar.style.width = '0%'; }
+    if(overlay){ overlay.style.display = 'none'; }
+    bypassConfirm = false;
+  });
 
   window.showBioasConfirm = function(message, onConfirm){
     var modal = document.getElementById('bioasModernConfirmModal');
@@ -965,8 +1034,17 @@ function setKpTimeNow(){
       if(e.target === modal) cancelBtn.onclick();
     };
     okBtn.onclick = function(){
+      okBtn.disabled = true;
       modal.style.display = 'none';
-      if(typeof onConfirm === 'function') onConfirm();
+      showBioasProgress(
+        'Submitting Official Record...',
+        'Saving your entry and updating the barangay blotter log. Please wait...',
+        true
+      );
+      setTimeout(function(){
+        okBtn.disabled = false;
+        if(typeof onConfirm === 'function') onConfirm();
+      }, 60);
     };
   };
 
@@ -975,11 +1053,17 @@ function setKpTimeNow(){
     var form = e.target;
     if(!form || form.tagName !== 'FORM') return;
     var method = (form.getAttribute('method') || 'GET').toUpperCase();
-    if(method !== 'POST') return;
+    if(method !== 'POST'){
+      showBioasProgress(null, null, false);
+      return;
+    }
 
     var submitter = e.submitter || document.activeElement;
     var btnLabel = submitter ? (submitter.innerText || submitter.value || '').trim() : 'Submit';
-    if(submitter && submitter.hasAttribute('data-no-confirm')) return;
+    if(submitter && submitter.hasAttribute('data-no-confirm')){
+      showBioasProgress('Processing Request...', 'Please wait while BIOAS updates the record...', true);
+      return;
+    }
 
     e.preventDefault();
     e.stopImmediatePropagation();
@@ -999,6 +1083,14 @@ function setKpTimeNow(){
       pendingForm.submit();
     });
   }, true);
+
+  document.addEventListener('click', function(e){
+    var link = e.target.closest('a[href]');
+    if(!link) return;
+    var href = link.getAttribute('href') || '';
+    if(!href || href.startsWith('#') || href.startsWith('javascript:') || link.target === '_blank' || link.hasAttribute('download')) return;
+    showBioasProgress(null, null, false);
+  });
 })();
 </script>
 
