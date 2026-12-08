@@ -646,7 +646,129 @@ function openKpLastChanceModal(btn){
               <input id="blotterRespNameInput" name="respondent_name" readonly style="background:#f1f5f9;font-weight:800;" placeholder="Respondent Full Name *" required>
               <input name="incident_location" placeholder="Incident Location / Purok">
               <div style="grid-column:1/-1;"><div id="walkinBlotterExtra" style="display:flex;flex-direction:column;gap:6px;margin-bottom:6px;"></div></div><textarea name="narrative_summary" rows="2" placeholder="Walk-In Incident Narrative, Witnesses &amp; Relief Sought *" required style="grid-column:1/-1;"></textarea>
-              <datalist id="dlOpenBlotterIcns">{% for t in open_icns %}{% if t.category == "WALKIN_BLOTTER" %}<option value="{{ t.icn_code }}">{{ t.icn_code }} - {{ t.description|truncatechars:60 }}</option>{% endif %}{% endfor %}</datalist><button type="submit" style="background:#1e3a8a;color:#fff;border:0;padding:8px 14px;border-radius:8px;font-weight:800;cursor:pointer;">Save Walk-In Case &amp; Route</button></form></div>
+              <datalist id="dlOpenBlotterIcns">{% for t in open_icns %}{% if t.category == "WALKIN_BLOTTER" %}<option value="{{ t.icn_code }}">{{ t.icn_code }} - {{ t.description|truncatechars:60 }}</option>{% endif %}{% endfor %}</datalist><button type="submit" style="background:#1e3a8a;color:#fff;border:0;padding:8px 14px;border-radius:8px;font-weight:800;cursor:pointer;">Save Walk-In Case &amp; Route</button></form>
+<script>
+(function(){
+  var timer = null;
+  var lastSeen = '';
+
+  function setDateWindow(){
+    var inp = document.getElementById('blotterWalkinIcnInput');
+    var form = inp ? inp.closest('form') : null;
+    var dtInp = form ? form.querySelector('input[name="incident_date"]') : null;
+    if(!dtInp) return;
+    var now = new Date();
+    var fmt = function(d){ return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); };
+    var todayStr = fmt(now);
+    var yestStr = fmt(new Date(now.getTime() - 86400000));
+    dtInp.min = yestStr;
+    dtInp.max = todayStr;
+    if(!dtInp.value || dtInp.value < yestStr || dtInp.value > todayStr){ dtInp.value = todayStr; }
+  }
+
+  window.verifyBlotterWalkinIcn = function(rawVal){
+    clearTimeout(timer);
+    var inp = document.getElementById('blotterWalkinIcnInput');
+    var badge = document.getElementById('blotterWalkinIcnBadge');
+    var cQr = document.getElementById('blotterCompQrInput');
+    var cName = document.getElementById('blotterCompNameInput');
+    var rQr = document.getElementById('blotterRespQrInput');
+    var rName = document.getElementById('blotterRespNameInput');
+    var extraBox = document.getElementById('walkinBlotterExtra');
+    if(!inp || !badge) return;
+
+    var code = (rawVal || '').trim().toUpperCase();
+    if(!code){
+      window.blotterIcnValid = false;
+      inp.style.borderColor = '#cbd5e1';
+      inp.style.background = '#fff';
+      badge.style.color = '#64748b';
+      badge.textContent = 'Select or paste an active Walk-In Blotter ICN';
+      if(cQr) cQr.value = '';
+      if(cName) cName.value = '';
+      if(rQr) rQr.value = '';
+      if(rName) rName.value = '';
+      if(extraBox) extraBox.innerHTML = '';
+      return;
+    }
+
+    timer = setTimeout(function(){
+      fetch('/api/icn-verify/?icn=' + encodeURIComponent(code), { credentials: 'same-origin' })
+        .then(function(r){ return r.json(); })
+        .then(function(data){
+          if(!data.valid){
+            window.blotterIcnValid = false;
+            inp.style.borderColor = '#dc2626';
+            inp.style.background = '#fef2f2';
+            badge.style.color = '#dc2626';
+            badge.textContent = 'Invalid or Closed ICN: ' + (data.error || 'Not found');
+            if(cQr) cQr.value = '';
+            if(cName) cName.value = '';
+            if(rQr) rQr.value = '';
+            if(rName) rName.value = '';
+            if(extraBox) extraBox.innerHTML = '';
+            return;
+          }
+          window.blotterIcnValid = true;
+          inp.style.borderColor = '#16a34a';
+          inp.style.background = '#f0fdf4';
+          badge.style.color = '#15803d';
+          badge.textContent = 'Valid ICN Matched - Parties Auto-Populated';
+
+          var comps = data.complainants || [];
+          var resps = data.respondents || [];
+          if(cQr){ cQr.value = comps.length ? (comps[0].qr_id || 'N/A (NON-RESIDENT)') : ''; cQr.readOnly = true; }
+          if(cName){ cName.value = comps.length ? (comps[0].full_name || '') : ''; cName.readOnly = true; }
+          if(rQr){
+            rQr.value = resps.length ? (resps[0].qr_id || 'N/A (NON-RESIDENT)') : '';
+            rQr.readOnly = resps.length > 0;
+            rQr.style.background = resps.length > 0 ? '#f1f5f9' : '#fff';
+          }
+          if(rName){
+            rName.value = resps.length ? (resps[0].full_name || '') : '';
+            rName.readOnly = resps.length > 0;
+            rName.style.background = resps.length > 0 ? '#f1f5f9' : '#fff';
+          }
+
+          if(extraBox){
+            extraBox.innerHTML = '';
+            for(var i = 1; i < comps.length; i++){
+              var crow = document.createElement('div');
+              crow.style.cssText = 'display:grid;grid-template-columns:160px 160px 1fr;gap:6px;';
+              crow.innerHTML = '<input type="hidden" name="extra_party_role[]" value="CO_COMPLAINANT"><input value="Co-Complainant" readonly style="background:#ecfdf5;font-weight:800;"><input name="extra_party_qr[]" value="' + (comps[i].qr_id || 'N/A (NON-RESIDENT)') + '" readonly style="background:#ecfdf5;"><input name="extra_party_name[]" value="' + (comps[i].full_name || '') + '" readonly style="background:#ecfdf5;">';
+              extraBox.appendChild(crow);
+            }
+            for(var j = 1; j < resps.length; j++){
+              var rrow = document.createElement('div');
+              rrow.style.cssText = 'display:grid;grid-template-columns:160px 160px 1fr;gap:6px;';
+              rrow.innerHTML = '<input type="hidden" name="extra_party_role[]" value="CO_RESPONDENT"><input value="Co-Respondent" readonly style="background:#fef3c7;font-weight:800;"><input name="extra_party_qr[]" value="' + (resps[j].qr_id || 'N/A (NON-RESIDENT)') + '" readonly style="background:#fef3c7;"><input name="extra_party_name[]" value="' + (resps[j].full_name || '') + '" readonly style="background:#fef3c7;">';
+              extraBox.appendChild(rrow);
+            }
+          }
+        })
+        .catch(function(){
+          badge.style.color = '#dc2626';
+          badge.textContent = 'ICN verification network error - retry';
+        });
+    }, 120);
+  };
+
+  function poll(){
+    var inp = document.getElementById('blotterWalkinIcnInput');
+    if(!inp) return;
+    var v = (inp.value || '').trim().toUpperCase();
+    if(v !== lastSeen){
+      lastSeen = v;
+      window.verifyBlotterWalkinIcn(v);
+    }
+  }
+
+  setDateWindow();
+  poll();
+  setInterval(poll, 250);
+})();
+</script>
+</div>
           <div class="doc-folder-04" style="background:#fff;border:1px solid #cbd5e1;border-radius:10px;">
             <div role="tablist" style="display:flex;align-items:flex-end;gap:4px;background:#f1f5f9;padding:8px 10px 0;border-bottom:1px solid #cbd5e1;flex-wrap:wrap;">
               <button type="button" id="b04BtnA" onclick="openBlotterFolderTab('A',event)" style="appearance:none;border:1px solid #cbd5e1;border-bottom:2px solid #fff;background:#fff;color:#1e3a8a;font-size:.77rem;font-weight:800;padding:7px 10px;border-radius:7px 7px 0 0;cursor:pointer;white-space:nowrap;margin-bottom:-1px;">
@@ -1943,117 +2065,3 @@ function checkWkUserAvail(val) {
 </script>
 </body>
 </html>
-
-<script>
-window.blotterIcnValid = false;
-var blotterIcnTimer = null;
-var _lastIcnSeen = '';
-
-function setBlotterDateWindow(){
-  var dtInp = document.querySelector('#walkinBlotterIntakeForm input[name="incident_date"]');
-  if(!dtInp) return;
-  var now = new Date();
-  var fmt = function(d){ return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); };
-  var todayStr = fmt(now);
-  var yestStr = fmt(new Date(now.getTime() - 86400000));
-  dtInp.min = yestStr;
-  dtInp.max = todayStr;
-  if(!dtInp.value || dtInp.value < yestStr || dtInp.value > todayStr){ dtInp.value = todayStr; }
-}
-
-function verifyBlotterWalkinIcn(rawVal){
-  clearTimeout(blotterIcnTimer);
-  var inp = document.getElementById('blotterWalkinIcnInput');
-  var badge = document.getElementById('blotterWalkinIcnBadge');
-  var cQr = document.getElementById('blotterCompQrInput');
-  var cName = document.getElementById('blotterCompNameInput');
-  var rQr = document.getElementById('blotterRespQrInput');
-  var rName = document.getElementById('blotterRespNameInput');
-  var extraBox = document.getElementById('walkinBlotterExtra');
-  if(!inp || !badge) return;
-  var code = (rawVal || '').trim().toUpperCase();
-  if(!code){
-    window.blotterIcnValid = false;
-    inp.style.borderColor = '#cbd5e1';
-    inp.style.background = '#fff';
-    badge.style.color = '#64748b';
-    badge.textContent = 'Select or paste an active Walk-In Blotter ICN';
-    if(cQr) cQr.value = '';
-    if(cName) cName.value = '';
-    if(rQr) rQr.value = '';
-    if(rName) rName.value = '';
-    return;
-  }
-  blotterIcnTimer = setTimeout(function(){
-    fetch('/api/icn-verify/?icn=' + encodeURIComponent(code))
-      .then(function(r){ return r.json(); })
-      .then(function(data){
-        if(!data.valid){
-          window.blotterIcnValid = false;
-          inp.style.borderColor = '#dc2626';
-          inp.style.background = '#fef2f2';
-          badge.style.color = '#dc2626';
-          badge.textContent = 'Invalid or Closed ICN: ' + (data.error || 'Not found');
-          if(cQr) cQr.value = '';
-          if(cName) cName.value = '';
-          if(rQr) rQr.value = '';
-          if(rName) rName.value = '';
-          if(extraBox) extraBox.innerHTML = '';
-          return;
-        }
-        window.blotterIcnValid = true;
-        inp.style.borderColor = '#16a34a';
-        inp.style.background = '#f0fdf4';
-        badge.style.color = '#15803d';
-        badge.textContent = 'Valid ICN Matched - Parties Auto-Populated';
-
-        var comps = data.complainants || [];
-        var resps = data.respondents || [];
-        if(cQr){ cQr.value = comps.length ? (comps[0].qr_id || 'N/A (NON-RESIDENT)') : ''; cQr.readOnly = true; }
-        if(cName){ cName.value = comps.length ? (comps[0].full_name || '') : ''; cName.readOnly = true; }
-        if(rQr){
-          rQr.value = resps.length ? (resps[0].qr_id || 'N/A (NON-RESIDENT)') : '';
-          rQr.readOnly = resps.length > 0;
-          rQr.style.background = resps.length > 0 ? '#f1f5f9' : '#fff';
-        }
-        if(rName){
-          rName.value = resps.length ? (resps[0].full_name || '') : '';
-          rName.readOnly = resps.length > 0;
-          rName.style.background = resps.length > 0 ? '#f1f5f9' : '#fff';
-        }
-
-        if(extraBox){
-          extraBox.innerHTML = '';
-          for(var i = 1; i < comps.length; i++){
-            var crow = document.createElement('div');
-            crow.style.cssText = 'display:grid;grid-template-columns:160px 160px 1fr;gap:6px;';
-            crow.innerHTML = '<input type="hidden" name="extra_party_role[]" value="CO_COMPLAINANT"><input value="Co-Complainant" readonly style="background:#ecfdf5;font-weight:800;"><input name="extra_party_qr[]" value="' + (comps[i].qr_id || 'N/A (NON-RESIDENT)') + '" readonly style="background:#ecfdf5;"><input name="extra_party_name[]" value="' + (comps[i].full_name || '') + '" readonly style="background:#ecfdf5;">';
-            extraBox.appendChild(crow);
-          }
-          for(var j = 1; j < resps.length; j++){
-            var rrow = document.createElement('div');
-            rrow.style.cssText = 'display:grid;grid-template-columns:160px 160px 1fr;gap:6px;';
-            rrow.innerHTML = '<input type="hidden" name="extra_party_role[]" value="CO_RESPONDENT"><input value="Co-Respondent" readonly style="background:#fef3c7;font-weight:800;"><input name="extra_party_qr[]" value="' + (resps[j].qr_id || 'N/A (NON-RESIDENT)') + '" readonly style="background:#fef3c7;"><input name="extra_party_name[]" value="' + (resps[j].full_name || '') + '" readonly style="background:#fef3c7;">';
-            extraBox.appendChild(rrow);
-          }
-        }
-      });
-  }, 150);
-}
-
-(function(){
-  function tick(){
-    var inp = document.getElementById('blotterWalkinIcnInput');
-    if(inp){
-      var v = inp.value.trim().toUpperCase();
-      if(v && v !== _lastIcnSeen){
-        _lastIcnSeen = v;
-        verifyBlotterWalkinIcn(v);
-      }
-    }
-  }
-  document.addEventListener('DOMContentLoaded', function(){ setBlotterDateWindow(); tick(); });
-  window.addEventListener('load', function(){ setBlotterDateWindow(); tick(); });
-  setInterval(tick, 250);
-})();
-</script>
