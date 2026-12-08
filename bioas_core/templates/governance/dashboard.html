@@ -635,13 +635,13 @@ function openKpLastChanceModal(btn){
               <input type="date" name="incident_date" title="Incident Date">
               <div style="display:flex;gap:4px;align-items:center;">
                 <input id="blotterCompQrInput" name="complainant_qr" list="dlBlotterNonResOnly" placeholder="Complainant 201 QR or N/A" style="flex:1;min-width:0;">
-                <button type="button" onclick="setBlotterNonResident('complainant')" title="Mark Complainant as Non-Resident / Transient (e.g., Road Accident / Passing Motorist)" style="background:#f1f5f9;border:1px solid #94a3b8;color:#334155;border-radius:6px;padding:6px 8px;font-size:.7rem;font-weight:800;cursor:pointer;white-space:nowrap;">N/A Non-Res</button>
+                <button type="button" onclick="setBlotterNonResident('complainant', this)" title="Mark Complainant as Non-Resident / Transient (e.g., Road Accident / Passing Motorist)" style="background:#f1f5f9;border:1px solid #94a3b8;color:#334155;border-radius:6px;padding:6px 8px;font-size:.7rem;font-weight:800;cursor:pointer;white-space:nowrap;">N/A Non-Res</button>
               </div>
               <datalist id="dlBlotterNonResOnly"><option value="N/A (NON-RESIDENT)">Non-Resident / Transient (Road Accident / Passing Motorist)</option></datalist>
               <input id="blotterCompNameInput" name="complainant_name" placeholder="Complainant Full Name *" required>
               <div style="display:flex;gap:4px;align-items:center;">
                 <input id="blotterRespQrInput" name="respondent_qr" list="dlBlotterCitizens" placeholder="Respondent 201 QR or N/A" style="flex:1;min-width:0;">
-                <button type="button" onclick="setBlotterNonResident('respondent')" title="Mark Respondent as Non-Resident / Transient" style="background:#f1f5f9;border:1px solid #94a3b8;color:#334155;border-radius:6px;padding:6px 8px;font-size:.7rem;font-weight:800;cursor:pointer;white-space:nowrap;">N/A Non-Res</button>
+                <button type="button" onclick="setBlotterNonResident('respondent', this)" title="Mark Respondent as Non-Resident / Transient" style="background:#f1f5f9;border:1px solid #94a3b8;color:#334155;border-radius:6px;padding:6px 8px;font-size:.7rem;font-weight:800;cursor:pointer;white-space:nowrap;">N/A Non-Res</button>
               </div>
               <input name="respondent_name" placeholder="Respondent Full Name *" required>
               <input name="incident_location" placeholder="Incident Location / Purok">
@@ -2019,15 +2019,44 @@ document.addEventListener('DOMContentLoaded', function(){
 </script>
 
 <script>
-function setBlotterNonResident(party){
+function setBlotterNonResident(party, btn){
   if(party === 'complainant'){
     var q = document.getElementById('blotterCompQrInput');
     var n = document.getElementById('blotterCompNameInput');
-    if(q){ q.value = 'N/A (NON-RESIDENT)'; q.readOnly = true; q.style.background = '#f8fafc'; }
-    if(n){ n.readOnly = false; n.placeholder = 'Non-Resident / Transient Full Name *'; n.focus(); }
+    if(!q) return;
+    var isCurrentlyNA = (q.value || '').trim().toUpperCase().startsWith('N/A');
+    if(isCurrentlyNA){
+      q.value = '';
+      q.readOnly = false;
+      q.style.background = '#fff';
+      if(n){ n.readOnly = false; n.placeholder = 'Complainant Full Name *'; }
+      if(btn){ btn.style.background = '#f1f5f9'; btn.style.color = '#334155'; btn.style.borderColor = '#94a3b8'; btn.textContent = 'N/A Non-Res'; }
+      var icnInp = document.getElementById('blotterWalkinIcnInput');
+      if(icnInp && icnInp.value.trim() && typeof verifyBlotterWalkinIcn === 'function'){
+        verifyBlotterWalkinIcn(icnInp.value);
+      }
+    } else {
+      q.value = 'N/A (NON-RESIDENT)';
+      q.readOnly = true;
+      q.style.background = '#fef3c7';
+      if(n){ n.readOnly = false; n.placeholder = 'Non-Resident / Transient Full Name *'; n.focus(); }
+      if(btn){ btn.style.background = '#b45309'; btn.style.color = '#fff'; btn.style.borderColor = '#b45309'; btn.textContent = '? N/A Non-Res'; }
+    }
   } else {
     var rq = document.getElementById('blotterRespQrInput');
-    if(rq){ rq.value = 'N/A (NON-RESIDENT)'; rq.style.background = '#f8fafc'; }
+    if(!rq) return;
+    var isRespNA = (rq.value || '').trim().toUpperCase().startsWith('N/A');
+    if(isRespNA){
+      rq.value = '';
+      rq.readOnly = false;
+      rq.style.background = '#fff';
+      if(btn){ btn.style.background = '#f1f5f9'; btn.style.color = '#334155'; btn.style.borderColor = '#94a3b8'; btn.textContent = 'N/A Non-Res'; }
+    } else {
+      rq.value = 'N/A (NON-RESIDENT)';
+      rq.readOnly = true;
+      rq.style.background = '#fef3c7';
+      if(btn){ btn.style.background = '#b45309'; btn.style.color = '#fff'; btn.style.borderColor = '#b45309'; btn.textContent = '? N/A Non-Res'; }
+    }
   }
 }
 </script>
