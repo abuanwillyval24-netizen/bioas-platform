@@ -584,7 +584,7 @@ function openKpLastChanceModal(btn){
   m.style.display = 'flex';
 }
 </script>
-<script>(function(){var last='';function run(){var inp=document.getElementById('blotterWalkinIcnInput');if(inp){var v=inp.value.trim();if(v&&v!==last&&typeof verifyBlotterWalkinIcn==='function'){last=v;verifyBlotterWalkinIcn(v);}}}window.addEventListener('load',run);setInterval(run,300);})();</script></body></html>');w.document.close();w.focus();w.print();}</script>
+</body></html>');w.document.close();w.focus();w.print();}</script>
 
         {% elif module == "HOUSEHOLDS" %}
 <div class="card" style="border-top:4px solid #0f766e;margin-bottom:14px;"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;"><div><strong style="font-size:1.05rem;color:#0f172a;">02D. Household &amp; Family Tree ({{ household_rows|length }})</strong></div><input id="hhSearchInp" type="text" placeholder="Search HH or member..." oninput="filterHhCards()" onkeydown="if(event.key==='Enter'){event.preventDefault();}" style="padding:8px 11px;border:1px solid #cbd5e1;border-radius:8px;font-size:.82rem;min-width:240px;"></div><div style="display:grid;gap:12px;">{% for row in household_rows %}<div class="hh-tree-card" data-q="{{ row.household.household_code|lower }} {{ row.household.head_name|lower }} {{ row.household.purok|lower }} {% for m in row.members %}{{ m.full_name|lower }} {% endfor %}" style="border:1px solid #cbd5e1;border-left:5px solid #0f766e;border-radius:12px;padding:13px;background:#fff;"><div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:8px;"><div><span style="background:#ccfbf1;color:#115e59;padding:3px 9px;border-radius:999px;font-size:.73rem;font-weight:800;">{{ row.household.household_code }}</span> <strong>{{ row.household.head_name|default:'Household' }}</strong> ({{ row.household.purok }})</div><span style="font-size:.75rem;font-weight:800;color:#1e3a8a;">{{ row.total_members }} Members &bull; {{ row.children_count }} Children</span></div><table style="width:100%;border-collapse:collapse;font-size:.8rem;"><thead><tr style="background:#f8fafc;"><th>QR ID</th><th>Name</th><th>Relation</th><th>Age/Sex</th><th>201</th></tr></thead><tbody>{% for m in row.members %}<tr><td>{{ m.citizen_qr_id }}</td><td><strong>{{ m.full_name }}</strong></td><td>{{ m.get_relationship_to_head_display|default:'Member' }}</td><td>{{ m.age }} / {{ m.get_sex_display }}</td><td><a href="/citizen-inspect/{{ m.id }}/">Open 201</a></td></tr>{% empty %}<tr><td colspan="5">No members.</td></tr>{% endfor %}</tbody></table></div>{% empty %}<div>No households.</div>{% endfor %}</div></div><script>function filterHhCards(){var q=(document.getElementById('hhSearchInp').value||'').toLowerCase().trim();document.querySelectorAll('.hh-tree-card').forEach(function(c){c.style.display=(!q||(c.getAttribute('data-q')||'').indexOf(q)!==-1)?'block':'none';});}</script>
@@ -1941,7 +1941,7 @@ function checkWkUserAvail(val) {
   });
 })();
 </script>
-<script>(function(){var last='';function run(){var inp=document.getElementById('blotterWalkinIcnInput');if(inp){var v=inp.value.trim();if(v&&v!==last&&typeof verifyBlotterWalkinIcn==='function'){last=v;verifyBlotterWalkinIcn(v);}}}window.addEventListener('load',run);setInterval(run,300);})();</script></body>
+</body>
 </html>
 
 <script>
