@@ -936,3 +936,62 @@ def blotter_settlement_pdf(request, case_id):
     disp = "attachment" if (request.GET.get("raw") or "").strip() == "1" else "inline"
     resp["Content-Disposition"] = f'{disp}; filename="{doc_type}-{bc.case_number}.pdf"'
     return resp
+
+
+@xframe_options_sameorigin
+def blotter_resolution_pdf(request, case_id):
+    from django.http import HttpResponse, HttpResponseForbidden
+    from django.shortcuts import get_object_or_404
+    from django.utils import timezone
+    from citizens.models import CitizenProfile
+    bc = get_object_or_404(BlotterCase, id=case_id)
+    sp = getattr(request.user, "staff_profile", None)
+    cid = request.session.get("citizen_auth_id")
+    cit = CitizenProfile.objects.filter(id=cid).first() if cid else getattr(request.user, "citizen_profile", None)
+    is_staff = bool(getattr(request.user, "is_authenticated", False) and (request.user.is_superuser or (sp and sp.barangay_id == bc.barangay_id)))
+    is_party = bool(cit and (bc.complainant_citizen_id == cit.id or bc.respondent_citizen_id == cit.id or bc.summons.filter(recipient_citizen=cit).exists()))
+    if not (is_staff or is_party):
+        return HttpResponseForbidden("Access Restricted")
+    brgy = bc.barangay
+    res_note = (bc.reopen_reason or "Amicably Resolved & Cleared by the Office of the Punong Barangay / Lupon Tagapamayapa.").strip()
+    clr_state = "ACTIVE HOLD" if bc.blocks_clearance else "CLEARED / DEROGATORY HOLD WIPED"
+    html = f"""<!doctype html><html><head><meta charset="utf-8"><title>Barangay Resolution - {bc.case_number}</title>
+    <style>
+      body{{font-family:'Times New Roman',serif;color:#0f172a;margin:36px 48px;line-height:1.5;}}
+      .hdr{{text-align:center;border-bottom:3px double #1e3a8a;padding-bottom:12px;margin-bottom:20px;}}
+      .hdr h2{{margin:4px 0;font-size:18px;letter-spacing:.5px;text-transform:uppercase;color:#1e3a8a;}}
+      .meta{{display:flex;justify-content:space-between;font-size:13px;margin-bottom:16px;background:#f8fafc;padding:10px 14px;border:1px solid #cbd5e1;}}
+      .box{{border:1px solid #94a3b8;padding:16px;background:#fff;margin:14px 0;}}
+      .wipe{{border:2px solid #166534;background:#f0fdf4;color:#14532d;padding:12px 16px;font-weight:bold;margin:18px 0;}}
+      .sig{{margin-top:46px;display:flex;justify-content:space-between;}}
+      .sig div{{width:45%;text-align:center;}}
+      .line{{border-top:1px solid #0f172a;padding-top:4px;font-weight:bold;}}
+      @media print{{.no-print{{display:none;}}}}
+    </style></head><body>
+    <div class="no-print" style="text-align:right;margin-bottom:12px;"><button onclick="window.print()" style="background:#1e3a8a;color:#fff;border:0;padding:8px 16px;border-radius:6px;font-weight:bold;cursor:pointer;">Print Official Resolution</button></div>
+    <div class="hdr">
+      <div>Republic of the Philippines &bull; {brgy.province} &bull; {brgy.city_municipality}</div>
+      <h2>Barangay {brgy.name}</h2>
+      <div><strong>OFFICE OF THE PUNONG BARANGAY / LUPONG TAGAPAMAYAPA</strong></div>
+      <div style="margin-top:6px;font-size:15px;font-weight:bold;text-decoration:underline;">BARANGAY / LUPON RESOLUTION &amp; CERTIFICATE OF CLEARANCE RESTORATION</div>
+    </div>
+    <div class="meta">
+      <div><strong>Docket / Case No.:</strong> {bc.case_number}<br><strong>Category:</strong> {bc.get_category_display()}<br><strong>Date Filed:</strong> {bc.incident_date}</div>
+      <div><strong>Disposition Stage:</strong> {bc.get_stage_display()}<br><strong>Clearance Status:</strong> {clr_state}<br><strong>Date Issued:</strong> {timezone.localdate()}</div>
+    </div>
+    <p><strong>PARTIES INVOLVED:</strong><br>
+    Complainant(s): <strong>{bc.complainant_name}</strong><br>
+    Respondent(s): <strong>{bc.respondent_name}</strong></p>
+    <div class="box">
+      <div style="font-weight:bold;margin-bottom:6px;text-transform:uppercase;color:#1e3a8a;">Findings, Disposition &amp; Official Resolution Order</div>
+      <div>{res_note}</div>
+    </div>
+    <div class="wipe">
+      CLEARANCE RESTORATION DIRECTIVE: Pursuant to the Katarungang Pambarangay Law (RA 7160) and this Official Resolution, Case {bc.case_number} is hereby declared CLOSED AND ARCHIVED. Any derogatory blotter hold against the Respondent(s) in the Barangay 201 Registry &amp; Certificate Issuance System is hereby WIPED AND LIFTED.
+    </div>
+    <div class="sig">
+      <div><div class="line">{bc.presiding_officer or 'Barangay Secretary / Lupon Scribe'}</div><div>Attested By / Lupon Secretary</div></div>
+      <div><div class="line">HON. PUNONG BARANGAY</div><div>Punong Barangay / Lupon Chairman</div></div>
+    </div>
+    </body></html>"""
+    return HttpResponse(html)

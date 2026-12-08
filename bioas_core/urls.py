@@ -8,7 +8,7 @@ from django.conf import settings
 from django.views.static import serve
 from governance.views import command_dashboard, theme_settings, staff_login, staff_logout
 from governance.cert_assess_view import certificate_assess_page
-from governance.blotter_assess_view import blotter_assess_page, blotter_annex_serve, blotter_print_page, blotter_merged_pdf, blotter_summon_pdf, blotter_cfa_pdf, blotter_settlement_pdf
+from governance.blotter_assess_view import blotter_assess_page, blotter_annex_serve, blotter_print_page, blotter_merged_pdf, blotter_summon_pdf, blotter_cfa_pdf, blotter_settlement_pdf, blotter_resolution_pdf
 from governance.template_studio import template_studio_page
 from governance.supervisory_auth import supervisory_login, activate_official_invite, download_inter_tier_vault
 from governance.portal_info import portal_info
@@ -58,6 +58,7 @@ urlpatterns = [
     path("blotter-summon-pdf/<int:case_id>/", blotter_summon_pdf, name="blotter_summon_pdf"),
     path("blotter-cfa-pdf/<int:case_id>/", blotter_cfa_pdf, name="blotter_cfa_pdf"),
     path("blotter-settlement-pdf/<int:case_id>/", blotter_settlement_pdf, name="blotter_settlement_pdf"),
+    path("blotter-resolution-pdf/<int:case_id>/", blotter_resolution_pdf, name="blotter_resolution_pdf"),
     path("template-studio/<int:tpl_id>/", template_studio_page, name="template_studio_page"),
     path("certificate/<str:control_number>/", print_certificate, name="print_certificate"),
     path("treasury-export/", export_treasury_excel, name="export_treasury_excel"),

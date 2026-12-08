@@ -410,22 +410,36 @@ def command_dashboard(request):
                 action_notice = f"Reservation {rv.booking_code} updated to {rv.get_status_display()}."
         elif act == "LOG_BLOTTER_CASE" and active_barangay:
             import secrets
+            from datetime import datetime as _dt
+            from governance.models import WalkInIncidentTicket
             cat = request.POST.get("category", "KP_CIVIL_DISPUTE").strip()
-            prefix = "ICN" if cat == "POLICE_BLOTTER" else ("VAWC" if cat in ("VAWC_RA9262", "CHILD_PROTECTION") else "KP")
+            init_track = request.POST.get("initial_track", "ASSESSING").strip()
+            if init_track not in ("ASSESSING", "INFORMAL_TALK", "SUMMONS_ISSUED"): init_track = "ASSESSING"
+            prefix = "BLT" if init_track == "SUMMONS_ISSUED" else ("INC" if cat == "POLICE_BLOTTER" else ("VAWC" if cat in ("VAWC_RA9262", "CHILD_PROTECTION") else "KP"))
             c_no = f"{prefix}-{timezone.now().year}-{secrets.randbelow(9000)+1000}-{secrets.token_hex(2).upper()}"
-            comp_qr = request.POST.get("complainant_qr", "").strip().upper()
-            resp_qr = request.POST.get("respondent_qr", "").strip().upper()
+            comp_qr, resp_qr = request.POST.get("complainant_qr", "").strip().upper(), request.POST.get("respondent_qr", "").strip().upper()
+            icn_code, inc_raw = request.POST.get("walkin_icn_code", "").strip().upper(), request.POST.get("incident_date", "").strip()
+            try: inc_dt = _dt.strptime(inc_raw, "%Y-%m-%d").date() if inc_raw else timezone.localdate()
+            except ValueError: inc_dt = timezone.localdate()
             comp_cit = CitizenProfile.objects.filter(barangay=active_barangay, citizen_qr_id=comp_qr, is_archived=False).first() if comp_qr else None
             resp_cit = CitizenProfile.objects.filter(barangay=active_barangay, citizen_qr_id=resp_qr, is_archived=False).first() if resp_qr else None
             comp_name = (comp_cit.full_name if comp_cit else request.POST.get("complainant_name", "").strip()) or "Walk-In Complainant"
             resp_name = (resp_cit.full_name if resp_cit else request.POST.get("respondent_name", "").strip()) or "Named Respondent"
-            loc = request.POST.get("incident_location", "").strip() or active_barangay.name
-            narr = request.POST.get("narrative_summary", "").strip()
-            if not narr: action_notice = "Blocked: Incident narrative summary is required."
+            loc, narr = request.POST.get("incident_location", "").strip() or active_barangay.name, request.POST.get("narrative_summary", "").strip()
+            if comp_cit and resp_cit and comp_cit.id == resp_cit.id: action_error = "Invalid Entry: Complainant and Respondent cannot be the same 201 citizen."
+            elif not narr: action_error = "Blocked: Incident narrative summary is required."
             else:
-                ex_r, ex_n = request.POST.getlist("extra_party_role[]"), request.POST.getlist("extra_party_name[]"); cc = [n.strip() for r, n in zip(ex_r, ex_n) if n.strip() and r == "CO_COMPLAINANT"]; cr = [n.strip() for r, n in zip(ex_r, ex_n) if n.strip() and r != "CO_COMPLAINANT"]; f_comp = (comp_name + (f" (+ Co-Complainants: {', '.join(cc)})" if cc else ""))[:150]; f_resp = (resp_name + (f" (+ Co-Respondents: {', '.join(cr)})" if cr else ""))[:150]; bc_new = BlotterCase.objects.create(barangay=active_barangay, case_number=c_no, category=cat, complainant_citizen=comp_cit, complainant_name=f_comp, respondent_citizen=resp_cit, respondent_name=f_resp, incident_location=loc, narrative_summary=narr, presiding_officer=actor_name)
-                SystemAuditLog.objects.create(barangay=active_barangay, action_type="BLOTTER_CASE_LOGGED", actor_name=actor_name, actor_role=actor_role, reference_code=c_no, details=f"Logged {bc_new.get_category_display()} ({c_no}): {comp_name} vs. {resp_name}.")
-                action_notice = f"Logged Blotter / Incident Case {c_no} ({comp_name} vs. {resp_name})."
+                ex_r, ex_n = request.POST.getlist("extra_party_role[]"), request.POST.getlist("extra_party_name[]")
+                cc = [n.strip() for r, n in zip(ex_r, ex_n) if n.strip() and r == "CO_COMPLAINANT"]
+                cr = [n.strip() for r, n in zip(ex_r, ex_n) if n.strip() and r != "CO_COMPLAINANT"]
+                f_comp = (comp_name + (f" (+ Co-Complainants: {', '.join(cc)})" if cc else ""))[:150]
+                f_resp = (resp_name + (f" (+ Co-Respondents: {', '.join(cr)})" if cr else ""))[:150]
+                full_narr = (f"[ICN Assigned: {icn_code}]\n" if icn_code else "") + f"[Walk-In Filing | Track: {init_track}]\n" + narr + (f"\n[Additional Involved Parties: {', '.join(cr)}]" if cr else "")
+                bc_new = BlotterCase.objects.create(barangay=active_barangay, case_number=c_no, category=cat, complainant_citizen=comp_cit, complainant_name=f_comp, respondent_citizen=resp_cit, respondent_name=f_resp, incident_date=inc_dt, incident_location=loc, narrative_summary=full_narr, stage=init_track, presiding_officer=actor_name)
+                if icn_code: WalkInIncidentTicket.objects.filter(barangay=active_barangay, icn_code=icn_code).exclude(status="CLOSED_ARCHIVED").update(status="CLOSED_ARCHIVED", resolution_note=f"Converted to Walk-In Blotter {c_no} ({init_track})"[:240], closed_at=timezone.now())
+                SystemAuditLog.objects.create(barangay=active_barangay, action_type="BLOTTER_CASE_LOGGED", actor_name=actor_name, actor_role=actor_role, reference_code=c_no, details=f"Logged Walk-In {bc_new.get_category_display()} ({c_no}) [{init_track}]: {comp_name} vs. {resp_name}.")
+                if init_track == "SUMMONS_ISSUED": request.session["open_esummon_blt"] = c_no
+                action_notice = f"Logged Walk-In Blotter {c_no} ({comp_name} vs. {resp_name}) -> {bc_new.get_stage_display()}.""
         elif act == "TRIAGE_INCIDENT_CASE" and active_barangay:
             import secrets
             bc_t = BlotterCase.objects.filter(barangay=active_barangay, id=request.POST.get("blotter_id")).first()
@@ -460,21 +474,32 @@ def command_dashboard(request):
                     SystemAuditLog.objects.create(barangay=active_barangay, action_type="INCIDENT_MOVED_INFORMAL", actor_name=actor_name, actor_role=actor_role, reference_code=bc_t.case_number, details=f"Moved {bc_t.case_number} to Informal Talk (Usapang Barangay).")
                     action_notice = f"Track B Selected: {bc_t.case_number} moved to Informal Talk (Usapang Barangay) workspace."
         elif act == "FINALIZE_INFORMAL_TALK" and active_barangay:
+            import secrets
             bc_i = BlotterCase.objects.filter(barangay=active_barangay, id=request.POST.get("blotter_id")).first()
-            outcome = request.POST.get("informal_outcome", "").strip()
-            notes = request.POST.get("informal_notes", "").strip()
+            outcome, fav_party, notes = request.POST.get("informal_outcome", "").strip(), request.POST.get("favored_party", "MUTUAL_COMPROMISE").strip(), request.POST.get("informal_notes", "").strip()
+            fav_lbl = {"COMPLAINANT_FAVORED": "Complainant Prevailed / Restitution Agreed", "RESPONDENT_VINDICATED": "Respondent Vindicated / Complaint Unfounded (Cleared)", "MUTUAL_COMPROMISE": "Mutual Compromise / Amicable Agreement"}.get(fav_party, "Mutual Compromise / Amicable Agreement")
             if bc_i:
-                if outcome == "DISMISSED_INFORMAL" and not notes:
+                if outcome == "ESCALATE_INFORMAL_TO_BLT":
+                    old_no = bc_i.case_number
+                    blt_no = old_no.replace("INC-", "BLT-", 1).replace("KP-", "BLT-", 1) if (old_no.startswith("INC-") or old_no.startswith("KP-")) else f"BLT-{timezone.now().year}-{secrets.randbelow(9000)+1000}"
+                    if BlotterCase.objects.filter(case_number=blt_no).exclude(id=bc_i.id).exists(): blt_no = f"BLT-{timezone.now().year}-{secrets.randbelow(9000)+1000}-{secrets.token_hex(1).upper()}"
+                    bc_i.case_number, bc_i.stage, bc_i.presiding_officer = blt_no, "SUMMONS_ISSUED", actor_name
+                    bc_i.narrative_summary = f"[Escalated from Track B Informal Talk ({old_no}) to Formal KP Blotter: {notes or 'Unresolved in Usapang Barangay'}]\n" + (bc_i.narrative_summary or "")
+                    bc_i.save()
+                    SystemAuditLog.objects.create(barangay=active_barangay, action_type="INFORMAL_ESCALATED_BLT", actor_name=actor_name, actor_role=actor_role, reference_code=blt_no, details=f"Escalated {old_no} -> {blt_no} for formal e-Summon (Patawag).")
+                    request.session["open_esummon_blt"] = blt_no
+                    action_notice = f"Escalated {old_no} to Formal KP Blotter {blt_no} (04B e-Summon)."
+                elif outcome == "DISMISSED_INFORMAL" and not notes:
                     action_error = "Mandatory written explanation notes are required to Dismiss / Close an Informal Talk case."
                 elif outcome in ("RESOLVED_INFORMAL", "DISMISSED_INFORMAL"):
-                    bc_i.stage = outcome
-                    bc_i.presiding_officer = actor_name
+                    bc_i.stage, bc_i.presiding_officer = outcome, actor_name
                     lbl = "Resolved via Informal Talk (Settled)" if outcome == "RESOLVED_INFORMAL" else "Dismissed / Closed"
-                    from governance.blotter_assess_view import _close_linked_blotter_icn; _close_linked_blotter_icn(active_barangay, target_bc, f"Blotter {target_bc.case_number} {lbl}")
-                    bc_i.reopen_reason = f"[{lbl}] {notes or 'Settled amicably during Usapang Barangay.'}"
+                    from governance.blotter_assess_view import _close_linked_blotter_icn
+                    _close_linked_blotter_icn(active_barangay, bc_i, f"Blotter {bc_i.case_number} {lbl} ({fav_lbl})")
+                    bc_i.reopen_reason = f"[{lbl} | {fav_lbl}] {notes or 'Concluded during Usapang Barangay.'}"
                     bc_i.save()
-                    SystemAuditLog.objects.create(barangay=active_barangay, action_type="INFORMAL_TALK_CONCLUDED", actor_name=actor_name, actor_role=actor_role, reference_code=bc_i.case_number, details=f"{bc_i.case_number}: {lbl} — {notes}")
-                    action_notice = f"{bc_i.case_number} concluded: {lbl}."
+                    SystemAuditLog.objects.create(barangay=active_barangay, action_type="INFORMAL_TALK_CONCLUDED", actor_name=actor_name, actor_role=actor_role, reference_code=bc_i.case_number, details=f"{bc_i.case_number}: {lbl} [{fav_lbl}] - {notes}")
+                    action_notice = f"{bc_i.case_number} concluded: {lbl} ({fav_lbl}) - Clearance Flag Wiped."
         elif act == "UPDATE_BLOTTER_STAGE" and active_barangay:
             bc_u = BlotterCase.objects.filter(barangay=active_barangay, id=request.POST.get("blotter_id")).first()
             new_stg = request.POST.get("new_stage", "").strip()
@@ -483,7 +508,7 @@ def command_dashboard(request):
                 clr_txt = "CLEARED" if not bc_u.blocks_clearance else "BLOCKED"
                 SystemAuditLog.objects.create(barangay=active_barangay, action_type="BLOTTER_STAGE_UPDATED", actor_name=actor_name, actor_role=actor_role, reference_code=bc_u.case_number, details=f"Updated {bc_u.case_number} to {bc_u.get_stage_display()} -> {clr_txt}.")
                 action_notice = f"Updated {bc_u.case_number} to {bc_u.get_stage_display()} ({clr_txt})."
-        elif act in ("MARK_SUMMON_ATTENDED", "MARK_SUMMON_NOT_ATTENDED", "BULK_SUMMON_ATTENDANCE", "ADVANCE_SUMMON_ATTEMPT", "CONCLUDE_3RD_ATTEMPT", "DASH_RESCHEDULE_PATAWAG", "DASH_RELEASE_HIGHER_COURT") and active_barangay:
+        elif act in ("MARK_SUMMON_ATTENDED", "MARK_SUMMON_NOT_ATTENDED", "BULK_SUMMON_ATTENDANCE", "ADVANCE_SUMMON_ATTEMPT", "CONCLUDE_3RD_ATTEMPT", "DASH_RESCHEDULE_PATAWAG", "DASH_RELEASE_HIGHER_COURT", "ISSUE_BARANGAY_RESOLUTION") and active_barangay:
             from governance.kp3_actions import handle_kp3
             action_notice = handle_kp3(request, active_barangay, actor_name, actor_role)
             if isinstance(action_notice, HttpResponse):
