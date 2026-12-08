@@ -1949,22 +1949,43 @@ function checkWkUserAvail(val) {
 </html>
 
 <script>
-window.blotterIcnValid = null;
+window.blotterIcnValid = false;
 var blotterIcnTimer = null;
+var _lastIcnSeen = '';
+
+function setBlotterDateWindow(){
+  var dtInp = document.querySelector('#walkinBlotterIntakeForm input[name="incident_date"]');
+  if(!dtInp) return;
+  var now = new Date();
+  var fmt = function(d){ return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); };
+  var todayStr = fmt(now);
+  var yestStr = fmt(new Date(now.getTime() - 86400000));
+  dtInp.min = yestStr;
+  dtInp.max = todayStr;
+  if(!dtInp.value || dtInp.value < yestStr || dtInp.value > todayStr){ dtInp.value = todayStr; }
+}
+
 function verifyBlotterWalkinIcn(rawVal){
   clearTimeout(blotterIcnTimer);
   var inp = document.getElementById('blotterWalkinIcnInput');
   var badge = document.getElementById('blotterWalkinIcnBadge');
-  var qrInp = document.getElementById('blotterCompQrInput');
-  var nameInp = document.getElementById('blotterCompNameInput');
+  var cQr = document.getElementById('blotterCompQrInput');
+  var cName = document.getElementById('blotterCompNameInput');
+  var rQr = document.getElementById('blotterRespQrInput');
+  var rName = document.getElementById('blotterRespNameInput');
   var extraBox = document.getElementById('walkinBlotterExtra');
   if(!inp || !badge) return;
   var code = (rawVal || '').trim().toUpperCase();
   if(!code){
     window.blotterIcnValid = false;
     inp.style.borderColor = '#cbd5e1';
+    inp.style.background = '#fff';
     badge.style.color = '#64748b';
-    badge.textContent = 'Enter or auto-link a valid Walk-In Blotter ICN';
+    badge.textContent = 'Select or paste an active Walk-In Blotter ICN';
+    if(cQr) cQr.value = '';
+    if(cName) cName.value = '';
+    if(rQr) rQr.value = '';
+    if(rName) rName.value = '';
     return;
   }
   blotterIcnTimer = setTimeout(function(){
@@ -1976,93 +1997,67 @@ function verifyBlotterWalkinIcn(rawVal){
           inp.style.borderColor = '#dc2626';
           inp.style.background = '#fef2f2';
           badge.style.color = '#dc2626';
-          badge.textContent = '? ' + (data.error || 'Wrong / Invalid ICN');
-          if(qrInp){ qrInp.value = ''; qrInp.readOnly = false; }
-          if(nameInp){ nameInp.value = ''; nameInp.readOnly = false; }
+          badge.textContent = 'Invalid or Closed ICN: ' + (data.error || 'Not found');
+          if(cQr) cQr.value = '';
+          if(cName) cName.value = '';
+          if(rQr) rQr.value = '';
+          if(rName) rName.value = '';
+          if(extraBox) extraBox.innerHTML = '';
           return;
         }
         window.blotterIcnValid = true;
         inp.style.borderColor = '#16a34a';
         inp.style.background = '#f0fdf4';
         badge.style.color = '#15803d';
-        badge.textContent = '? Valid ICN Matched ? Complainant Auto-Populated';
-        var list = data.complainants || [];
-        if(list.length > 0){
-          if(qrInp){
-            qrInp.value = list[0].qr_id || '';
-            qrInp.readOnly = !!list[0].qr_id;
+        badge.textContent = 'Valid ICN Matched - Parties Auto-Populated';
+
+        var comps = data.complainants || [];
+        var resps = data.respondents || [];
+        if(cQr){ cQr.value = comps.length ? (comps[0].qr_id || 'N/A (NON-RESIDENT)') : ''; cQr.readOnly = true; }
+        if(cName){ cName.value = comps.length ? (comps[0].full_name || '') : ''; cName.readOnly = true; }
+        if(rQr){
+          rQr.value = resps.length ? (resps[0].qr_id || 'N/A (NON-RESIDENT)') : '';
+          rQr.readOnly = resps.length > 0;
+          rQr.style.background = resps.length > 0 ? '#f1f5f9' : '#fff';
+        }
+        if(rName){
+          rName.value = resps.length ? (resps[0].full_name || '') : '';
+          rName.readOnly = resps.length > 0;
+          rName.style.background = resps.length > 0 ? '#f1f5f9' : '#fff';
+        }
+
+        if(extraBox){
+          extraBox.innerHTML = '';
+          for(var i = 1; i < comps.length; i++){
+            var crow = document.createElement('div');
+            crow.style.cssText = 'display:grid;grid-template-columns:160px 160px 1fr;gap:6px;';
+            crow.innerHTML = '<input type="hidden" name="extra_party_role[]" value="CO_COMPLAINANT"><input value="Co-Complainant" readonly style="background:#ecfdf5;font-weight:800;"><input name="extra_party_qr[]" value="' + (comps[i].qr_id || 'N/A (NON-RESIDENT)') + '" readonly style="background:#ecfdf5;"><input name="extra_party_name[]" value="' + (comps[i].full_name || '') + '" readonly style="background:#ecfdf5;">';
+            extraBox.appendChild(crow);
           }
-          if(nameInp){
-            nameInp.value = list[0].full_name || '';
-            nameInp.readOnly = true;
-          }
-        var rlist = data.respondents || [];
-        var rq = document.getElementById('blotterRespQrInput');
-        var rn = document.getElementById('blotterRespNameInput');
-        if(rq){ rq.value = rlist.length ? (rlist[0].qr_id || 'N/A (NON-RESIDENT)') : ''; }
-        if(rn){ rn.value = rlist.length ? (rlist[0].full_name || '') : ''; }
-          if(extraBox){
-            extraBox.querySelectorAll('.auto-icn-cocomp').forEach(function(el){ el.remove(); });
-            for(var i = 1; i < list.length; i++){
-              var row = document.createElement('div');
-              row.className = 'auto-icn-cocomp';
-              row.style.cssText = 'display:grid;grid-template-columns:160px 1fr 1fr;gap:6px;';
-              row.innerHTML = '<input type="hidden" name="extra_party_role[]" value="CO_COMPLAINANT"><input value="Co-Complainant (ICN)" readonly style="background:#f0fdf4;font-weight:800;"><input name="extra_party_qr[]" value="' + (list[i].qr_id || '') + '" readonly style="background:#f0fdf4;"><input name="extra_party_name[]" value="' + (list[i].full_name || '') + '" readonly style="background:#f0fdf4;">';
-              extraBox.appendChild(row);
-            }
+          for(var j = 1; j < resps.length; j++){
+            var rrow = document.createElement('div');
+            rrow.style.cssText = 'display:grid;grid-template-columns:160px 160px 1fr;gap:6px;';
+            rrow.innerHTML = '<input type="hidden" name="extra_party_role[]" value="CO_RESPONDENT"><input value="Co-Respondent" readonly style="background:#fef3c7;font-weight:800;"><input name="extra_party_qr[]" value="' + (resps[j].qr_id || 'N/A (NON-RESIDENT)') + '" readonly style="background:#fef3c7;"><input name="extra_party_name[]" value="' + (resps[j].full_name || '') + '" readonly style="background:#fef3c7;">';
+            extraBox.appendChild(rrow);
           }
         }
       });
-  }, 180);
+  }, 150);
 }
-document.addEventListener('DOMContentLoaded', function(){
-  var inp = document.getElementById('blotterWalkinIcnInput');
-  if(inp && inp.value.trim()){
-    verifyBlotterWalkinIcn(inp.value);
-  }
-});
-window.addEventListener('load',function(){var inp=document.getElementById('blotterWalkinIcnInput');if(inp&&inp.value.trim())verifyBlotterWalkinIcn(inp.value);});var _lastIcnSeen='';setInterval(function(){var inp=document.getElementById('blotterWalkinIcnInput');if(inp){var v=inp.value.trim();if(v&&v!==_lastIcnSeen){_lastIcnSeen=v;verifyBlotterWalkinIcn(v);}}},350);
-</script>
 
-<script>
-function setBlotterNonResident(party, btn){
-  if(party === 'complainant'){
-    var q = document.getElementById('blotterCompQrInput');
-    var n = document.getElementById('blotterCompNameInput');
-    if(!q) return;
-    var isCurrentlyNA = (q.value || '').trim().toUpperCase().startsWith('N/A');
-    if(isCurrentlyNA){
-      q.value = '';
-      q.readOnly = false;
-      q.style.background = '#fff';
-      if(n){ n.readOnly = false; n.placeholder = 'Complainant Full Name *'; }
-      if(btn){ btn.style.background = '#f1f5f9'; btn.style.color = '#334155'; btn.style.borderColor = '#94a3b8'; btn.textContent = 'N/A Non-Res'; }
-      var icnInp = document.getElementById('blotterWalkinIcnInput');
-      if(icnInp && icnInp.value.trim() && typeof verifyBlotterWalkinIcn === 'function'){
-        verifyBlotterWalkinIcn(icnInp.value);
+(function(){
+  function tick(){
+    var inp = document.getElementById('blotterWalkinIcnInput');
+    if(inp){
+      var v = inp.value.trim().toUpperCase();
+      if(v && v !== _lastIcnSeen){
+        _lastIcnSeen = v;
+        verifyBlotterWalkinIcn(v);
       }
-    } else {
-      q.value = 'N/A (NON-RESIDENT)';
-      q.readOnly = true;
-      q.style.background = '#fef3c7';
-      if(n){ n.readOnly = false; n.placeholder = 'Non-Resident / Transient Full Name *'; n.focus(); }
-      if(btn){ btn.style.background = '#b45309'; btn.style.color = '#fff'; btn.style.borderColor = '#b45309'; btn.textContent = '? N/A Non-Res'; }
-    }
-  } else {
-    var rq = document.getElementById('blotterRespQrInput');
-    if(!rq) return;
-    var isRespNA = (rq.value || '').trim().toUpperCase().startsWith('N/A');
-    if(isRespNA){
-      rq.value = '';
-      rq.readOnly = false;
-      rq.style.background = '#fff';
-      if(btn){ btn.style.background = '#f1f5f9'; btn.style.color = '#334155'; btn.style.borderColor = '#94a3b8'; btn.textContent = 'N/A Non-Res'; }
-    } else {
-      rq.value = 'N/A (NON-RESIDENT)';
-      rq.readOnly = true;
-      rq.style.background = '#fef3c7';
-      if(btn){ btn.style.background = '#b45309'; btn.style.color = '#fff'; btn.style.borderColor = '#b45309'; btn.textContent = '? N/A Non-Res'; }
     }
   }
-}
+  document.addEventListener('DOMContentLoaded', function(){ setBlotterDateWindow(); tick(); });
+  window.addEventListener('load', function(){ setBlotterDateWindow(); tick(); });
+  setInterval(tick, 250);
+})();
 </script>
