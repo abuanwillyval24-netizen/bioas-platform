@@ -585,38 +585,41 @@ function openKpLastChanceModal(btn){
 }
 </script>
 <style id="bioasInteractiveHover">
-  /* Global tactile hover for all buttons and action links on dashboard */
-  button, a.btn, .topbar a, .topbar button, .section-title a, .section-title button {
+  /* Base pointer & smooth transition for all interactive controls */
+  button, a, [role="tablist"] button, .topbar a, .section-title button, .section-title a {
     cursor: pointer !important;
-    transition: transform 0.14s ease, box-shadow 0.14s ease, background-color 0.14s ease, border-color 0.14s ease, filter 0.14s ease !important;
+    transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.12s ease, color 0.12s ease, outline-color 0.12s ease !important;
   }
 
-  /* 1. Topbar pills & header CTA (+ Log Walk-In Blotter / KP Case) */
+  /* 1. Topbar quick-action pills & + Log Walk-In Blotter CTA */
   .topbar a:hover, .topbar button:hover, .section-title a:hover, .section-title button:hover {
     transform: translateY(-2px) !important;
-    filter: brightness(1.15) !important;
-    box-shadow: 0 0 0 2px #ffffff, 0 6px 14px rgba(15, 23, 42, 0.35) !important;
+    outline: 2px solid #ffffff !important;
+    outline-offset: 1px !important;
+    box-shadow: 0 6px 14px rgba(15, 23, 42, 0.35) !important;
   }
 
   /* 2. Folder Tabs (04A - 04F and 03 tabs) */
+  #b04BtnA:hover, #b04BtnB:hover, #b04BtnR:hover, #b04BtnC:hover, #b04BtnD:hover, #b04BtnE:hover, #b04BtnF:hover,
   [role="tablist"] button:hover {
     background-color: #dbeafe !important;
     color: #1e3a8a !important;
-    border-color: #3b82f6 !important;
-    transform: translateY(-2px) !important;
-    box-shadow: 0 4px 10px rgba(37, 99, 235, 0.18) !important;
+    border-color: #2563eb !important;
+    box-shadow: inset 0 3px 0 #2563eb, 0 4px 10px rgba(37, 99, 235, 0.22) !important;
   }
 
-  /* 3. Releasing & Print Actions + Table Action Buttons */
-  .doc-folder-04 table button:hover, .doc-folder-04 table a:hover,
-  main.main button:not([role="tablist"] button):hover {
-    transform: translateY(-2px) !important;
-    filter: brightness(1.18) !important;
-    box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.45), 0 6px 14px rgba(15, 23, 42, 0.25) !important;
+  /* 3. Releasing & Print Actions + Table Buttons */
+  #b04PaneA button:hover, #b04PaneB button:hover, #b04PaneR button:hover, #b04PaneC button:hover,
+  #b04PaneD button:hover, #b04PaneE button:hover, #b04PaneF button:hover,
+  .doc-folder-04 table button:hover, .doc-folder-04 table a:hover {
+    transform: translateY(-1px) !important;
+    outline: 2px solid #38bdf8 !important;
+    outline-offset: 1px !important;
+    box-shadow: 0 6px 14px rgba(15, 23, 42, 0.28) !important;
   }
 
-  /* Tactile click press effect */
-  button:active, .topbar a:active, .section-title a:active {
+  /* Tactile click feedback */
+  button:active, .topbar a:active, .section-title button:active, .section-title a:active {
     transform: translateY(0) scale(0.98) !important;
   }
 </style>
@@ -665,7 +668,7 @@ function openKpLastChanceModal(btn){
               <input name="incident_location" placeholder="Incident Location / Purok">
               <div style="grid-column:1/-1;"><div id="walkinBlotterExtra" style="display:flex;flex-direction:column;gap:6px;margin-bottom:6px;"></div><button type="button" onclick="const b=document.getElementById('walkinBlotterExtra');const r=document.createElement('div');r.style.cssText='display:grid;grid-template-columns:160px 1fr 34px;gap:6px;';r.innerHTML='<select name=extra_party_role[]><option value=CO_RESPONDENT>Co-Respondent</option><option value=CO_COMPLAINANT>Co-Complainant</option></select><input name=extra_party_name[] placeholder=Full_Name_Required required><button type=button onclick=this.parentElement.remove() style=background:#fee2e2;color:#b91c1c;border:0;border-radius:6px;font-weight:900;cursor:pointer>&times;</button>';b.appendChild(r);" style="background:#eff6ff;color:#1e3a8a;border:1.5px dashed #3b82f6;padding:5px 10px;border-radius:7px;font-size:.75rem;font-weight:800;cursor:pointer;">+ Add Involved Person (Group Blotter)</button></div><textarea name="narrative_summary" rows="2" placeholder="Incident Narrative & Facts *" required style="grid-column:1/-1;"></textarea>
               <button type="submit" style="background:#1e3a8a;color:#fff;border:0;padding:8px 14px;border-radius:8px;font-weight:800;cursor:pointer;">Save Case &amp; Activate Clearance Flag</button></form></div>
-          <div class="doc-folder-04" style="background:#fff;border:1px solid #cbd5e1;border-radius:10px;overflow:hidden;">
+          <div class="doc-folder-04" style="background:#fff;border:1px solid #cbd5e1;border-radius:10px;">
             <div role="tablist" style="display:flex;align-items:flex-end;gap:4px;background:#f1f5f9;padding:8px 10px 0;border-bottom:1px solid #cbd5e1;flex-wrap:wrap;">
               <button type="button" id="b04BtnA" onclick="openBlotterFolderTab('A',event)" style="appearance:none;border:1px solid #cbd5e1;border-bottom:2px solid #fff;background:#fff;color:#1e3a8a;font-size:.77rem;font-weight:800;padding:7px 10px;border-radius:7px 7px 0 0;cursor:pointer;white-space:nowrap;margin-bottom:-1px;">
                 📁 04A. KP Case &amp; Mediation Vault ({{ blotter_cases|length }})
