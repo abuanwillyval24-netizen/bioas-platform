@@ -584,6 +584,48 @@ function openKpLastChanceModal(btn){
   m.style.display = 'flex';
 }
 </script>
+<style id="bioasInteractiveHover">
+  /* 1. Topbar status pills & primary header CTA */
+  .topbar a, .topbar button, .section-title a, .section-title button {
+    transition: transform 0.14s ease, filter 0.14s ease, box-shadow 0.14s ease !important;
+  }
+  .topbar a:hover, .topbar button:hover, .section-title a:hover, .section-title button:hover {
+    transform: translateY(-1px);
+    filter: brightness(1.1);
+    box-shadow: 0 4px 10px rgba(15, 23, 42, 0.22);
+  }
+  .topbar a:active, .topbar button:active, .section-title a:active, .section-title button:active {
+    transform: translateY(0) scale(0.98);
+  }
+
+  /* 2. Folder tabs (04A - 04F and 03 tabs) */
+  [role="tablist"] button {
+    transition: background-color 0.14s ease, color 0.14s ease, transform 0.12s ease, box-shadow 0.14s ease !important;
+  }
+  [role="tablist"] button:hover {
+    filter: brightness(0.96);
+    box-shadow: 0 -2px 6px rgba(15, 23, 42, 0.08);
+    transform: translateY(-1px);
+  }
+  [role="tablist"] button:focus-visible {
+    outline: 2px solid #2563eb;
+    outline-offset: 1px;
+  }
+
+  /* 3. Action buttons inside tables (Releasing & Print Actions, Archive, Inspect) */
+  .doc-folder-04 table button, .doc-folder-04 table a {
+    transition: transform 0.14s ease, filter 0.14s ease, box-shadow 0.14s ease !important;
+  }
+  .doc-folder-04 table button:hover, .doc-folder-04 table a:hover {
+    transform: translateY(-1px);
+    filter: brightness(1.14);
+    box-shadow: 0 4px 10px rgba(15, 23, 42, 0.18);
+  }
+  .doc-folder-04 table button:active, .doc-folder-04 table a:active {
+    transform: translateY(0) scale(0.985);
+    filter: brightness(0.96);
+  }
+</style>
 </body></html>');w.document.close();w.focus();w.print();}</script>
 
         {% elif module == "HOUSEHOLDS" %}
