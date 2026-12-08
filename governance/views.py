@@ -417,14 +417,23 @@ def command_dashboard(request):
             if init_track not in ("ASSESSING", "INFORMAL_TALK", "SUMMONS_ISSUED"): init_track = "ASSESSING"
             prefix = "BLT" if init_track == "SUMMONS_ISSUED" else ("INC" if cat == "POLICE_BLOTTER" else ("VAWC" if cat in ("VAWC_RA9262", "CHILD_PROTECTION") else "KP"))
             c_no = f"{prefix}-{timezone.now().year}-{secrets.randbelow(9000)+1000}-{secrets.token_hex(2).upper()}"
-            comp_qr, resp_qr = request.POST.get("complainant_qr", "").strip().upper(), request.POST.get("respondent_qr", "").strip().upper()
+            raw_cqr = request.POST.get("complainant_qr", "").strip().upper()
+            raw_rqr = request.POST.get("respondent_qr", "").strip().upper()
+            comp_is_nonres = raw_cqr.startswith("N/A")
+            resp_is_nonres = raw_rqr.startswith("N/A")
+            comp_qr = "" if comp_is_nonres else raw_cqr
+            resp_qr = "" if resp_is_nonres else raw_rqr
             icn_code, inc_raw = request.POST.get("walkin_icn_code", "").strip().upper(), request.POST.get("incident_date", "").strip()
             try: inc_dt = _dt.strptime(inc_raw, "%Y-%m-%d").date() if inc_raw else timezone.localdate()
             except ValueError: inc_dt = timezone.localdate()
             comp_cit = CitizenProfile.objects.filter(barangay=active_barangay, citizen_qr_id=comp_qr, is_archived=False).first() if comp_qr else None
             resp_cit = CitizenProfile.objects.filter(barangay=active_barangay, citizen_qr_id=resp_qr, is_archived=False).first() if resp_qr else None
             comp_name = (comp_cit.full_name if comp_cit else request.POST.get("complainant_name", "").strip()) or "Walk-In Complainant"
+            if comp_is_nonres and "[Non-Resident" not in comp_name:
+                comp_name = f"{comp_name} [Non-Resident / Transient]"
             resp_name = (resp_cit.full_name if resp_cit else request.POST.get("respondent_name", "").strip()) or "Named Respondent"
+            if resp_is_nonres and "[Non-Resident" not in resp_name:
+                resp_name = f"{resp_name} [Non-Resident / Transient]"
             loc, narr = request.POST.get("incident_location", "").strip() or active_barangay.name, request.POST.get("narrative_summary", "").strip()
             icn_ticket = WalkInIncidentTicket.objects.filter(barangay=active_barangay, icn_code=icn_code, status="OPEN").first() if icn_code else None
             ex_qrs = [q.strip().upper() for q in request.POST.getlist("extra_party_qr[]") if q.strip()]

@@ -633,9 +633,16 @@ function openKpLastChanceModal(btn){
                 <span id="blotterWalkinIcnBadge" style="font-size:.69rem;font-weight:800;color:#64748b;">Enter or auto-link a valid Walk-In Blotter ICN</span>
               </div>
               <input type="date" name="incident_date" title="Incident Date">
-              <input id="blotterCompQrInput" name="complainant_qr" list="dlBlotterCitizens" placeholder="Complainant 201 QR (Auto-Filled)">
+              <div style="display:flex;gap:4px;align-items:center;">
+                <input id="blotterCompQrInput" name="complainant_qr" list="dlBlotterNonResOnly" placeholder="Complainant 201 QR or N/A" style="flex:1;min-width:0;">
+                <button type="button" onclick="setBlotterNonResident('complainant')" title="Mark Complainant as Non-Resident / Transient (e.g., Road Accident / Passing Motorist)" style="background:#f1f5f9;border:1px solid #94a3b8;color:#334155;border-radius:6px;padding:6px 8px;font-size:.7rem;font-weight:800;cursor:pointer;white-space:nowrap;">N/A Non-Res</button>
+              </div>
+              <datalist id="dlBlotterNonResOnly"><option value="N/A (NON-RESIDENT)">Non-Resident / Transient (Road Accident / Passing Motorist)</option></datalist>
               <input id="blotterCompNameInput" name="complainant_name" placeholder="Complainant Full Name *" required>
-              <input name="respondent_qr" list="dlBlotterCitizens" placeholder="Respondent 201 QR (Blocks Clearance)">
+              <div style="display:flex;gap:4px;align-items:center;">
+                <input id="blotterRespQrInput" name="respondent_qr" list="dlBlotterCitizens" placeholder="Respondent 201 QR or N/A" style="flex:1;min-width:0;">
+                <button type="button" onclick="setBlotterNonResident('respondent')" title="Mark Respondent as Non-Resident / Transient" style="background:#f1f5f9;border:1px solid #94a3b8;color:#334155;border-radius:6px;padding:6px 8px;font-size:.7rem;font-weight:800;cursor:pointer;white-space:nowrap;">N/A Non-Res</button>
+              </div>
               <input name="respondent_name" placeholder="Respondent Full Name *" required>
               <input name="incident_location" placeholder="Incident Location / Purok">
               <div style="grid-column:1/-1;"><div id="walkinBlotterExtra" style="display:flex;flex-direction:column;gap:6px;margin-bottom:6px;"></div><button type="button" onclick="const b=document.getElementById('walkinBlotterExtra');const r=document.createElement('div');r.style.cssText='display:grid;grid-template-columns:160px 1fr 34px;gap:6px;';r.innerHTML='<select name=extra_party_role[]><option value=CO_RESPONDENT>Co-Respondent</option><option value=CO_COMPLAINANT>Co-Complainant</option></select><input name=extra_party_name[] placeholder=Full_Name_Required required><button type=button onclick=this.parentElement.remove() style=background:#fee2e2;color:#b91c1c;border:0;border-radius:6px;font-weight:900;cursor:pointer>&times;</button>';b.appendChild(r);" style="background:#eff6ff;color:#1e3a8a;border:1.5px dashed #3b82f6;padding:5px 10px;border-radius:7px;font-size:.75rem;font-weight:800;cursor:pointer;">+ Add Involved Person (Group Blotter)</button></div><textarea name="narrative_summary" rows="2" placeholder="Walk-In Incident Narrative, Witnesses &amp; Relief Sought *" required style="grid-column:1/-1;"></textarea>
@@ -667,7 +674,7 @@ function openKpLastChanceModal(btn){
                 <input type="search" placeholder="Search Case No., Parties, Stage..." oninput="const q=this.value.toLowerCase().trim();document.querySelectorAll('#blotterVaultTbl tbody tr').forEach(r=>{r.style.display=(!q||r.innerText.toLowerCase().indexOf(q)!==-1)?'':'none';});" style="padding:7px 11px;border:1px solid #cbd5e1;border-radius:8px;font-size:.78rem;width:250px;">
               </div>
 <datalist id="dlBlotterCases">{% for b in blotter_cases %}{% if not b.is_vawc_confidential and b.stage == "SUMMONS_ISSUED" %}<option value="{{ b.case_number }}">{{ b.masked_title }}</option>{% endif %}{% endfor %}</datalist>
-          <datalist id="dlBlotterCitizens">{% for c in citizens %}<option value="{{ c.citizen_qr_id }}">{{ c.full_name }} ({{ c.purok }})</option>{% endfor %}</datalist>
+          <datalist id="dlBlotterCitizens"><option value="N/A (NON-RESIDENT)">Non-Resident / Transient (Road Accident / Passing Motorist)</option>{% for c in citizens %}<option value="{{ c.citizen_qr_id }}">{{ c.full_name }} ({{ c.purok }})</option>{% endfor %}</datalist>
           <table id="blotterVaultTbl"><thead><tr><th>Case No. &amp; Date</th><th>Parties (VAWC Masked)</th><th>Clearance Status</th></tr></thead><tbody>
             {% for b in blotter_cases %}{% if b.stage != "SUMMONS_ISSUED" and b.stage != "INFORMAL_TALK" and b.stage != "SETTLED_AMICABLE" and b.stage != "RESOLVED_INFORMAL" and b.stage != "DISMISSED_INFORMAL" and b.stage != "CFA_ISSUED" and b.stage != "CLOSED_ARCHIVED" %}<tr {% if not b.is_vawc_confidential %}onclick="if(event.target.tagName!==String.fromCharCode(83,69,76,69,67,84)&&event.target.tagName!==String.fromCharCode(66,85,84,84,79,78)&&event.target.tagName!==String.fromCharCode(79,80,84,73,79,78))window.open(String.fromCharCode(47,98,108,111,116,116,101,114,45,97,115,115,101,115,115,47)+{{ b.id }}+String.fromCharCode(47),String.fromCharCode(95,98,108,97,110,107));" style="cursor:pointer;"{% endif %}><td><strong>{{ b.case_number }}</strong><div style="font-size:.7rem;color:#64748b;">{{ b.incident_date|date:"M d, Y" }}</div>{% if b.complainant_citizen %}<span style="display:inline-block;margin-top:3px;background:#dbeafe;color:#1e40af;padding:2px 6px;border-radius:5px;font-size:.66rem;font-weight:800;">🌐 Citizen Portal Request</span>{% else %}<span style="display:inline-block;margin-top:3px;background:#f1f5f9;color:#475569;padding:2px 6px;border-radius:5px;font-size:.66rem;font-weight:700;">🏢 Walk-In Desk</span>{% endif %}</td><td><strong>{{ b.masked_title }}</strong>{% if not b.is_vawc_confidential %}<div style="font-size:.71rem;color:#1e3a8a;font-weight:700;">Origin: {{ b.incident_location }}{% if b.complainant_citizen %} &bull; {{ b.complainant_citizen.citizen_qr_id }}{% endif %}</div><div style="font-size:.72rem;color:#475569;">{{ b.get_category_display }}</div><button type="button" class="kp-insp-btn" data-bid="{{ b.id }}" data-stg="{{ b.stage }}" data-cno="{{ b.case_number }}" data-cat="{{ b.get_category_display }}" data-parties="{{ b.masked_title }}" data-loc="{{ b.incident_location }}" data-rqr="{{ b.respondent_citizen.citizen_qr_id|default:"" }}" data-narr="{{ b.narrative_summary|escapejs }}" onclick="event.stopPropagation();window.open(String.fromCharCode(47,98,108,111,116,116,101,114,45,97,115,115,101,115,115,47)+{{ b.id }}+String.fromCharCode(47),String.fromCharCode(95,98,108,97,110,107))" style="margin-top:4px;background:#1e3a8a;color:#fff;border:0;border-radius:6px;padding:5px 9px;font-size:.72rem;font-weight:800;cursor:pointer;">🔍 Inspect &amp; Assess</button>{% endif %}</td><td>{% if b.blocks_clearance %}<span class="badge badge-warn">Blocked</span>{% elif b.stage == "ASSESSING" or b.stage == "FILED_INTAKE" %}<span class="badge" style="background:#fef3c7;color:#92400e;">Pending Intake</span>{% elif b.stage == "INFORMAL_TALK" %}<span class="badge" style="background:#f3e8ff;color:#6d28d9;">Informal Talk</span>{% else %}<span class="badge" style="background:#dcfce7;color:#166534;">Cleared</span>{% endif %}{% endif %}</td></tr>{% empty %}<tr><td colspan="4">No blotter cases logged yet.</td></tr>{% endfor %}</tbody></table>
             </div>
@@ -2009,4 +2016,18 @@ document.addEventListener('DOMContentLoaded', function(){
     verifyBlotterWalkinIcn(inp.value);
   }
 });
+</script>
+
+<script>
+function setBlotterNonResident(party){
+  if(party === 'complainant'){
+    var q = document.getElementById('blotterCompQrInput');
+    var n = document.getElementById('blotterCompNameInput');
+    if(q){ q.value = 'N/A (NON-RESIDENT)'; q.readOnly = true; q.style.background = '#f8fafc'; }
+    if(n){ n.readOnly = false; n.placeholder = 'Non-Resident / Transient Full Name *'; n.focus(); }
+  } else {
+    var rq = document.getElementById('blotterRespQrInput');
+    if(rq){ rq.value = 'N/A (NON-RESIDENT)'; rq.style.background = '#f8fafc'; }
+  }
+}
 </script>
