@@ -920,10 +920,6 @@ function openKpLastChanceModal(btn){
             function filterSocioTable() {
               const tbody = document.querySelector('#socioScreenTable tbody');
               if (!tbody) return;
-          <script>
-            function filterSocioTable() {
-              const tbody = document.querySelector('#socioScreenTable tbody');
-              if (!tbody) return;
               const q = (document.getElementById('socioSearchInp')?.value || '').trim().toLowerCase();
               const tf = document.getElementById('socioTierFilter')?.value || '';
               const vf = document.getElementById('socioVerifyFilter')?.value || '';
