@@ -83,7 +83,7 @@
           <button type="submit" title="Press Enter to Search" style="position:absolute;right:6px;z-index:3;background:#1e3a8a;color:#fff;border:0;border-radius:5px;padding:4px 8px;font-size:.75rem;font-weight:800;cursor:pointer;">&#8629;</button>
         </div>
         <div id="liveSearchDrop" style="display:none;position:absolute;top:42px;left:0;right:0;background:#fff;color:#0f172a;border-radius:10px;box-shadow:0 12px 28px rgba(15,23,42,.28);border:1px solid #cbd5e1;max-height:360px;overflow-y:auto;z-index:99;"></div>
-      <datalist id="dlOpenBlotterIcns">{% for t in open_icns %}{% if t.category == "WALKIN_BLOTTER" %}<option value="{{ t.icn_code }}">{{ t.icn_code }} - {{ t.description|truncatechars:60 }}</option>{% endif %}{% endfor %}</datalist></form>
+      </form>
       <a href="/theme-settings/" title="Create Officer Accounts, Configure Modules & Settings" style="color:#111827;text-decoration:none;background:#fbbf24;padding:8px 13px;border-radius:8px;display:inline-flex;align-items:center;gap:6px;font-size:.82rem;font-weight:800;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.2);" aria-label="Settings">&#9881; Officer Accounts &amp; Settings</a>
     </div>
   </header>
@@ -645,8 +645,8 @@ function openKpLastChanceModal(btn){
               </div>
               <input id="blotterRespNameInput" name="respondent_name" readonly style="background:#f1f5f9;font-weight:800;" placeholder="Respondent Full Name *" required>
               <input name="incident_location" placeholder="Incident Location / Purok">
-              <div style="grid-column:1/-1;"><div id="walkinBlotterExtra" style="display:flex;flex-direction:column;gap:6px;margin-bottom:6px;"></div><button type="button" onclick="const b=document.getElementById('walkinBlotterExtra');const r=document.createElement('div');r.style.cssText='display:grid;grid-template-columns:160px 1fr 34px;gap:6px;';r.innerHTML='<select name=extra_party_role[]><option value=CO_RESPONDENT>Co-Respondent</option><option value=CO_COMPLAINANT>Co-Complainant</option></select><input name=extra_party_name[] placeholder=Full_Name_Required required><button type=button onclick=this.parentElement.remove() style=background:#fee2e2;color:#b91c1c;border:0;border-radius:6px;font-weight:900;cursor:pointer>&times;</button>';b.appendChild(r);" style="background:#eff6ff;color:#1e3a8a;border:1.5px dashed #3b82f6;padding:5px 10px;border-radius:7px;font-size:.75rem;font-weight:800;cursor:pointer;">+ Add Involved Person (Group Blotter)</button></div><textarea name="narrative_summary" rows="2" placeholder="Walk-In Incident Narrative, Witnesses &amp; Relief Sought *" required style="grid-column:1/-1;"></textarea>
-              <button type="submit" style="background:#1e3a8a;color:#fff;border:0;padding:8px 14px;border-radius:8px;font-weight:800;cursor:pointer;">Save Walk-In Case &amp; Route</button></form></div>
+              <div style="grid-column:1/-1;"><div id="walkinBlotterExtra" style="display:flex;flex-direction:column;gap:6px;margin-bottom:6px;"></div>';b.appendChild(r);" style="background:#eff6ff;color:#1e3a8a;border:1.5px dashed #3b82f6;padding:5px 10px;border-radius:7px;font-size:.75rem;font-weight:800;cursor:pointer;">+ Add Involved Person (Group Blotter)</button></div><textarea name="narrative_summary" rows="2" placeholder="Walk-In Incident Narrative, Witnesses &amp; Relief Sought *" required style="grid-column:1/-1;"></textarea>
+              <datalist id="dlOpenBlotterIcns">{% for t in open_icns %}{% if t.category == "WALKIN_BLOTTER" %}<option value="{{ t.icn_code }}">{{ t.icn_code }} - {{ t.description|truncatechars:60 }}</option>{% endif %}{% endfor %}</datalist><button type="submit" style="background:#1e3a8a;color:#fff;border:0;padding:8px 14px;border-radius:8px;font-weight:800;cursor:pointer;">Save Walk-In Case &amp; Route</button></form></div>
           <div class="doc-folder-04" style="background:#fff;border:1px solid #cbd5e1;border-radius:10px;">
             <div role="tablist" style="display:flex;align-items:flex-end;gap:4px;background:#f1f5f9;padding:8px 10px 0;border-bottom:1px solid #cbd5e1;flex-wrap:wrap;">
               <button type="button" id="b04BtnA" onclick="openBlotterFolderTab('A',event)" style="appearance:none;border:1px solid #cbd5e1;border-bottom:2px solid #fff;background:#fff;color:#1e3a8a;font-size:.77rem;font-weight:800;padding:7px 10px;border-radius:7px 7px 0 0;cursor:pointer;white-space:nowrap;margin-bottom:-1px;">
@@ -2021,6 +2021,7 @@ document.addEventListener('DOMContentLoaded', function(){
     verifyBlotterWalkinIcn(inp.value);
   }
 });
+window.addEventListener('load',function(){var inp=document.getElementById('blotterWalkinIcnInput');if(inp&&inp.value.trim())verifyBlotterWalkinIcn(inp.value);});var _lastIcnSeen='';setInterval(function(){var inp=document.getElementById('blotterWalkinIcnInput');if(inp){var v=inp.value.trim();if(v&&v!==_lastIcnSeen){_lastIcnSeen=v;verifyBlotterWalkinIcn(v);}}},350);
 </script>
 
 <script>
