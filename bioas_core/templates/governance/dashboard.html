@@ -3081,11 +3081,102 @@ function checkWkUserAvail(val) {
     transform: translateY(0) scale(0.985) !important;
   }
 </style>
+<style id="bioasBoldTabstripCSS">
+  /* Global High-Contrast Bold Tabstrips Across All Modules */
+  .main [role="tablist"],
+  .main .tier-tabs,
+  .main div:has(> [id^="b04Btn"]),
+  .main div:has(> [id^="b2TabBtn"]),
+  .main div:has(> [id^="c03Btn"]),
+  .main div:has(> button[onclick*="Tab("]) {
+    background: linear-gradient(180deg, #e2e8f0 0%, #eef2ff 100%) !important;
+    border: 1.5px solid #cbd5e1 !important;
+    border-radius: 12px !important;
+    padding: 6px !important;
+    gap: 6px !important;
+    box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.06) !important;
+  }
+  .main [role="tablist"] button,
+  .main .tier-tabs button,
+  .main [id^="b2TabBtn"],
+  .main [id^="c03Btn"],
+  .main [id^="b04Btn"],
+  .main button[onclick*="Tab("] {
+    font-weight: 800 !important;
+    font-size: 0.79rem !important;
+    letter-spacing: 0.01em !important;
+    color: #1e293b !important;
+    background: #ffffff !important;
+    border: 1.5px solid #cbd5e1 !important;
+    border-radius: 9px !important;
+    padding: 8px 13px !important;
+    margin-bottom: 0 !important;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05) !important;
+    transition: all 0.16s ease !important;
+  }
+  .main [role="tablist"] button:hover,
+  .main .tier-tabs button:hover,
+  .main [id^="b2TabBtn"]:hover,
+  .main [id^="c03Btn"]:hover,
+  .main [id^="b04Btn"]:hover,
+  .main button[onclick*="Tab("]:hover,
+  .main .bioas-tab-hovered {
+    background: #eff6ff !important;
+    border-color: #3b82f6 !important;
+    color: #1e3a8a !important;
+    transform: translateY(-1px) !important;
+    box-shadow: 0 3px 8px rgba(30, 58, 138, 0.14) !important;
+  }
+  .main .bioas-tab-active {
+    background: var(--tab-active-bg, linear-gradient(135deg, #1e3a8a 0%, #2563eb 100%)) !important;
+    color: #ffffff !important;
+    border-color: var(--tab-active-bd, #1e3a8a) !important;
+    box-shadow: 0 4px 12px var(--tab-active-sh, rgba(30, 58, 138, 0.32)), inset 0 2px 0 rgba(255, 255, 255, 0.28) !important;
+    transform: translateY(-1px) !important;
+  }
+  .main .bioas-tab-active span,
+  .main .bioas-tab-active strong {
+    color: #ffffff !important;
+  }
+</style>
 <script id="bioasTabstripHoverJS">
 (function(){
+  var SEL = '[role="tablist"] button, .tier-tabs button, [id^="b2TabBtn"], [id^="c03Btn"], [id^="b04Btn"], button[onclick*="Tab("]';
+  var PALETTE = {
+    b04BtnA: ['linear-gradient(135deg,#1e3a8a,#2563eb)', '#1e3a8a', 'rgba(30,58,138,.34)'],
+    b04BtnB: ['linear-gradient(135deg,#b45309,#d97706)', '#92400e', 'rgba(180,83,9,.34)'],
+    b04BtnR: ['linear-gradient(135deg,#c2410c,#ea580c)', '#9a3412', 'rgba(194,65,12,.34)'],
+    b04BtnC: ['linear-gradient(135deg,#0f766e,#0d9488)', '#115e59', 'rgba(15,118,110,.34)'],
+    b04BtnD: ['linear-gradient(135deg,#6d28d9,#7c3aed)', '#5b21b6', 'rgba(109,40,217,.34)'],
+    b04BtnE: ['linear-gradient(135deg,#1e293b,#334155)', '#0f172a', 'rgba(30,41,59,.34)'],
+    b04BtnF: ['linear-gradient(135deg,#991b1b,#dc2626)', '#7f1d1d', 'rgba(153,27,27,.36)']
+  };
   function isTabBtn(el){
     if(!el || !el.closest || !el.closest('.main')) return null;
-    return el.closest('[role="tablist"] button, [id^="b2TabBtn"], [id^="c03Btn"], [id^="b04Btn"], button[onclick*="Tab("]');
+    return el.closest(SEL);
+  }
+  function paintActive(btn){
+    var p = PALETTE[btn.id];
+    if(p){
+      btn.style.setProperty('--tab-active-bg', p[0]);
+      btn.style.setProperty('--tab-active-bd', p[1]);
+      btn.style.setProperty('--tab-active-sh', p[2]);
+    }
+    btn.classList.add('bioas-tab-active');
+  }
+  function syncAllTabs(){
+    document.querySelectorAll('.main ' + SEL).forEach(function(btn){
+      var st = (btn.getAttribute('style') || '').replace(/\s+/g, '').toLowerCase();
+      var isAct = btn.classList.contains('active') ||
+        btn.getAttribute('aria-selected') === 'true' ||
+        st.indexOf('background:#fff') !== -1 ||
+        st.indexOf('background:rgb(255,255,255)') !== -1 ||
+        st.indexOf('background:#1e3a8a') !== -1 ||
+        st.indexOf('background:var(--primary)') !== -1 ||
+        st.indexOf('border-bottom:2pxsolid#fff') !== -1;
+      if(isAct) paintActive(btn);
+      else btn.classList.remove('bioas-tab-active');
+    });
   }
   document.addEventListener('pointerover', function(e){
     var btn = isTabBtn(e.target);
@@ -3093,10 +3184,20 @@ function checkWkUserAvail(val) {
   }, true);
   document.addEventListener('pointerout', function(e){
     var btn = isTabBtn(e.target);
-    if(btn && (!e.relatedTarget || !btn.contains(e.relatedTarget))) {
-      btn.classList.remove('bioas-tab-hovered');
+    if(btn && (!e.relatedTarget || !btn.contains(e.relatedTarget))) btn.classList.remove('bioas-tab-hovered');
+  }, true);
+  document.addEventListener('click', function(e){
+    var btn = isTabBtn(e.target);
+    if(btn && btn.parentElement){
+      btn.parentElement.querySelectorAll('button').forEach(function(sib){ sib.classList.remove('bioas-tab-active'); });
+      paintActive(btn);
+      setTimeout(syncAllTabs, 30);
     }
   }, true);
+  document.addEventListener('DOMContentLoaded', function(){
+    syncAllTabs();
+    setTimeout(syncAllTabs, 120);
+  });
 })();
 </script>
 </body>
