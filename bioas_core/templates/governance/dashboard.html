@@ -652,6 +652,35 @@ function openKpLastChanceModal(btn){
     transform: translateY(0) scale(0.985) !important;
   }
 </style>
+<script id="bioasTabstripHoverJS">
+(function(){
+  function bindTabHover(btn){
+    if(!btn || btn.dataset.hoverBound) return;
+    btn.dataset.hoverBound = "1";
+    btn.addEventListener("mouseenter", function(){
+      btn.dataset.origBg = btn.style.background || "";
+      btn.dataset.origColor = btn.style.color || "";
+      btn.dataset.origTransform = btn.style.transform || "";
+      btn.dataset.origShadow = btn.style.boxShadow || "";
+      btn.style.background = "#dbeafe";
+      btn.style.color = "#1e3a8a";
+      btn.style.transform = "translateY(-2px)";
+      btn.style.boxShadow = "inset 0 3px 0 #2563eb, 0 4px 10px rgba(37,99,235,0.22)";
+    });
+    btn.addEventListener("mouseleave", function(){
+      btn.style.background = btn.dataset.origBg || "";
+      btn.style.color = btn.dataset.origColor || "";
+      btn.style.transform = btn.dataset.origTransform || "";
+      btn.style.boxShadow = btn.dataset.origShadow || "";
+    });
+  }
+  function initAllTabs(){
+    document.querySelectorAll('[role="tablist"] button, [id^="b04Btn"], [id^="c03Btn"]').forEach(bindTabHover);
+  }
+  document.addEventListener("DOMContentLoaded", initAllTabs);
+  setInterval(initAllTabs, 2000);
+})();
+</script>
 </body></html>');w.document.close();w.focus();w.print();}</script>
 
         {% elif module == "HOUSEHOLDS" %}
