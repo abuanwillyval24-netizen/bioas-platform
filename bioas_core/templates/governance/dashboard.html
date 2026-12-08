@@ -607,11 +607,20 @@ function openKpLastChanceModal(btn){
   }
 
   /* 2. Sub-folder Tabs inside module content (03A-03D, 04A-04F, etc.) */
-  .main [role="tablist"] button:hover {
-    box-shadow: inset 0 0 0 999px rgba(37, 99, 235, 0.12), inset 0 3px 0 #2563eb !important;
-    color: #1e3a8a !important;
+  .main [role="tablist"] button,
+  [role="tablist"] button {
+    position: relative !important;
+    transition: transform 0.13s ease, box-shadow 0.13s ease, background-color 0.13s ease, color 0.13s ease, border-color 0.13s ease !important;
+  }
+  .main [role="tablist"] button:hover,
+  [role="tablist"] button:hover {
+    background-color: #dbeafe !important;
+    background: #dbeafe !important;
+    color: #1d4ed8 !important;
     border-color: #2563eb !important;
-    transform: translateY(-1px) !important;
+    box-shadow: inset 0 3px 0 #2563eb, 0 -2px 8px rgba(37, 99, 235, 0.22) !important;
+    transform: translateY(-2px) !important;
+    z-index: 2 !important;
   }
 
   /* 3. Data Table Rows across every module (02C-05, Treasury, Community & Care) */
