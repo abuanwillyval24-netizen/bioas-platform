@@ -630,7 +630,7 @@ function openKpLastChanceModal(btn){
               <div style="grid-column:1/-1;"><div id="walkinBlotterExtra" style="display:flex;flex-direction:column;gap:6px;margin-bottom:6px;"></div><button type="button" onclick="const b=document.getElementById('walkinBlotterExtra');const r=document.createElement('div');r.style.cssText='display:grid;grid-template-columns:160px 1fr 34px;gap:6px;';r.innerHTML='<select name=extra_party_role[]><option value=CO_RESPONDENT>Co-Respondent</option><option value=CO_COMPLAINANT>Co-Complainant</option></select><input name=extra_party_name[] placeholder=Full_Name_Required required><button type=button onclick=this.parentElement.remove() style=background:#fee2e2;color:#b91c1c;border:0;border-radius:6px;font-weight:900;cursor:pointer>&times;</button>';b.appendChild(r);" style="background:#eff6ff;color:#1e3a8a;border:1.5px dashed #3b82f6;padding:5px 10px;border-radius:7px;font-size:.75rem;font-weight:800;cursor:pointer;">+ Add Involved Person (Group Blotter)</button></div><textarea name="narrative_summary" rows="2" placeholder="Incident Narrative & Facts *" required style="grid-column:1/-1;"></textarea>
               <button type="submit" style="background:#1e3a8a;color:#fff;border:0;padding:8px 14px;border-radius:8px;font-weight:800;cursor:pointer;">Save Case &amp; Activate Clearance Flag</button></form></div>
           <div class="doc-folder-04" style="background:#fff;border:1px solid #cbd5e1;border-radius:10px;overflow:hidden;">
-            <div role="tablist" style="display:flex;align-items:flex-end;gap:4px;background:#f1f5f9;padding:8px 10px 0;border-bottom:1px solid #cbd5e1;flex-wrap:nowrap;">
+            <div role="tablist" style="display:flex;align-items:flex-end;gap:4px;background:#f1f5f9;padding:8px 10px 0;border-bottom:1px solid #cbd5e1;flex-wrap:wrap;">
               <button type="button" id="b04BtnA" onclick="openBlotterFolderTab('A',event)" style="appearance:none;border:1px solid #cbd5e1;border-bottom:2px solid #fff;background:#fff;color:#1e3a8a;font-size:.77rem;font-weight:800;padding:7px 10px;border-radius:7px 7px 0 0;cursor:pointer;white-space:nowrap;margin-bottom:-1px;">
                 📁 04A. KP Case &amp; Mediation Vault ({{ blotter_cases|length }})
               </button>
@@ -703,8 +703,8 @@ function openKpLastChanceModal(btn){
             });
           }
           document.addEventListener('DOMContentLoaded',function(){
-            var urlTab=new URLSearchParams(window.location.search).get('b04_tab');var saved=(urlTab&&['A','B','R','C','D'].indexOf(urlTab)!==-1)?urlTab:(sessionStorage.getItem('bioas_b04_tab')||'A');
-            if(['A','B','R','C','D'].indexOf(saved)!==-1)openBlotterFolderTab(saved);
+            var sp=new URLSearchParams(window.location.search);var urlTab=sp.get('b04_tab')||sp.get('kp_tab');var saved=(urlTab&&['A','B','R','C','D','E','F'].indexOf(urlTab)!==-1)?urlTab:(sessionStorage.getItem('bioas_b04_tab')||'A');
+            if(['A','B','R','C','D','E','F'].indexOf(saved)!==-1)openBlotterFolderTab(saved);
           });
           </script>
         {% elif module == "REGISTRY_SERVICE" %}
@@ -1642,7 +1642,7 @@ function checkWkUserAvail(val) {
       if(!res.ok) return;
       var doc=new DOMParser().parseFromString(await res.text(),'text/html');
       var curMain=document.querySelector('main.main'), newMain=doc.querySelector('main.main');
-      var openMod=['walkInCertModal','cert360Modal','rbiDrillModal','confirmBatchDocsModal','uploadingProgressModal','dashAckOverlay','newBlotterBox'].some(function(id){var el=document.getElementById(id);return el && el.style.display!=='none' && el.style.display!=='';});if(openMod)return;if(curMain && newMain && curMain.innerHTML!==newMain.innerHTML){var st=curMain.scrollTop;curMain.innerHTML=newMain.innerHTML;curMain.scrollTop=st;if(window.renderPendPage)window.renderPendPage();var savedTab=sessionStorage.getItem('bioas_c03_tab');if(savedTab && ['A','B','R','C','D'].indexOf(savedTab)!==-1 && window.openCertFolderTab)window.openCertFolderTab(savedTab);var savedB04=sessionStorage.getItem('bioas_b04_tab');if(savedB04 && ['A','B','R','C','D'].indexOf(savedB04)!==-1 && window.openBlotterFolderTab)window.openBlotterFolderTab(savedB04);}
+      var openMod=['walkInCertModal','cert360Modal','rbiDrillModal','confirmBatchDocsModal','uploadingProgressModal','dashAckOverlay','newBlotterBox'].some(function(id){var el=document.getElementById(id);return el && el.style.display!=='none' && el.style.display!=='';});if(openMod)return;if(curMain && newMain && curMain.innerHTML!==newMain.innerHTML){var st=curMain.scrollTop;curMain.innerHTML=newMain.innerHTML;curMain.scrollTop=st;if(window.renderPendPage)window.renderPendPage();var savedTab=sessionStorage.getItem('bioas_c03_tab');if(savedTab && ['A','B','R','C','D'].indexOf(savedTab)!==-1 && window.openCertFolderTab)window.openCertFolderTab(savedTab);var savedB04=sessionStorage.getItem('bioas_b04_tab');if(savedB04 && ['A','B','R','C','D','E','F'].indexOf(savedB04)!==-1 && window.openBlotterFolderTab)window.openBlotterFolderTab(savedB04);}
       var curTop=document.querySelector('.topbar'), newTop=doc.querySelector('.topbar');
       if(curTop && newTop && curTop.innerHTML!==newTop.innerHTML) curTop.innerHTML=newTop.innerHTML;
     }catch(e){}
