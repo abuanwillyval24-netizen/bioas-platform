@@ -585,29 +585,29 @@ function openKpLastChanceModal(btn){
 }
 </script>
 <style id="bioasInteractiveHover">
-  /* Scoped strictly to main.main (the content workspace of every sidebar module) */
-  main.main button,
-  main.main a,
-  main.main input[type="submit"],
-  main.main input[type="button"],
-  main.main select,
-  main.main summary,
-  main.main label[for] {
+  /* Scoped strictly to .main (the content workspace of every sidebar module) */
+  .main button,
+  .main a,
+  .main input[type="submit"],
+  .main input[type="button"],
+  .main select,
+  .main summary,
+  .main label[for] {
     cursor: pointer !important;
     transition: transform 0.13s ease, box-shadow 0.13s ease, border-color 0.13s ease, background-color 0.13s ease !important;
   }
 
   /* 1. All Buttons & Action Links inside any module content */
-  main.main button:hover,
-  main.main a:hover,
-  main.main input[type="submit"]:hover,
-  main.main input[type="button"]:hover {
+  .main button:hover,
+  .main a:hover,
+  .main input[type="submit"]:hover,
+  .main input[type="button"]:hover {
     transform: translateY(-1px) !important;
     box-shadow: inset 0 0 0 999px rgba(255, 255, 255, 0.18), 0 4px 12px rgba(15, 23, 42, 0.22) !important;
   }
 
   /* 2. Sub-folder Tabs inside module content (03A-03D, 04A-04F, etc.) */
-  main.main [role="tablist"] button:hover {
+  .main [role="tablist"] button:hover {
     box-shadow: inset 0 0 0 999px rgba(37, 99, 235, 0.12), inset 0 3px 0 #2563eb !important;
     color: #1e3a8a !important;
     border-color: #2563eb !important;
@@ -615,31 +615,31 @@ function openKpLastChanceModal(btn){
   }
 
   /* 3. Data Table Rows across every module (02C-05, Treasury, Community & Care) */
-  main.main table tbody tr {
+  .main table tbody tr {
     transition: box-shadow 0.12s ease !important;
   }
-  main.main table tbody tr:hover {
+  .main table tbody tr:hover {
     box-shadow: inset 4px 0 0 #2563eb, inset 0 0 0 999px rgba(37, 99, 235, 0.06) !important;
   }
 
   /* 4. Collapsible Details / Summary Bars & Cards inside module content */
-  main.main details > summary:hover {
+  .main details > summary:hover {
     box-shadow: inset 0 0 0 999px rgba(37, 99, 235, 0.08) !important;
     border-color: #3b82f6 !important;
   }
 
   /* 5. Form Inputs, Dropdowns & Search Boxes inside module content */
-  main.main input:not([type="hidden"]):hover,
-  main.main select:hover,
-  main.main textarea:hover {
+  .main input:not([type="hidden"]):hover,
+  .main select:hover,
+  .main textarea:hover {
     border-color: #3b82f6 !important;
     box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.14) !important;
   }
 
   /* Tactile click press inside module content */
-  main.main button:active,
-  main.main a:active,
-  main.main input[type="submit"]:active {
+  .main button:active,
+  .main a:active,
+  .main input[type="submit"]:active {
     transform: translateY(0) scale(0.985) !important;
   }
 </style>
@@ -1700,7 +1700,7 @@ function checkWkUserAvail(val) {
       var res=await fetch(window.location.href,{headers:{'X-Requested-With':'XMLHttpRequest'}});
       if(!res.ok) return;
       var doc=new DOMParser().parseFromString(await res.text(),'text/html');
-      var curMain=document.querySelector('main.main'), newMain=doc.querySelector('main.main');
+      var curMain=document.querySelector('.main'), newMain=doc.querySelector('.main');
       var openMod=['walkInCertModal','cert360Modal','rbiDrillModal','confirmBatchDocsModal','uploadingProgressModal','dashAckOverlay','newBlotterBox'].some(function(id){var el=document.getElementById(id);return el && el.style.display!=='none' && el.style.display!=='';});if(openMod)return;if(curMain && newMain && curMain.innerHTML!==newMain.innerHTML){var st=curMain.scrollTop;curMain.innerHTML=newMain.innerHTML;curMain.scrollTop=st;if(window.renderPendPage)window.renderPendPage();var savedTab=sessionStorage.getItem('bioas_c03_tab');if(savedTab && ['A','B','R','C','D'].indexOf(savedTab)!==-1 && window.openCertFolderTab)window.openCertFolderTab(savedTab);var savedB04=sessionStorage.getItem('bioas_b04_tab');if(savedB04 && ['A','B','R','C','D','E','F'].indexOf(savedB04)!==-1 && window.openBlotterFolderTab)window.openBlotterFolderTab(savedB04);}
       var curTop=document.querySelector('.topbar'), newTop=doc.querySelector('.topbar');
       if(curTop && newTop && curTop.innerHTML!==newTop.innerHTML) curTop.innerHTML=newTop.innerHTML;
