@@ -2502,3 +2502,49 @@ def api_icn_201_lookup(request):
             for c in matches
         ]
     })
+
+@login_required
+def api_icn_verify(request):
+    """Verify an OPEN Walk-In Blotter ICN and return its tagged complainant 201/name for auto-fill."""
+    import re
+    from .models import WalkInIncidentTicket, BarangayStaffProfile, Barangay
+    from citizens.models import CitizenProfile
+    sp = BarangayStaffProfile.objects.filter(user=request.user, is_active=True).first()
+    active_barangay = sp.barangay if sp else (Barangay.objects.first() if request.user.is_superuser else None)
+    if not active_barangay:
+        return JsonResponse({"valid": False, "error": "No active Barangay tenant."}, status=403)
+
+    code = request.GET.get("icn", "").strip().upper()
+    if not code:
+        return JsonResponse({"valid": False, "error": "Enter or link a Walk-In Blotter ICN."})
+
+    tkt = WalkInIncidentTicket.objects.filter(barangay=active_barangay, icn_code=code, status="OPEN").first()
+    if not tkt:
+        return JsonResponse({"valid": False, "error": f"ICN '{code}' not found or already closed/used."})
+    if tkt.category != "WALKIN_BLOTTER":
+        return JsonResponse({"valid": False, "error": f"ICN '{code}' is for {tkt.category}, not Walk-In Blotter."})
+
+    qrs = [q.strip().upper() for q in (tkt.linked_citizen_qr or "").split(",") if q.strip()]
+    cit_map = {
+        c.citizen_qr_id: c for c in CitizenProfile.objects.filter(
+            barangay=active_barangay, citizen_qr_id__in=qrs, is_archived=False
+        )
+    }
+    complainants = []
+    for q in qrs:
+        if q in cit_map:
+            complainants.append({"qr_id": q, "full_name": cit_map[q].full_name})
+
+    # Fallback: parse unregistered walk-in complainant name from description if no 201 QR was tagged
+    if not complainants and "| Citizen:" in (tkt.description or ""):
+        tail = tkt.description.split("| Citizen:", 1)[1].strip()
+        for part in tail.split(","):
+            clean_name = re.sub(r"\s*\(Walk-In Unregistered\)\s*$", "", part.strip()).strip()
+            if clean_name:
+                complainants.append({"qr_id": "", "full_name": clean_name})
+
+    return JsonResponse({
+        "valid": True,
+        "icn_code": tkt.icn_code,
+        "complainants": complainants,
+    })

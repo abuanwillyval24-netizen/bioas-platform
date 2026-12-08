@@ -621,17 +621,20 @@ function openKpLastChanceModal(btn){
           </div>
 <div id="newBlotterBox" class="card" style="display:none;margin-bottom:14px;border-top:4px solid #1e3a8a;background:#f8fafc;">
             <div style="font-weight:800;color:#1e3a8a;font-size:.85rem;margin-bottom:8px;">?? Walk-In Front-Desk KP Blotter &amp; Incident Intake</div>
-            <form method="post" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));gap:8px;">{% csrf_token %}<input type="hidden" name="action" value="LOG_BLOTTER_CASE">
+            <form id="walkinBlotterIntakeForm" method="post" onsubmit="if(window.blotterIcnValid===false){alert('Invalid or Closed Walk-In ICN. Please enter a valid open Walk-In Blotter ICN.');return false;}" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));gap:8px;">{% csrf_token %}<input type="hidden" name="action" value="LOG_BLOTTER_CASE">
               <select name="category"><option value="KP_CIVIL_DISPUTE">KP ? Civil / Neighborhood Dispute</option><option value="KP_MINOR_OFFENSE">KP ? Minor Offense</option><option value="POLICE_BLOTTER">Walk-In Incident / Police Blotter (ICN)</option><option value="VAWC_RA9262">VAWC (RA 9262 ? Confidential Sealed)</option><option value="CHILD_PROTECTION">BCPC / Child Protection (Confidential)</option></select>
               <select name="initial_track" title="Initial Workflow Routing">
                 <option value="ASSESSING">Route: 04A Front-Desk Pre-Assessment (INC)</option>
                 <option value="INFORMAL_TALK">Route: 04D Track B ? Informal Talk (Usapang Barangay)</option>
                 <option value="SUMMONS_ISSUED">Route: 04B Track A ? Direct Formal KP Blotter &amp; e-Summon (BLT)</option>
               </select>
-              <input name="walkin_icn_code" placeholder="Link Walk-In ICN Code (Optional)">
+              <div style="display:flex;flex-direction:column;gap:2px;">
+                <input id="blotterWalkinIcnInput" name="walkin_icn_code" oninput="verifyBlotterWalkinIcn(this.value)" onchange="verifyBlotterWalkinIcn(this.value)" placeholder="Walk-In Blotter ICN *" required>
+                <span id="blotterWalkinIcnBadge" style="font-size:.69rem;font-weight:800;color:#64748b;">Enter or auto-link a valid Walk-In Blotter ICN</span>
+              </div>
               <input type="date" name="incident_date" title="Incident Date">
-              <input name="complainant_qr" list="dlBlotterCitizens" placeholder="Complainant 201 QR (Optional)">
-              <input name="complainant_name" placeholder="Complainant Full Name *" required>
+              <input id="blotterCompQrInput" name="complainant_qr" list="dlBlotterCitizens" placeholder="Complainant 201 QR (Auto-Filled)">
+              <input id="blotterCompNameInput" name="complainant_name" placeholder="Complainant Full Name *" required>
               <input name="respondent_qr" list="dlBlotterCitizens" placeholder="Respondent 201 QR (Blocks Clearance)">
               <input name="respondent_name" placeholder="Respondent Full Name *" required>
               <input name="incident_location" placeholder="Incident Location / Purok">
@@ -1937,3 +1940,73 @@ function checkWkUserAvail(val) {
 </script>
 </body>
 </html>
+
+<script>
+window.blotterIcnValid = null;
+var blotterIcnTimer = null;
+function verifyBlotterWalkinIcn(rawVal){
+  clearTimeout(blotterIcnTimer);
+  var inp = document.getElementById('blotterWalkinIcnInput');
+  var badge = document.getElementById('blotterWalkinIcnBadge');
+  var qrInp = document.getElementById('blotterCompQrInput');
+  var nameInp = document.getElementById('blotterCompNameInput');
+  var extraBox = document.getElementById('walkinBlotterExtra');
+  if(!inp || !badge) return;
+  var code = (rawVal || '').trim().toUpperCase();
+  if(!code){
+    window.blotterIcnValid = false;
+    inp.style.borderColor = '#cbd5e1';
+    badge.style.color = '#64748b';
+    badge.textContent = 'Enter or auto-link a valid Walk-In Blotter ICN';
+    return;
+  }
+  blotterIcnTimer = setTimeout(function(){
+    fetch('/api/icn-verify/?icn=' + encodeURIComponent(code))
+      .then(function(r){ return r.json(); })
+      .then(function(data){
+        if(!data.valid){
+          window.blotterIcnValid = false;
+          inp.style.borderColor = '#dc2626';
+          inp.style.background = '#fef2f2';
+          badge.style.color = '#dc2626';
+          badge.textContent = '? ' + (data.error || 'Wrong / Invalid ICN');
+          if(qrInp){ qrInp.value = ''; qrInp.readOnly = false; }
+          if(nameInp){ nameInp.value = ''; nameInp.readOnly = false; }
+          return;
+        }
+        window.blotterIcnValid = true;
+        inp.style.borderColor = '#16a34a';
+        inp.style.background = '#f0fdf4';
+        badge.style.color = '#15803d';
+        badge.textContent = '? Valid ICN Matched ? Complainant Auto-Populated';
+        var list = data.complainants || [];
+        if(list.length > 0){
+          if(qrInp){
+            qrInp.value = list[0].qr_id || '';
+            qrInp.readOnly = !!list[0].qr_id;
+          }
+          if(nameInp){
+            nameInp.value = list[0].full_name || '';
+            nameInp.readOnly = true;
+          }
+          if(extraBox){
+            extraBox.querySelectorAll('.auto-icn-cocomp').forEach(function(el){ el.remove(); });
+            for(var i = 1; i < list.length; i++){
+              var row = document.createElement('div');
+              row.className = 'auto-icn-cocomp';
+              row.style.cssText = 'display:grid;grid-template-columns:160px 1fr 1fr;gap:6px;';
+              row.innerHTML = '<input type="hidden" name="extra_party_role[]" value="CO_COMPLAINANT"><input value="Co-Complainant (ICN)" readonly style="background:#f0fdf4;font-weight:800;"><input name="extra_party_qr[]" value="' + (list[i].qr_id || '') + '" readonly style="background:#f0fdf4;"><input name="extra_party_name[]" value="' + (list[i].full_name || '') + '" readonly style="background:#f0fdf4;">';
+              extraBox.appendChild(row);
+            }
+          }
+        }
+      });
+  }, 180);
+}
+document.addEventListener('DOMContentLoaded', function(){
+  var inp = document.getElementById('blotterWalkinIcnInput');
+  if(inp && inp.value.trim()){
+    verifyBlotterWalkinIcn(inp.value);
+  }
+});
+</script>

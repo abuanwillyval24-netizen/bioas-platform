@@ -6,7 +6,7 @@ from sk_youth.views import sk_portal
 from governance.views import public_anonymous_report, update_staff_avatar
 from django.conf import settings
 from django.views.static import serve
-from governance.views import command_dashboard, theme_settings, staff_login, staff_logout, api_icn_201_lookup
+from governance.views import command_dashboard, theme_settings, staff_login, staff_logout, api_icn_201_lookup, api_icn_verify
 from governance.cert_assess_view import certificate_assess_page
 from governance.blotter_assess_view import blotter_assess_page, blotter_annex_serve, blotter_print_page, blotter_merged_pdf, blotter_summon_pdf, blotter_cfa_pdf, blotter_settlement_pdf, blotter_resolution_pdf
 from governance.template_studio import template_studio_page
@@ -65,5 +65,6 @@ urlpatterns = [
     path("issue-or/<int:cert_id>/", issue_or_and_unlock, name="issue_or_and_unlock"),
     path("api/hybrid-sync/pull/", hybrid_sync_pull, name="hybrid_sync_pull"),
     path("api/icn-201-lookup/", api_icn_201_lookup, name="api_icn_201_lookup"),
+    path("api/icn-verify/", api_icn_verify, name="api_icn_verify"),
     re_path(r"^media/(?!inter_tier_vault/)(?P<path>.*)$", serve, {"document_root": settings.MEDIA_ROOT}),
 ]
