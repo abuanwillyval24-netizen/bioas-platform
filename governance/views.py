@@ -2558,13 +2558,7 @@ def api_icn_verify(request):
         if q in cit_map:
             complainants.append({"qr_id": q, "full_name": cit_map[q].full_name})
 
-    # Fallback: parse unregistered walk-in complainant name from description if no 201 QR was tagged
-    if not complainants and "| Citizen:" in (tkt.description or ""):
-        tail = tkt.description.split("| Citizen:", 1)[1].strip()
-        for part in tail.split(","):
-            clean_name = re.sub(r"\s*\(Walk-In Unregistered\)\s*$", "", part.strip()).strip()
-            if clean_name:
-                complainants.append({"qr_id": "", "full_name": clean_name})
+
 
     respondents = [{"qr_id": x, "full_name": cit_map[x].full_name} for x in rqrs if x in cit_map]
     if "| Respondent:" in (tkt.description or ""):
