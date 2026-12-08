@@ -650,53 +650,70 @@ def command_dashboard(request):
         elif act == "CREATE_WALKIN_ICN" and active_barangay:
             from .models import WalkInIncidentTicket
             from blotter.models import generate_yearly_icn
-            icn_cat = request.POST.get("category", "WALKIN_201_SIGNUP").strip()
-            icn_desc = request.POST.get("description", "").strip()
-            raw_qrs = [q.strip().upper() for q in request.POST.getlist("tagged_201_qr[]") if q.strip()]
-            single_qr = request.POST.get("single_201_qr", "").strip().upper()
-            if single_qr and single_qr not in raw_qrs:
-                raw_qrs.append(single_qr)
-            dedup_qrs = []
-            for q in raw_qrs:
-                if q not in dedup_qrs:
-                    dedup_qrs.append(q)
-            unreg_name = request.POST.get("unregistered_complainant", "").strip()
-            if icn_cat == "WALKIN_BLOTTER" and not dedup_qrs and not unreg_name:
-                action_error = "Blocked: Walk-In Blotter ICN requires at least one tagged 201 File QR (or Unregistered Walk-In Complainant name)."
+            existing_open = WalkInIncidentTicket.objects.filter(
+                barangay=active_barangay, status="OPEN", created_by_name=actor_name
+            ).first()
+            if existing_open:
+                action_error = f"Locked Session: Complete or attach a citizen to your active ICN ({existing_open.icn_code}) before generating another."
             else:
-                valid_cits = list(CitizenProfile.objects.filter(barangay=active_barangay, citizen_qr_id__in=dedup_qrs, is_archived=False))
-                cit_map = {c.citizen_qr_id: c for c in valid_cits}
-                ordered_qrs = [q for q in dedup_qrs if q in cit_map]
-                if icn_cat == "WALKIN_BLOTTER" and dedup_qrs and not ordered_qrs and not unreg_name:
-                    action_error = "Blocked: None of the entered 201 QR IDs matched an active resident in this Barangay."
+                icn_cat = request.POST.get("category", "WALKIN_201_SIGNUP").strip()
+                icn_desc = request.POST.get("description", "").strip()
+                icode = generate_yearly_icn(active_barangay)
+                WalkInIncidentTicket.objects.create(
+                    barangay=active_barangay,
+                    icn_code=icode,
+                    category=icn_cat,
+                    description=icn_desc or f"Walk-In Transaction ({icn_cat})",
+                    linked_citizen_qr="",
+                    created_by_name=actor_name,
+                    created_by_role=actor_role,
+                )
+                SystemAuditLog.objects.create(
+                    barangay=active_barangay,
+                    action_type="PORTAL_SYNC_APPROVED",
+                    actor_name=actor_name,
+                    actor_role=actor_role,
+                    reference_code=icode,
+                    details=f"Opened Locked Walk-In Incident {icode} ({icn_cat}).",
+                )
+                action_notice = f"Generated ICN {icode}. Desk is now locked to this ICN — tag the 201 File or enter the walk-in citizen's name to proceed."
+        elif act == "ATTACH_WALKIN_ICN_CITIZEN" and active_barangay:
+            from .models import WalkInIncidentTicket
+            tkt = WalkInIncidentTicket.objects.filter(
+                barangay=active_barangay, id=request.POST.get("icn_id"), status="OPEN", created_by_name=actor_name
+            ).first()
+            if tkt:
+                raw_qrs = [q.strip().upper() for q in request.POST.getlist("tagged_201_qr[]") if q.strip()]
+                dedup_qrs = list(dict.fromkeys(raw_qrs))
+                unreg_name = request.POST.get("unregistered_complainant", "").strip()
+                if not dedup_qrs and not unreg_name:
+                    action_error = "Please tag at least one verified 201 File or enter the walk-in citizen's full name."
                 else:
-                    icode = generate_yearly_icn(active_barangay)
+                    valid_cits = list(CitizenProfile.objects.filter(barangay=active_barangay, citizen_qr_id__in=dedup_qrs, is_archived=False))
+                    cit_map = {c.citizen_qr_id: c for c in valid_cits}
+                    ordered_qrs = [q for q in dedup_qrs if q in cit_map]
                     party_labels = [f"{cit_map[q].full_name} ({q})" for q in ordered_qrs]
                     if unreg_name:
                         party_labels.append(f"{unreg_name} (Walk-In Unregistered)")
-                    full_desc = icn_desc or ("Walk-In Blotter: " + ", ".join(party_labels) if party_labels else "Walk-In Transaction")
-                    if party_labels and icn_cat == "WALKIN_BLOTTER":
-                        full_desc = f"{full_desc} | Tagged Complainants: {', '.join(party_labels)}"
-                    WalkInIncidentTicket.objects.create(
-                        barangay=active_barangay,
-                        icn_code=icode,
-                        category=icn_cat,
-                        description=full_desc,
-                        linked_citizen_qr=", ".join(ordered_qrs),
-                        created_by_name=actor_name,
-                        created_by_role=actor_role,
-                    )
-                    SystemAuditLog.objects.create(barangay=active_barangay, action_type="PORTAL_SYNC_APPROVED", actor_name=actor_name, actor_role=actor_role, reference_code=icode, details=f"Opened Walk-In Incident {icode} ({icn_cat}).")
-                    action_notice = f"Created Incident Control Number {icode} in your Open ICN Bucket."
+                    tkt.linked_citizen_qr = ", ".join(ordered_qrs)
+                    tkt.description = f"{tkt.description} | Citizen: {', '.join(party_labels)}"[:500]
+                    tkt.save(update_fields=["linked_citizen_qr", "description"])
+                    action_notice = f"Citizen details attached to ICN {tkt.icn_code}. Proceed to complete or archive the linked transaction."
         elif act == "CLOSE_WALKIN_ICN" and active_barangay:
             from .models import WalkInIncidentTicket
             tkt = WalkInIncidentTicket.objects.filter(barangay=active_barangay, id=request.POST.get("icn_id")).first()
+            is_captain_or_sec = request.user.is_superuser or (staff_profile and staff_profile.role in ("CAPTAIN", "SECRETARY"))
             if tkt:
-                tkt.status = "CLOSED_ARCHIVED"
-                tkt.closed_at = timezone.now()
-                tkt.resolution_note = request.POST.get("resolution_note", "Resolved & Closed by Officer").strip()[:240]
-                tkt.save(update_fields=["status", "closed_at", "resolution_note"])
-                action_notice = f"Incident {tkt.icn_code} closed and archived."
+                if tkt.is_stale_for_captain and not is_captain_or_sec:
+                    action_error = "Stale ICN (>1 Hour No Movement): Escalated for Punong Barangay / Secretary review and archive."
+                elif tkt.category in ("WALKIN_BLOTTER", "BLOTTER_PRE_ASSESS") and not tkt.is_stale_for_captain:
+                    action_error = "Blotter ICNs auto-close only when the linked Blotter case is completed or moved to Archive."
+                else:
+                    tkt.status = "CLOSED_ARCHIVED"
+                    tkt.closed_at = timezone.now()
+                    tkt.resolution_note = request.POST.get("resolution_note", "Resolved & Archived by Officer").strip()[:240]
+                    tkt.save(update_fields=["status", "closed_at", "resolution_note"])
+                    action_notice = f"Incident {tkt.icn_code} closed and archived."
         elif act == "ASSIGN_STAFF_MODULES" and active_barangay and (request.user.is_superuser or (staff_profile and staff_profile.role == "CAPTAIN")):
             sp = BarangayStaffProfile.objects.filter(barangay=active_barangay, id=request.POST.get("staff_id")).first()
             if sp:
@@ -2020,6 +2037,10 @@ def command_dashboard(request):
             list(__import__("governance.models", fromlist=["WalkInIncidentTicket"]).WalkInIncidentTicket.objects.filter(barangay=_b, status="OPEN")[:30])
         )[2])(active_barangay) if active_barangay else [],
         "archived_icns": list(__import__("governance.models", fromlist=["WalkInIncidentTicket"]).WalkInIncidentTicket.objects.filter(barangay=active_barangay, status="CLOSED_ARCHIVED")[:30]) if active_barangay else [],
+        "active_staff_icn": __import__("governance.models", fromlist=["WalkInIncidentTicket"]).WalkInIncidentTicket.objects.filter(barangay=active_barangay, status="OPEN", created_by_name=actor_name).first() if active_barangay else None,
+        "other_active_icns": list(__import__("governance.models", fromlist=["WalkInIncidentTicket"]).WalkInIncidentTicket.objects.filter(barangay=active_barangay, status="OPEN").exclude(created_by_name__in=[actor_name, "System Sync"])[:10]) if active_barangay else [],
+        "can_archive_stale_icn": bool(request.user.is_superuser or (staff_profile and staff_profile.role in ("CAPTAIN", "SECRETARY"))),
+
         "vawc_cases": list(__import__("blotter.models", fromlist=["BlotterCase"]).BlotterCase.objects.filter(barangay=active_barangay, is_vawc_confidential=True)[:25]) if (active_barangay and "VAWC" in visible_modules) else [],
         "anon_reports": list(__import__("governance.models", fromlist=["AnonymousCommunityReport"]).AnonymousCommunityReport.objects.filter(barangay=active_barangay).exclude(**({} if (request.user.is_superuser or actor_role == 'CAPTAIN') else {"report_type": "OFFICIAL_COMPLAINT"}))[:25]) if active_barangay else [],
         "qr_feedbacks": list(__import__("governance.models", fromlist=["ServiceEventQRFeedback"]).ServiceEventQRFeedback.objects.filter(barangay=active_barangay).order_by("-created_at")[:20]) if active_barangay else [], "lupon_summons": list(__import__("blotter.models", fromlist=["LuponSummonNotice"]).LuponSummonNotice.objects.select_related("blotter_case", "recipient_citizen").filter(barangay=active_barangay).order_by("-created_at")[:20]) if active_barangay else [],
@@ -2443,3 +2464,35 @@ def update_staff_avatar(request):
     prof.avatar = f
     prof.save(update_fields=["avatar"])
     return JsonResponse({"ok": True, "avatar_url": prof.avatar_url})
+@login_required
+def api_icn_201_lookup(request):
+    """Zero-leak 201 search: strictly blocked unless requesting staff holds an OPEN ICN."""
+    from .models import WalkInIncidentTicket, BarangayStaffProfile
+    from citizens.models import CitizenProfile
+    sp = BarangayStaffProfile.objects.filter(user=request.user, is_active=True).first()
+    active_barangay = sp.barangay if sp else None
+    actor_name = (sp.full_name if sp else (request.user.get_full_name() or request.user.username)).strip()
+
+    if not active_barangay:
+        return JsonResponse({"error": "No active Barangay tenant."}, status=403)
+
+    active_icn = WalkInIncidentTicket.objects.filter(
+        barangay=active_barangay, status="OPEN", created_by_name=actor_name
+    ).first()
+    if not active_icn:
+        return JsonResponse({"error": "Generate an ICN first to unlock 201 File lookup."}, status=403)
+
+    q = request.GET.get("q", "").strip()
+    if len(q) < 2:
+        return JsonResponse({"results": []})
+
+    matches = CitizenProfile.objects.filter(
+        barangay=active_barangay, is_archived=False, status="ACTIVE_RESIDENT"
+    ).filter(Q(citizen_qr_id__icontains=q) | Q(full_name__icontains=q))[:10]
+
+    return JsonResponse({
+        "results": [
+            {"qr_id": c.citizen_qr_id, "full_name": c.full_name, "purok": getattr(c, "purok", "") or ""}
+            for c in matches
+        ]
+    })

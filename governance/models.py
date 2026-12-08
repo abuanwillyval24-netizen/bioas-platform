@@ -1,4 +1,5 @@
-﻿from django.db import models
+﻿from datetime import timedelta
+from django.db import models
 from django.core.exceptions import ValidationError
 from django.utils import timezone
 
@@ -660,6 +661,12 @@ class WalkInIncidentTicket(models.Model):
     resolution_note = models.CharField(max_length=240, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     closed_at = models.DateTimeField(null=True, blank=True)
+    @property
+    def is_stale_for_captain(self):
+        """Flags OPEN tickets with zero movement for >= 1 hour (60 minutes)."""
+        if self.status != "OPEN" or not self.created_at:
+            return False
+        return (timezone.now() - self.created_at) >= timedelta(hours=1)
 
     class Meta:
         ordering = ["-created_at"]
