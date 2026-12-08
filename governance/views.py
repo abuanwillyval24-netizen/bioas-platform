@@ -426,8 +426,18 @@ def command_dashboard(request):
             comp_name = (comp_cit.full_name if comp_cit else request.POST.get("complainant_name", "").strip()) or "Walk-In Complainant"
             resp_name = (resp_cit.full_name if resp_cit else request.POST.get("respondent_name", "").strip()) or "Named Respondent"
             loc, narr = request.POST.get("incident_location", "").strip() or active_barangay.name, request.POST.get("narrative_summary", "").strip()
-            if comp_cit and resp_cit and comp_cit.id == resp_cit.id: action_error = "Invalid Entry: Complainant and Respondent cannot be the same 201 citizen."
-            elif not narr: action_error = "Blocked: Incident narrative summary is required."
+            icn_ticket = WalkInIncidentTicket.objects.filter(barangay=active_barangay, icn_code=icn_code, status="OPEN").first() if icn_code else None
+            ex_qrs = [q.strip().upper() for q in request.POST.getlist("extra_party_qr[]") if q.strip()]
+            if not icn_code or not icn_ticket:
+                action_error = "Enforced Sequence: Every Walk-In Blotter requires an active, unused Walk-In Blotter ICN from the ICN Desk first."
+            elif icn_ticket.category != "WALKIN_BLOTTER":
+                action_error = f"Blocked: ICN {icn_code} is registered for {icn_ticket.category}, not Walk-In Blotter."
+            elif comp_cit and resp_cit and comp_cit.id == resp_cit.id:
+                action_error = "Invalid Entry: Complainant and Respondent cannot be the same 201 citizen."
+            elif resp_qr and (resp_qr == comp_qr or resp_qr in ex_qrs):
+                action_error = "Invalid Entry: Respondent 201 QR cannot match any tagged Complainant 201 QR."
+            elif not narr:
+                action_error = "Blocked: Incident narrative summary is required."
             else:
                 ex_r, ex_n = request.POST.getlist("extra_party_role[]"), request.POST.getlist("extra_party_name[]")
                 cc = [n.strip() for r, n in zip(ex_r, ex_n) if n.strip() and r == "CO_COMPLAINANT"]
@@ -638,13 +648,46 @@ def command_dashboard(request):
             SystemAuditLog.objects.create(barangay=active_barangay, action_type="PORTAL_SYNC_APPROVED", actor_name=actor_name, actor_role=actor_role, reference_code="DEDUP-WIPE", details=f"Consolidated {wiped} duplicate pending record(s) with zero row deletion and wiped duplicate attachments.")
             action_notice = f"Zero-Deletion Cleanup Complete: Retained primary record(s) and wiped attachments on {wiped} duplicate audit stub(s)."
         elif act == "CREATE_WALKIN_ICN" and active_barangay:
-            import secrets
             from .models import WalkInIncidentTicket
             from blotter.models import generate_yearly_icn
-            icode = generate_yearly_icn(active_barangay)
-            WalkInIncidentTicket.objects.create(barangay=active_barangay, icn_code=icode, category=request.POST.get("category", "WALKIN_201_SIGNUP"), description=request.POST.get("description", "").strip(), created_by_name=actor_name, created_by_role=actor_role)
-            SystemAuditLog.objects.create(barangay=active_barangay, action_type="PORTAL_SYNC_APPROVED", actor_name=actor_name, actor_role=actor_role, reference_code=icode, details=f"Opened Walk-In Incident {icode}.")
-            action_notice = f"Created Incident Control Number {icode} in your Open ICN Bucket."
+            icn_cat = request.POST.get("category", "WALKIN_201_SIGNUP").strip()
+            icn_desc = request.POST.get("description", "").strip()
+            raw_qrs = [q.strip().upper() for q in request.POST.getlist("tagged_201_qr[]") if q.strip()]
+            single_qr = request.POST.get("single_201_qr", "").strip().upper()
+            if single_qr and single_qr not in raw_qrs:
+                raw_qrs.append(single_qr)
+            dedup_qrs = []
+            for q in raw_qrs:
+                if q not in dedup_qrs:
+                    dedup_qrs.append(q)
+            unreg_name = request.POST.get("unregistered_complainant", "").strip()
+            if icn_cat == "WALKIN_BLOTTER" and not dedup_qrs and not unreg_name:
+                action_error = "Blocked: Walk-In Blotter ICN requires at least one tagged 201 File QR (or Unregistered Walk-In Complainant name)."
+            else:
+                valid_cits = list(CitizenProfile.objects.filter(barangay=active_barangay, citizen_qr_id__in=dedup_qrs, is_archived=False))
+                cit_map = {c.citizen_qr_id: c for c in valid_cits}
+                ordered_qrs = [q for q in dedup_qrs if q in cit_map]
+                if icn_cat == "WALKIN_BLOTTER" and dedup_qrs and not ordered_qrs and not unreg_name:
+                    action_error = "Blocked: None of the entered 201 QR IDs matched an active resident in this Barangay."
+                else:
+                    icode = generate_yearly_icn(active_barangay)
+                    party_labels = [f"{cit_map[q].full_name} ({q})" for q in ordered_qrs]
+                    if unreg_name:
+                        party_labels.append(f"{unreg_name} (Walk-In Unregistered)")
+                    full_desc = icn_desc or ("Walk-In Blotter: " + ", ".join(party_labels) if party_labels else "Walk-In Transaction")
+                    if party_labels and icn_cat == "WALKIN_BLOTTER":
+                        full_desc = f"{full_desc} | Tagged Complainants: {', '.join(party_labels)}"
+                    WalkInIncidentTicket.objects.create(
+                        barangay=active_barangay,
+                        icn_code=icode,
+                        category=icn_cat,
+                        description=full_desc,
+                        linked_citizen_qr=", ".join(ordered_qrs),
+                        created_by_name=actor_name,
+                        created_by_role=actor_role,
+                    )
+                    SystemAuditLog.objects.create(barangay=active_barangay, action_type="PORTAL_SYNC_APPROVED", actor_name=actor_name, actor_role=actor_role, reference_code=icode, details=f"Opened Walk-In Incident {icode} ({icn_cat}).")
+                    action_notice = f"Created Incident Control Number {icode} in your Open ICN Bucket."
         elif act == "CLOSE_WALKIN_ICN" and active_barangay:
             from .models import WalkInIncidentTicket
             tkt = WalkInIncidentTicket.objects.filter(barangay=active_barangay, id=request.POST.get("icn_id")).first()

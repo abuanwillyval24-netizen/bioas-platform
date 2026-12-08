@@ -655,7 +655,7 @@ class WalkInIncidentTicket(models.Model):
     description = models.TextField()
     created_by_name = models.CharField(max_length=120)
     created_by_role = models.CharField(max_length=60, blank=True)
-    linked_citizen_qr = models.CharField(max_length=40, blank=True)
+    linked_citizen_qr = models.TextField(blank=True)
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="OPEN")
     resolution_note = models.CharField(max_length=240, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
