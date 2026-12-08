@@ -238,4 +238,32 @@ def handle_kp3(request, active_barangay, actor_name, actor_role):
             LuponHearingAttemptLog.objects.create(barangay=active_barangay, blotter_case=bc, attempt_number=bc.current_attempt_number, hearing_date=s0.hearing_date if s0 else None, hearing_time=s0.hearing_time if s0 else None, venue=s0.venue if s0 else 'Barangay Lupon Session Hall', roll_call_summary=chr(10).join(lines) or 'Final Disposition', outcome=disp, remarks=rem, logged_by=actor_name)
             bc.stage = 'SETTLED_AMICABLE' if disp=='SETTLED_AMICABLE' else ('CFA_ISSUED' if disp=='CFA_ISSUED' else 'CLOSED_ARCHIVED')
             bc.save(); return f'Closed {bc.case_number} ({disp}).'
+    if act == 'ARCHIVE_CFA_HANDOFF':
+        bid = request.POST.get('blotter_id', '').strip()
+        bc = BlotterCase.objects.filter(barangay=active_barangay, id=bid).first() if bid.isdigit() else None
+        if not bc:
+            return 'Blotter case not found.'
+        if bc.stage != 'CFA_ISSUED':
+            return f'{bc.case_number} is not in CFA Issued status.'
+        cur = getattr(bc, 'current_attempt_number', 1) or 1
+        ls = bc.summons.filter(attempt_number=cur).order_by('-id').first()
+        LuponHearingAttemptLog.objects.create(
+            barangay=active_barangay,
+            blotter_case=bc,
+            attempt_number=cur,
+            hearing_date=ls.hearing_date if ls else None,
+            hearing_time=ls.hearing_time if ls else None,
+            venue=ls.venue if ls else 'Barangay Lupon Session Hall',
+            roll_call_summary=f'Physical CFA & Merged Dossier handed off to Complainant; moved to 04E Protected Archive Vault by {actor_name}.',
+            outcome='CFA_ISSUED',
+            remarks='Archived after CFA Handoff (04F -> 04E)',
+            logged_by=actor_name,
+        )
+        bc.stage = 'CLOSED_ARCHIVED'
+        if hasattr(bc, 'blocks_clearance'):
+            bc.blocks_clearance = False
+        if hasattr(bc, 'is_clearance_hold'):
+            bc.is_clearance_hold = False
+        bc.save()
+        return f'{bc.case_number} CFA handoff confirmed and sealed in 04E Protected Archive Vault.'
     return None
