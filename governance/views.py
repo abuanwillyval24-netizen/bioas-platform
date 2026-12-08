@@ -414,6 +414,7 @@ def command_dashboard(request):
             from governance.models import WalkInIncidentTicket
             cat = request.POST.get("category", "KP_CIVIL_DISPUTE").strip()
             init_track = request.POST.get("initial_track", "ASSESSING").strip()
+            is_nonres_route = (init_track == "NON_RESIDENT_INCIDENT")
             if init_track not in ("ASSESSING", "INFORMAL_TALK", "SUMMONS_ISSUED"): init_track = "ASSESSING"
             prefix = "BLT" if init_track == "SUMMONS_ISSUED" else ("INC" if cat == "POLICE_BLOTTER" else ("VAWC" if cat in ("VAWC_RA9262", "CHILD_PROTECTION") else "KP"))
             c_no = f"{prefix}-{timezone.now().year}-{secrets.randbelow(9000)+1000}-{secrets.token_hex(2).upper()}"
@@ -445,6 +446,8 @@ def command_dashboard(request):
                 action_error = "Invalid Entry: Complainant and Respondent cannot be the same 201 citizen."
             elif resp_qr and (resp_qr == comp_qr or resp_qr in ex_qrs):
                 action_error = "Invalid Entry: Respondent 201 QR cannot match any tagged Complainant 201 QR."
+            elif inc_dt < (timezone.localdate() - timedelta(days=1)) or inc_dt > timezone.localdate():
+                action_error = "Anti-Backdating Policy: Incident date must be Today or Yesterday (1-day grace) only."
             elif not narr:
                 action_error = "Blocked: Incident narrative summary is required."
             else:
@@ -690,6 +693,8 @@ def command_dashboard(request):
                 raw_qrs = [q.strip().upper() for q in request.POST.getlist("tagged_201_qr[]") if q.strip()]
                 dedup_qrs = list(dict.fromkeys(raw_qrs))
                 unreg_name = request.POST.get("unregistered_complainant", "").strip()
+                resp_qr_in = request.POST.get("resp_201_qr", "").strip().upper()
+                unreg_resp = request.POST.get("unregistered_respondent", "").strip()
                 if not dedup_qrs and not unreg_name:
                     action_error = "Mandatory: Tag at least one verified 201 File OR enter the walk-in citizen's full name before exiting."
                 else:
@@ -699,8 +704,10 @@ def command_dashboard(request):
                     party_labels = [f"{cit_map[q].full_name} ({q})" for q in ordered_qrs]
                     if unreg_name:
                         party_labels.append(f"{unreg_name} (Walk-In Unregistered)")
-                    tkt.linked_citizen_qr = ", ".join(ordered_qrs)
-                    tkt.description = f"{tkt.description} | Citizen: {', '.join(party_labels)}"[:500]
+                    resp_cit_obj = CitizenProfile.objects.filter(barangay=active_barangay, citizen_qr_id=resp_qr_in, is_archived=False).first() if resp_qr_in else None
+                    resp_label = f"{resp_cit_obj.full_name} ({resp_cit_obj.citizen_qr_id})" if resp_cit_obj else (f"{unreg_resp} (Non-Resident)" if unreg_resp else "")
+                    tkt.linked_citizen_qr = (f"C:{','.join(ordered_qrs)}|R:{resp_cit_obj.citizen_qr_id if resp_cit_obj else ''}" if resp_label else ", ".join(ordered_qrs))[:240]
+                    tkt.description = (f"{tkt.description} | Citizen: {', '.join(party_labels)}" + (f" | Respondent: {resp_label}" if resp_label else ""))[:500]
                     tkt.save(update_fields=["linked_citizen_qr", "description"])
                     request.session.pop("locked_new_icn_id", None)
                     action_notice = f"Citizen details saved to ICN {tkt.icn_code}. Desk unlocked — proceed with the transaction."
@@ -2533,10 +2540,17 @@ def api_icn_verify(request):
     if tkt.category != "WALKIN_BLOTTER":
         return JsonResponse({"valid": False, "error": f"ICN '{code}' is for {tkt.category}, not Walk-In Blotter."})
 
-    qrs = [q.strip().upper() for q in (tkt.linked_citizen_qr or "").split(",") if q.strip()]
+    raw_lnk = (tkt.linked_citizen_qr or "").strip()
+    if raw_lnk.startswith("C:") and "|R:" in raw_lnk:
+        cp, rp = raw_lnk.split("|R:", 1)
+        qrs = [x.strip().upper() for x in cp[2:].split(",") if x.strip()]
+        rqrs = [x.strip().upper() for x in rp.split(",") if x.strip()]
+    else:
+        qrs = [x.strip().upper() for x in raw_lnk.split(",") if x.strip()]
+        rqrs = []
     cit_map = {
         c.citizen_qr_id: c for c in CitizenProfile.objects.filter(
-            barangay=active_barangay, citizen_qr_id__in=qrs, is_archived=False
+            barangay=active_barangay, citizen_qr_id__in=(qrs+rqrs), is_archived=False
         )
     }
     complainants = []
@@ -2552,8 +2566,20 @@ def api_icn_verify(request):
             if clean_name:
                 complainants.append({"qr_id": "", "full_name": clean_name})
 
+    respondents = [{"qr_id": x, "full_name": cit_map[x].full_name} for x in rqrs if x in cit_map]
+    if "| Respondent:" in (tkt.description or ""):
+        rt = tkt.description.split("| Respondent:", 1)[1].strip()
+        if "(Non-Resident)" in rt:
+            rn = rt.replace("(Non-Resident)", "").strip()
+            if rn: respondents.append({"qr_id": "N/A (NON-RESIDENT)", "full_name": rn})
+    if not complainants and "| Citizen:" in (tkt.description or ""):
+        ct = tkt.description.split("| Citizen:", 1)[1].split("| Respondent:")[0].strip()
+        for pt in ct.split(","):
+            cn = re.sub(r"\s*\((?:Walk-In Unregistered|Non-Resident)\)\s*$", "", pt.strip()).strip()
+            if cn: complainants.append({"qr_id": "N/A (NON-RESIDENT)", "full_name": cn})
     return JsonResponse({
         "valid": True,
         "icn_code": tkt.icn_code,
         "complainants": complainants,
+        "respondents": respondents,
     })

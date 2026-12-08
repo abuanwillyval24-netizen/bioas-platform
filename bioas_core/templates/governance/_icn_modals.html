@@ -58,7 +58,7 @@
         <button type="submit" style="background:#1e3a8a;color:#fff;border:0;border-radius:8px;padding:8px 14px;font-size:.8rem;font-weight:900;cursor:pointer;">Save &amp; Tag</button>
       </div>
       <div id="icn201LiveResults" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;"></div>
-      <div id="icnTaggedChips" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;"></div>
+      <div id="icnTaggedChips" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;"></div>{% if active_staff_icn.category == 'WALKIN_BLOTTER' %}<div style="margin-top:8px;padding-top:8px;border-top:1px dashed #fca5a5;display:grid;grid-template-columns:1fr 240px;gap:7px;align-items:center;"><input name="resp_201_qr" placeholder="Respondent 201 QR ID (If Resident)" style="padding:7px 10px;border:1.5px solid #b45309;border-radius:8px;font-size:.79rem;font-weight:700;color:#0f172a;"><input name="unregistered_respondent" placeholder="Or Non-Resident / Unregistered Respondent Name" style="padding:7px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:.78rem;color:#0f172a;"></div>{% endif %}
     </form>
     {% endif %}
 
