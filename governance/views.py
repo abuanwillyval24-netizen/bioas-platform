@@ -2462,11 +2462,11 @@ def update_staff_avatar(request):
     return JsonResponse({"ok": True, "avatar_url": prof.avatar_url})
 @login_required
 def api_icn_201_lookup(request):
-    """Zero-leak 201 search: strictly blocked unless requesting staff holds an OPEN ICN."""
-    from .models import WalkInIncidentTicket, BarangayStaffProfile
+    """Zero-leak 201 search: strictly blocked unless requesting staff holds an OPEN locked ICN."""
+    from .models import WalkInIncidentTicket, BarangayStaffProfile, Barangay
     from citizens.models import CitizenProfile
     sp = BarangayStaffProfile.objects.filter(user=request.user, is_active=True).first()
-    active_barangay = sp.barangay if sp else None
+    active_barangay = sp.barangay if sp else (Barangay.objects.first() if request.user.is_superuser else None)
     actor_name = (sp.full_name if sp else (request.user.get_full_name() or request.user.username)).strip()
 
     if not active_barangay:
@@ -2484,7 +2484,7 @@ def api_icn_201_lookup(request):
         return JsonResponse({"results": []})
 
     matches = list(CitizenProfile.objects.filter(
-        barangay=active_barangay, is_archived=False, status="ACTIVE_RESIDENT"
+        barangay=active_barangay, is_archived=False, status__in=["ACTIVE_RESIDENT", "APPROVED"]
     ).filter(Q(citizen_qr_id__icontains=q) | Q(full_name__icontains=q))[:10])
 
     SystemAuditLog.objects.create(
