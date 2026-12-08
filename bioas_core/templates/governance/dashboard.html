@@ -1774,60 +1774,65 @@ function checkWkUserAvail(val) {
   }
 </style>
 <style id="bioasBoldTabstripCSS">
-  /* Global High-Contrast Bold Tabstrips Across All Modules */
-  .main [role="tablist"],
-  .main .tier-tabs,
-  .main div:has(> [id^="b04Btn"]),
-  .main div:has(> [id^="b2TabBtn"]),
-  .main div:has(> [id^="c03Btn"]),
-  .main div:has(> button[onclick*="Tab("]) {
-    background: linear-gradient(180deg, #e2e8f0 0%, #eef2ff 100%) !important;
-    border: 1.5px solid #cbd5e1 !important;
+  /* Global High-Contrast Bold & Color-Coded Tabstrips Across All Modules */
+  html body .main [role="tablist"],
+  html body .main .tier-tabs,
+  html body .main div:has(> [id^="b04Btn"]),
+  html body .main div:has(> [id^="b2TabBtn"]),
+  html body .main div:has(> [id^="c03Btn"]),
+  html body .main div:has(> button[onclick*="Tab("]) {
+    background: linear-gradient(180deg, #dbeafe 0%, #e2e8f0 100%) !important;
+    border: 1.5px solid #94a3b8 !important;
     border-radius: 12px !important;
-    padding: 6px !important;
-    gap: 6px !important;
-    box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.06) !important;
+    padding: 7px !important;
+    gap: 7px !important;
+    box-shadow: inset 0 1px 3px rgba(15, 23, 42, 0.08) !important;
   }
-  .main [role="tablist"] button,
-  .main .tier-tabs button,
-  .main [id^="b2TabBtn"],
-  .main [id^="c03Btn"],
-  .main [id^="b04Btn"],
-  .main button[onclick*="Tab("] {
+  html body .main [role="tablist"] button,
+  html body .main .tier-tabs button,
+  html body .main [id^="b2TabBtn"],
+  html body .main [id^="c03Btn"],
+  html body .main [id^="b04Btn"],
+  html body .main button[onclick*="Tab("] {
     font-weight: 800 !important;
-    font-size: 0.79rem !important;
+    font-size: 0.8rem !important;
     letter-spacing: 0.01em !important;
-    color: #1e293b !important;
-    background: #ffffff !important;
-    border: 1.5px solid #cbd5e1 !important;
+    color: #0f172a !important;
+    background: #f8fafc !important;
+    border: 1.5px solid #94a3b8 !important;
+    border-left: 4px solid var(--tab-accent, #3b82f6) !important;
     border-radius: 9px !important;
-    padding: 8px 13px !important;
+    padding: 8px 14px !important;
     margin-bottom: 0 !important;
-    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05) !important;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.07) !important;
     transition: all 0.16s ease !important;
   }
-  .main [role="tablist"] button:hover,
-  .main .tier-tabs button:hover,
-  .main [id^="b2TabBtn"]:hover,
-  .main [id^="c03Btn"]:hover,
-  .main [id^="b04Btn"]:hover,
-  .main button[onclick*="Tab("]:hover,
-  .main .bioas-tab-hovered {
-    background: #eff6ff !important;
-    border-color: #3b82f6 !important;
-    color: #1e3a8a !important;
+  html body .main [role="tablist"] button:hover,
+  html body .main .tier-tabs button:hover,
+  html body .main [id^="b2TabBtn"]:hover,
+  html body .main [id^="c03Btn"]:hover,
+  html body .main [id^="b04Btn"]:hover,
+  html body .main button[onclick*="Tab("]:hover,
+  html body .main .bioas-tab-hovered {
+    background: #ffffff !important;
+    border-color: var(--tab-accent, #2563eb) !important;
+    color: var(--tab-accent, #1e3a8a) !important;
     transform: translateY(-1px) !important;
-    box-shadow: 0 3px 8px rgba(30, 58, 138, 0.14) !important;
+    box-shadow: 0 4px 10px rgba(15, 23, 42, 0.14) !important;
   }
-  .main .bioas-tab-active {
+  html body .main button.bioas-tab-active,
+  html body .main button[data-bioas-active="1"] {
     background: var(--tab-active-bg, linear-gradient(135deg, #1e3a8a 0%, #2563eb 100%)) !important;
     color: #ffffff !important;
     border-color: var(--tab-active-bd, #1e3a8a) !important;
-    box-shadow: 0 4px 12px var(--tab-active-sh, rgba(30, 58, 138, 0.32)), inset 0 2px 0 rgba(255, 255, 255, 0.28) !important;
+    border-left-color: #fde047 !important;
+    box-shadow: 0 5px 14px var(--tab-active-sh, rgba(30, 58, 138, 0.36)), inset 0 1px 0 rgba(255, 255, 255, 0.32) !important;
     transform: translateY(-1px) !important;
   }
-  .main .bioas-tab-active span,
-  .main .bioas-tab-active strong {
+  html body .main button.bioas-tab-active span,
+  html body .main button.bioas-tab-active strong,
+  html body .main button[data-bioas-active="1"] span,
+  html body .main button[data-bioas-active="1"] strong {
     color: #ffffff !important;
   }
 </style>
@@ -1835,40 +1840,71 @@ function checkWkUserAvail(val) {
 (function(){
   var SEL = '[role="tablist"] button, .tier-tabs button, [id^="b2TabBtn"], [id^="c03Btn"], [id^="b04Btn"], button[onclick*="Tab("]';
   var PALETTE = {
-    b04BtnA: ['linear-gradient(135deg,#1e3a8a,#2563eb)', '#1e3a8a', 'rgba(30,58,138,.34)'],
-    b04BtnB: ['linear-gradient(135deg,#b45309,#d97706)', '#92400e', 'rgba(180,83,9,.34)'],
-    b04BtnR: ['linear-gradient(135deg,#c2410c,#ea580c)', '#9a3412', 'rgba(194,65,12,.34)'],
-    b04BtnC: ['linear-gradient(135deg,#0f766e,#0d9488)', '#115e59', 'rgba(15,118,110,.34)'],
-    b04BtnD: ['linear-gradient(135deg,#6d28d9,#7c3aed)', '#5b21b6', 'rgba(109,40,217,.34)'],
-    b04BtnE: ['linear-gradient(135deg,#1e293b,#334155)', '#0f172a', 'rgba(30,41,59,.34)'],
-    b04BtnF: ['linear-gradient(135deg,#991b1b,#dc2626)', '#7f1d1d', 'rgba(153,27,27,.36)']
+    b04BtnA: ['linear-gradient(135deg,#1e3a8a,#2563eb)', '#1e3a8a', 'rgba(30,58,138,.38)', '#2563eb'],
+    b04BtnB: ['linear-gradient(135deg,#b45309,#d97706)', '#92400e', 'rgba(180,83,9,.38)', '#d97706'],
+    b04BtnR: ['linear-gradient(135deg,#c2410c,#ea580c)', '#9a3412', 'rgba(194,65,12,.38)', '#ea580c'],
+    b04BtnC: ['linear-gradient(135deg,#0f766e,#0d9488)', '#115e59', 'rgba(15,118,110,.38)', '#0d9488'],
+    b04BtnD: ['linear-gradient(135deg,#6d28d9,#7c3aed)', '#5b21b6', 'rgba(109,40,217,.38)', '#7c3aed'],
+    b04BtnE: ['linear-gradient(135deg,#1e293b,#334155)', '#0f172a', 'rgba(30,41,59,.38)', '#334155'],
+    b04BtnF: ['linear-gradient(135deg,#991b1b,#dc2626)', '#7f1d1d', 'rgba(153,27,27,.40)', '#dc2626']
   };
+  var CYCLE = [
+    ['linear-gradient(135deg,#1e3a8a,#2563eb)', '#1e3a8a', 'rgba(30,58,138,.36)', '#2563eb'],
+    ['linear-gradient(135deg,#0f766e,#0d9488)', '#115e59', 'rgba(15,118,110,.36)', '#0d9488'],
+    ['linear-gradient(135deg,#6d28d9,#7c3aed)', '#5b21b6', 'rgba(109,40,217,.36)', '#7c3aed'],
+    ['linear-gradient(135deg,#b45309,#d97706)', '#92400e', 'rgba(180,83,9,.36)', '#d97706'],
+    ['linear-gradient(135deg,#991b1b,#dc2626)', '#7f1d1d', 'rgba(153,27,27,.36)', '#dc2626']
+  ];
   function isTabBtn(el){
     if(!el || !el.closest || !el.closest('.main')) return null;
     return el.closest(SEL);
   }
-  function paintActive(btn){
-    var p = PALETTE[btn.id];
-    if(p){
-      btn.style.setProperty('--tab-active-bg', p[0]);
-      btn.style.setProperty('--tab-active-bd', p[1]);
-      btn.style.setProperty('--tab-active-sh', p[2]);
-    }
-    btn.classList.add('bioas-tab-active');
+  function getColors(btn, idx){
+    return PALETTE[btn.id] || CYCLE[idx % CYCLE.length];
   }
+  function paintActive(btn, idx){
+    var p = getColors(btn, idx);
+    btn.style.setProperty('--tab-active-bg', p[0]);
+    btn.style.setProperty('--tab-active-bd', p[1]);
+    btn.style.setProperty('--tab-active-sh', p[2]);
+    btn.style.setProperty('--tab-accent', p[3]);
+    btn.style.setProperty('background', p[0], 'important');
+    btn.style.setProperty('color', '#ffffff', 'important');
+    btn.style.setProperty('border-color', p[1], 'important');
+    btn.classList.add('bioas-tab-active');
+    btn.setAttribute('data-bioas-active', '1');
+  }
+  function clearActive(btn, idx){
+    var p = getColors(btn, idx);
+    btn.style.setProperty('--tab-accent', p[3]);
+    btn.style.setProperty('background', '#f8fafc', 'important');
+    btn.style.setProperty('color', '#0f172a', 'important');
+    btn.style.setProperty('border-color', '#94a3b8', 'important');
+    btn.style.setProperty('border-left-color', p[3], 'important');
+    btn.classList.remove('bioas-tab-active');
+    btn.removeAttribute('data-bioas-active');
+  }
+  var syncing = false;
   function syncAllTabs(){
-    document.querySelectorAll('.main ' + SEL).forEach(function(btn){
-      var st = (btn.getAttribute('style') || '').replace(/\s+/g, '').toLowerCase();
-      var isAct = btn.classList.contains('active') ||
-        btn.getAttribute('aria-selected') === 'true' ||
-        st.indexOf('background:#fff') !== -1 ||
-        st.indexOf('background:rgb(255,255,255)') !== -1 ||
-        st.indexOf('background:#1e3a8a') !== -1 ||
-        st.indexOf('background:var(--primary)') !== -1 ||
-        st.indexOf('border-bottom:2pxsolid#fff') !== -1;
-      if(isAct) paintActive(btn);
-      else btn.classList.remove('bioas-tab-active');
-    });
+    if(syncing) return;
+    syncing = true;
+    try{
+      var btns = Array.from(document.querySelectorAll('.main ' + SEL));
+      btns.forEach(function(btn, idx){
+        var st = (btn.getAttribute('style') || '').replace(/\s+/g, '').toLowerCase();
+        var isAct = btn.getAttribute('data-bioas-clicked') === '1' ||
+          btn.classList.contains('active') ||
+          btn.getAttribute('aria-selected') === 'true' ||
+          st.indexOf('border-bottom:2pxsolid#fff') !== -1 ||
+          st.indexOf('background:#1e3a8a') !== -1 ||
+          st.indexOf('background:var(--primary)') !== -1 ||
+          (st.indexOf('background:#fff') !== -1 && st.indexOf('border-bottom:2px') !== -1);
+        if(isAct) paintActive(btn, idx);
+        else clearActive(btn, idx);
+      });
+    } finally {
+      syncing = false;
+    }
   }
   document.addEventListener('pointerover', function(e){
     var btn = isTabBtn(e.target);
@@ -1881,14 +1917,21 @@ function checkWkUserAvail(val) {
   document.addEventListener('click', function(e){
     var btn = isTabBtn(e.target);
     if(btn && btn.parentElement){
-      btn.parentElement.querySelectorAll('button').forEach(function(sib){ sib.classList.remove('bioas-tab-active'); });
-      paintActive(btn);
-      setTimeout(syncAllTabs, 30);
+      btn.parentElement.querySelectorAll('button').forEach(function(sib){
+        sib.removeAttribute('data-bioas-clicked');
+      });
+      btn.setAttribute('data-bioas-clicked', '1');
+      setTimeout(syncAllTabs, 10);
+      setTimeout(syncAllTabs, 80);
     }
   }, true);
   document.addEventListener('DOMContentLoaded', function(){
+    var saved04 = null;
+    try { saved04 = new URLSearchParams(window.location.search).get('b04_tab') || sessionStorage.getItem('bioas_b04_tab') || 'A'; } catch(e){}
+    var b04Init = document.getElementById('b04Btn' + saved04);
+    if(b04Init) b04Init.setAttribute('data-bioas-clicked', '1');
     syncAllTabs();
-    setTimeout(syncAllTabs, 120);
+    setTimeout(syncAllTabs, 150);
   });
 })();
 </script>
