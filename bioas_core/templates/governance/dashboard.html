@@ -645,12 +645,6 @@ function openKpLastChanceModal(btn){
   <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;color:#1e3a8a;">
     <label for="blotterNarrativeTextarea" style="font-size:.78rem;font-weight:800;color:#1e3a8a;">Official Blotter Narrative of Facts &amp; Disposition *</label>
     <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;color:#1e3a8a;">
-      <select id="blotterTemplateSelect" onchange="applySelectedBlotterTemplate(this.value)" style="max-width:250px;padding:5px 9px;border:1.5px solid #93c5fd;border-radius:7px;background:#eff6ff;color:#1e3a8a;font-size:.73rem;font-weight:800;cursor:pointer;">
-        <option value="__ROAD_DEFAULT__">Template: Road / Traffic Blotter (Auto-ICN)</option>
-        {% for ft in form_templates %}
-        <option value="M15_{{ ft.id }}" data-title="{{ ft.title|escapejs }}" data-body="{{ ft.body_template|escapejs }}">Module 15: {{ ft.title }}</option>
-        {% endfor %}
-      </select>
       <button type="button" onclick="applySelectedBlotterTemplate(document.getElementById('blotterTemplateSelect').value)" style="background:#1d4ed8;color:#fff;border:0;padding:5px 10px;border-radius:7px;font-size:.73rem;font-weight:800;cursor:pointer;">Insert Template</button>
       <button type="button" onclick="document.getElementById('blotterReadyDocPicker').click()" style="background:#eff6ff;color:#1e3a8a;border:1.5px solid #1e3a8a;padding:4px 10px;border-radius:7px;font-size:.73rem;font-weight:800;cursor:pointer;">Upload Ready-Made Doc</button>
       <button type="button" onclick="clearBlotterNarrativeAndReadyDoc()" style="background:#eff6ff;color:#1e3a8a;border:1px solid #93c5fd;padding:5px 10px;border-radius:7px;font-size:.73rem;font-weight:800;cursor:pointer;">Clear</button>
