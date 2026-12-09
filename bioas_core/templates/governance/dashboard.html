@@ -966,14 +966,25 @@ async function printWalkinBlotterDraft(){
     "{{ c.citizen_qr_id|escapejs }}": "{{ c.full_name|escapejs }}"{% if not forloop.last %},{% endif %}
     {% endfor %}
   };
-  var LOGGED_ICN_MAP = {
-    {% for b in blotter_cases %}{% if b.walkin_icn_code %}
-    "{{ b.walkin_icn_code|upper|escapejs }}": {
-      case_number: "{{ b.case_number|default:b.id|escapejs }}",
-      stage: "{{ b.get_stage_display|default:b.stage|default:'04A Front-Desk Pre-Assessment'|escapejs }}"
-    }{% if not forloop.last %},{% endif %}
-    {% endif %}{% endfor %}
-  };
+  var LOGGED_ICN_MAP = (function(){
+    var m = {};
+    var rows = [
+      {% for b in blotter_cases %}
+      {
+        case_number: "{{ b.case_number|default:b.id|escapejs }}",
+        stage: "{{ b.get_stage_display|default:b.stage|default:'04A Front-Desk Pre-Assessment'|escapejs }}",
+        narr: "{{ b.narrative_summary|default:''|escapejs }}"
+      }{% if not forloop.last %},{% endif %}
+      {% endfor %}
+    ];
+    rows.forEach(function(r){
+      var match = (r.narr || '').match(/\[ICN Assigned:\s*([^\]]+)\]/i);
+      if(match && match[1]){
+        m[match[1].trim().toUpperCase()] = { case_number: r.case_number, stage: r.stage };
+      }
+    });
+    return m;
+  })();
 
   function setDateWindow(){
     var inp = document.getElementById('blotterWalkinIcnInput');

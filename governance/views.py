@@ -533,6 +533,8 @@ def command_dashboard(request):
                     action_error = "Enforced Sequence: Every Walk-In Blotter requires an active, unused Walk-In Blotter ICN from the ICN Desk first."
                 elif icn_ticket.category != "WALKIN_BLOTTER":
                     action_error = f"Blocked: ICN {icn_code} is registered for {icn_ticket.category}, not Walk-In Blotter."
+                elif BlotterCase.objects.filter(barangay=active_barangay, narrative_summary__icontains=f"[ICN Assigned: {icn_code}]").exists():
+                    action_error = f"Conflict Guard: Walk-In ICN {icn_code} has already been blottered and moved to the next tier. Re-logging or reworking is blocked."
                 elif comp_cit and resp_cit and comp_cit.id == resp_cit.id:
                     action_error = "Invalid Entry: Complainant and Respondent cannot be the same 201 citizen."
                 elif resp_qr and (resp_qr == comp_qr or resp_qr in ex_qrs):
