@@ -893,20 +893,63 @@ function fillRoadBlotterTemplate(){
     }
   }, 450);
 })();
-function printWalkinBlotterDraft(){var f=document.getElementById('walkinBlotterIntakeForm');if(!f)return;var icn=(document.getElementById('blotterWalkinIcnInput')?.value||'').trim()||'PENDING-ICN',dt=(f.querySelector('input[name="incident_date"]')?.value||'').trim(),comp=(document.getElementById('blotterCompNameInput')?.value||'').trim()||'N/A',resp=(document.getElementById('blotterRespNameInput')?.value||'').trim()||'N/A',loc=(f.querySelector('input[name="incident_location"]')?.value||'').trim()||'Barangay Jurisdiction',narr=(document.getElementById('blotterNarrativeTextarea')?.value||'').trim()||'No narrative entered.',fs=window._blotterAttachedFiles||[],st=0;showBlotterProgress('Preparing Official Blotter Print Extract...',30);var iv=setInterval(function(){st+=35;if(st>=100){clearInterval(iv);showBlotterProgress('Opening Print Preview...',100);hideBlotterProgress(500);var w=window.open('','_blank','width=860,height=900');if(!w){alert('Allow pop-ups to print.');return;}var e=function(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');};var fh=fs.length?'<ul>'+fs.map(function(x){return '<li>'+e(x.name)+' ('+Math.max(1,Math.round(x.size/1024))+' KB)</li>';}).join('')+'</ul>':'<p>None attached at intake.</p>';w.document.write('<!doctype html><html><head><title>Blotter Extract - '+e(icn)+'</title><style>body{font-family:Arial,sans-serif;color:#1e3a8a;padding:34px;line-height:1.55;}h2,h3{margin:0 0 6px;color:#1e3a8a;}.box{border:1.5px solid #1e3a8a;border-radius:8px;padding:14px;margin-top:14px;color:#1e3a8a;}.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:13px;color:#1e3a8a;}pre{white-space:pre-wrap;font-family:inherit;font-size:13px;margin:0;color:#1e3a8a;}.sig{display:grid;grid-template-columns:1fr 1fr;gap:36px;margin-top:46px;font-size:13px;text-align:center;color:#1e3a8a;}.line{border-top:1px solid #1e3a8a;padding-top:5px;margin-top:34px;font-weight:bold;color:#1e3a8a;}</style></head><body><div style="text-align:center;border-bottom:2px solid #1e3a8a;padding-bottom:10px;color:#1e3a8a;"><div>Republic of the Philippines</div><h2>OFFICE OF THE PUNONG BARANGAY - KATARUNGANG PAMBARANGAY</h2><div><strong>CERTIFIED WALK-IN BLOTTER &amp; INCIDENT RECORD EXTRACT</strong></div></div><div class="box grid"><div><strong>Walk-In ICN / Entry No.:</strong> '+e(icn)+'</div><div><strong>Incident Date:</strong> '+e(dt)+'</div><div><strong>Complainant / Party A:</strong> '+e(comp)+'</div><div><strong>Respondent / Party B:</strong> '+e(resp)+'</div><div style="grid-column:1/-1;"><strong>Incident Location:</strong> '+e(loc)+'</div></div><div class="box"><h3>Statement of Facts &amp; Disposition</h3><pre>'+e(narr)+'</pre></div><div class="box"><h3>Attached Proof &amp; Repair Documents ('+fs.length+')</h3>'+fh+'</div><div class="sig"><div><div class="line">'+e(comp)+'</div>Complainant / Reporting Party</div><div><div class="line">'+e(resp)+'</div>Respondent / Second Party</div></div><scr'+'ipt>window.onload=function(){window.print();};</scr'+'ipt></body></html>');w.document.close();}else showBlotterProgress('Formatting Blotter Extract...',st);},80);}
-(function(){var wf=document.getElementById('walkinBlotterIntakeForm');if(!wf||wf.dataset.ajaxWired)return;wf.dataset.ajaxWired='1';wf.addEventListener('submit',function(ev){if(window.blotterIcnValid===false)return;ev.preventDefault();var btn=document.getElementById('btnSaveWalkinBlotter');if(btn){btn.disabled=true;btn.textContent='Saving & Uploading...';}showBlotterProgress('Uploading proof & saving official blotter...',15);var fd=new FormData(wf);(window._blotterAttachedFiles||[]).forEach(function(f){fd.append('evidence_files',f,f.name);});var xhr=new XMLHttpRequest();xhr.open('POST',window.location.href,true);xhr.setRequestHeader('X-Requested-With','XMLHttpRequest');xhr.upload.onprogress=function(e){if(e.lengthComputable)showBlotterProgress('Uploading proof & damage photos...',Math.min(85,Math.round((e.loaded/e.total)*85)));};xhr.onreadystatechange=function(){if(xhr.readyState===4){showBlotterProgress('Finalizing 04A Pre-Assessment entry...',100);if(btn){btn.disabled=false;btn.textContent='Save Walk-In Case & Route';}var respData = {}; try { respData = JSON.parse(xhr.responseText || '{}'); } catch(e){}
-if(xhr.status>=200&&xhr.status<400&&respData.ok!==false){
-  var icn=(document.getElementById('blotterWalkinIcnInput')?.value||'').trim();
-  var cn=(document.getElementById('blotterCompNameInput')?.value||'').trim();
-  var rn=(document.getElementById('blotterRespNameInput')?.value||'').trim();
-  var fc=(window._blotterAttachedFiles||[]).length;
-  var caseNo = respData.case_number || 'GENERATED';
-  document.getElementById('blotterSaveAckMsg').innerHTML='Official Blotter / KP Case No. <strong>'+caseNo+'</strong> (from Walk-In <strong>ICN '+icn+'</strong> &mdash; '+cn+' vs. '+rn+') has been generated with <strong>'+fc+' attached document(s)</strong> and routed to <strong>04A Front-Desk Pre-Assessment</strong> prior to <strong>04B KP</strong>.';
-  document.getElementById('blotterSaveAckModal').style.display='flex';
-}else{
-  hideBlotterProgress(250);
-  document.getElementById('blotterSaveAckMsg').innerHTML='<strong>Action Blocked:</strong> '+(respData.error||('HTTP '+xhr.status));document.getElementById('blotterSaveAckModal').style.display='flex';
-}}};xhr.send(fd);});})();</script>
+async function compressImgToDataUrl(file){
+  return new Promise(function(resolve){
+    var r = new FileReader();
+    r.onload = function(ev){
+      var img = new Image();
+      img.onload = function(){
+        var maxW = 1100, scale = Math.min(1, maxW / (img.width || maxW));
+        var c = document.createElement('canvas');
+        c.width = Math.round((img.width || 800) * scale);
+        c.height = Math.round((img.height || 600) * scale);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        resolve(c.toDataURL('image/jpeg', 0.78));
+      };
+      img.onerror = function(){ resolve(''); };
+      img.src = ev.target.result;
+    };
+    r.onerror = function(){ resolve(''); };
+    r.readAsDataURL(file);
+  });
+}
+async function printWalkinBlotterDraft(){
+  syncBlotterNarrativeFromEditor();
+  var f = document.getElementById('walkinBlotterIntakeForm');
+  var icn = (document.getElementById('blotterWalkinIcnInput')?.value || '').trim() || 'PENDING-ICN';
+  var comp = (document.getElementById('blotterCompNameInput')?.value || '').trim() || 'N/A';
+  var resp = (document.getElementById('blotterRespNameInput')?.value || '').trim() || 'N/A';
+  var dt = (f?.querySelector('input[name="incident_date"]')?.value || '').trim() || 'N/A';
+  var loc = (f?.querySelector('input[name="incident_location"]')?.value || '').trim() || 'N/A';
+  var narr = (document.getElementById('blotterNarrativeTextarea')?.value || '').trim() || 'No narrative entered.';
+  var files = window._blotterAttachedFiles || [];
+  var imgBlocks = [], docItems = [];
+  for(var i = 0; i < files.length; i++){
+    var fl = files[i];
+    if(/^image\//i.test(fl.type || '') || /\.(jpe?g|png|webp)$/i.test(fl.name || '')){
+      var dUrl = await compressImgToDataUrl(fl);
+      if(dUrl) imgBlocks.push('<div style="border:1.5px solid #93c5fd;border-radius:10px;padding:10px;margin-bottom:14px;page-break-inside:avoid;background:#f8fafc;"><div style="font-size:11px;font-weight:800;color:#1e3a8a;margin-bottom:6px;">ANNEX ' + (i+1) + ': ' + fl.name.replace(/</g,'&lt;') + ' (Compressed Evidence Photo)</div><img src="' + dUrl + '" style="max-width:100%;max-height:360px;object-fit:contain;display:block;margin:0 auto;border-radius:6px;"></div>');
+    } else {
+      docItems.push('<li><strong>' + fl.name.replace(/</g,'&lt;') + '</strong> (' + Math.max(1, Math.round(fl.size/1024)) + ' KB &mdash; Attached Supporting PDF/Document)</li>');
+    }
+  }
+  var annexHtml = '';
+  if(imgBlocks.length || docItems.length){
+    annexHtml = '<div style="page-break-before:always;padding-top:10px;"><div style="border-bottom:2px solid #1e3a8a;padding-bottom:6px;margin-bottom:14px;color:#1e3a8a;font-weight:900;font-size:14px;">SUPPORTING DOCUMENTS &amp; COMPRESSED EVIDENCE ANNEX (' + files.length + ' File/s)</div>'
+      + (docItems.length ? '<ul style="font-size:12px;color:#1e3a8a;margin-bottom:14px;">' + docItems.join('') + '</ul>' : '')
+      + imgBlocks.join('') + '</div>';
+  }
+  var w = window.open('', '_blank', 'width=900,height=780');
+  if(!w) return;
+  var escNarr = narr.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\n/g,'<br>');
+  w.document.write('<!doctype html><html><head><title>Official Walk-In Blotter Packet - ' + icn + '</title><style>body{font-family:Segoe UI,Arial,sans-serif;color:#1e3a8a;padding:28px;line-height:1.55;}@media print{body{padding:12px;}}</style></head><body>'
+    + '<div style="text-align:center;border-bottom:2.5px solid #1e3a8a;padding-bottom:10px;margin-bottom:16px;"><div style="font-size:11px;font-weight:800;letter-spacing:1px;">REPUBLIC OF THE PHILIPPINES &bull; KATARUNGANG PAMBARANGAY</div><div style="font-size:18px;font-weight:900;margin-top:2px;">OFFICIAL FORMAL BLOTTER &amp; WALK-IN INTAKE RECORD</div><div style="font-size:12px;font-weight:700;">Reference ICN: ' + icn + '</div></div>'
+    + '<table style="width:100%;border-collapse:collapse;font-size:12.5px;margin-bottom:16px;"><tr><td style="border:1px solid #93c5fd;padding:7px 10px;width:50%;"><strong>Complainant:</strong> ' + comp + '</td><td style="border:1px solid #93c5fd;padding:7px 10px;"><strong>Respondent:</strong> ' + resp + '</td></tr><tr><td style="border:1px solid #93c5fd;padding:7px 10px;"><strong>Incident Date:</strong> ' + dt + '</td><td style="border:1px solid #93c5fd;padding:7px 10px;"><strong>Location:</strong> ' + loc + '</td></tr></table>'
+    + '<div style="border:1.5px solid #93c5fd;border-radius:10px;padding:14px 16px;font-size:13px;background:#fff;">' + escNarr + '</div>'
+    + annexHtml + '<script>setTimeout(function(){window.print();},350);<\/script></body></html>');
+  w.document.close();
+}
+</script>
 <datalist id="dlOpenBlotterIcns">{% for t in open_icns %}{% if t.category == "WALKIN_BLOTTER" %}<option value="{{ t.icn_code }}" data-qr="{{ t.linked_citizen_qr|default:'' }}" data-desc="{{ t.description|default:'' }}">{{ t.icn_code }} - {{ t.description|truncatechars:60 }}</option>{% endif %}{% endfor %}</datalist></form>
 <script>
 (function(){

@@ -436,6 +436,7 @@ def command_dashboard(request):
             return JsonResponse({"ok": True, "text": text.strip()})
         elif act == "LOG_BLOTTER_CASE" and active_barangay:
             try:
+                action_error = ""
                 from django.http import JsonResponse
                 import secrets
                 from datetime import datetime as _dt
