@@ -641,15 +641,27 @@ function openKpLastChanceModal(btn){
               </div>
               <input id="blotterRespNameInput" name="respondent_name" readonly style="background:#f1f5f9;font-weight:800;" placeholder="Respondent Full Name *" required>
               <input name="incident_location" placeholder="Incident Location / Purok">
-              <div style="grid-column:1/-1;"><div id="walkinBlotterExtra" style="display:flex;flex-direction:column;gap:6px;margin-bottom:6px;"></div></div><div style="grid-column:1/-1;display:flex;flex-direction:column;gap:6px;margin-top:4px;">
-                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-                  <label for="blotterNarrativeTextarea" style="font-size:.78rem;font-weight:800;color:#1e3a8a;">Official Blotter Narrative of Facts &amp; Disposition *</label>
-                  <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                    <button type="button" onclick="fillRoadBlotterTemplate()" style="background:#1d4ed8;color:#fff;border:0;padding:5px 10px;border-radius:7px;font-size:.73rem;font-weight:800;cursor:pointer;">📋 Insert Road / Traffic Blotter Template</button>
-                    <button type="button" onclick="const t=document.getElementById('blotterNarrativeTextarea');if(t){t.value='';t.style.height='190px';t.focus();}" style="background:#eff6ff;color:#1e3a8a;border:1px solid #93c5fd;padding:5px 10px;border-radius:7px;font-size:.73rem;font-weight:800;cursor:pointer;">Clear</button>
-                  </div>
-                </div>
-                <textarea id="blotterNarrativeTextarea" name="narrative_summary" rows="9" oninput="this.style.height='auto';this.style.height=Math.max(190,this.scrollHeight)+'px';" placeholder="NARRATIVE OF FACTS &amp; DISPOSITION / ACTION TAKEN *" required style="width:100%;min-height:190px;padding:12px 14px;border:1.5px solid #93c5fd;border-radius:10px;background:#fff;color:#1e3a8a;font-family:inherit;font-size:.84rem;line-height:1.55;resize:vertical;box-sizing:border-box;"></textarea>
+              <div style="grid-column:1/-1;"><div id="walkinBlotterExtra" style="display:flex;flex-direction:column;gap:6px;margin-bottom:6px;"></div></div><div style="grid-column:1/-1;display:flex;flex-direction:column;gap:7px;margin-top:4px;color:#1e3a8a;">
+  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;color:#1e3a8a;">
+    <label for="blotterNarrativeTextarea" style="font-size:.78rem;font-weight:800;color:#1e3a8a;">Official Blotter Narrative of Facts &amp; Disposition *</label>
+    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;color:#1e3a8a;">
+      <select id="blotterTemplateSelect" onchange="applySelectedBlotterTemplate(this.value)" style="max-width:250px;padding:5px 9px;border:1.5px solid #93c5fd;border-radius:7px;background:#eff6ff;color:#1e3a8a;font-size:.73rem;font-weight:800;cursor:pointer;">
+        <option value="__ROAD_DEFAULT__">Template: Road / Traffic Blotter (Auto-ICN)</option>
+        {% for ft in form_templates %}
+        <option value="M15_{{ ft.id }}" data-title="{{ ft.title|escapejs }}" data-body="{{ ft.body_template|escapejs }}">Module 15: {{ ft.title }}</option>
+        {% endfor %}
+      </select>
+      <button type="button" onclick="applySelectedBlotterTemplate(document.getElementById('blotterTemplateSelect').value)" style="background:#1d4ed8;color:#fff;border:0;padding:5px 10px;border-radius:7px;font-size:.73rem;font-weight:800;cursor:pointer;">Insert Template</button>
+      <button type="button" onclick="document.getElementById('blotterReadyDocPicker').click()" style="background:#eff6ff;color:#1e3a8a;border:1.5px solid #1e3a8a;padding:4px 10px;border-radius:7px;font-size:.73rem;font-weight:800;cursor:pointer;">Upload Ready-Made Doc</button>
+      <button type="button" onclick="clearBlotterNarrativeAndReadyDoc()" style="background:#eff6ff;color:#1e3a8a;border:1px solid #93c5fd;padding:5px 10px;border-radius:7px;font-size:.73rem;font-weight:800;cursor:pointer;">Clear</button>
+      <input type="file" id="blotterReadyDocPicker" accept=".txt,.doc,.docx,.pdf" style="display:none;" onchange="handleReadyMadeBlotterDoc(this.files)">
+    </div>
+  </div>
+  <div id="blotterReadyDocPillWrap" style="display:none;align-items:center;gap:8px;background:#eff6ff;border:1px solid #93c5fd;border-radius:8px;padding:5px 10px;font-size:.74rem;font-weight:800;color:#1e3a8a;">
+    <span id="blotterReadyDocPillText" style="color:#1e3a8a;"></span>
+    <button type="button" onclick="removeReadyMadeBlotterDoc()" style="background:#1e3a8a;color:#fff;border:0;border-radius:50%;width:18px;height:18px;font-size:.66rem;font-weight:900;cursor:pointer;">X</button>
+  </div>
+  <textarea id="blotterNarrativeTextarea" name="narrative_summary" rows="9" oninput="this.style.height='auto';this.style.height=Math.max(195,this.scrollHeight)+'px';" placeholder="NARRATIVE OF FACTS &amp; DISPOSITION / ACTION TAKEN *" required style="width:100%;min-height:195px;padding:12px 14px;border:1.5px solid #93c5fd;border-radius:10px;background:#fff;color:#1e3a8a;font-family:inherit;font-size:.84rem;line-height:1.55;resize:vertical;box-sizing:border-box;"></textarea>
               </div>
               <div style="grid-column:1/-1;display:flex;flex-direction:column;gap:8px;margin-top:4px;color:#1e3a8a;">
   <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
@@ -682,6 +694,79 @@ function showBlotterProgress(l,p){var w=document.getElementById('blotterActionPr
 function hideBlotterProgress(d){setTimeout(function(){var w=document.getElementById('blotterActionProgressWrap');if(w)w.style.display='none';},d||450);}
 function renderBlotterFileChips(){var w=document.getElementById('blotterEvidenceListWrap'),c=document.getElementById('blotterEvidenceChips'),n=document.getElementById('blotterEvidenceCount');if(!w||!c)return;var fs=window._blotterAttachedFiles||[];if(n)n.textContent=fs.length;if(!fs.length){w.style.display='none';c.innerHTML='';return;}w.style.display='block';c.innerHTML='';fs.forEach(function(f,i){var p=document.createElement('div');p.style.cssText='display:inline-flex;align-items:center;gap:7px;background:#eff6ff;border:1px solid #93c5fd;color:#1e3a8a;padding:5px 9px;border-radius:8px;font-size:.76rem;font-weight:800;';var s=document.createElement('span');s.style.color='#1e3a8a';s.textContent='[FILE] '+f.name+' ('+Math.max(1,Math.round(f.size/1024))+' KB)';var b=document.createElement('button');b.type='button';b.textContent='X';b.style.cssText='background:#1e3a8a;color:#fff;border:0;border-radius:50%;width:18px;height:18px;font-size:.66rem;font-weight:900;cursor:pointer;';b.onclick=function(){window._blotterAttachedFiles.splice(i,1);renderBlotterFileChips();};p.appendChild(s);p.appendChild(b);c.appendChild(p);});}
 function handleBlotterFilesSelected(fl){if(!fl||!fl.length)return;var add=Array.from(fl),st=0;showBlotterProgress('Attaching '+add.length+' file(s)...',25);var iv=setInterval(function(){st+=40;if(st>=100){clearInterval(iv);add.forEach(function(f){if(!window._blotterAttachedFiles.some(function(x){return x.name===f.name&&x.size===f.size;}))window._blotterAttachedFiles.push(f);});renderBlotterFileChips();document.getElementById('blotterEvidencePicker').value='';showBlotterProgress('Files attached & ready.',100);hideBlotterProgress(650);}else showBlotterProgress('Scanning attachments...',st);},80);}
+window._blotterReadyDocFile = null;
+function removeReadyMadeBlotterDoc(){
+  window._blotterReadyDocFile = null;
+  var w = document.getElementById('blotterReadyDocPillWrap');
+  if(w) w.style.display = 'none';
+}
+function clearBlotterNarrativeAndReadyDoc(){
+  var t = document.getElementById('blotterNarrativeTextarea');
+  if(t){ t.value = ''; t.style.height = '195px'; t.focus(); }
+  removeReadyMadeBlotterDoc();
+}
+function mergeBlotterPlaceholders(rawText){
+  var f = document.getElementById('walkinBlotterIntakeForm');
+  var comp = (document.getElementById('blotterCompNameInput')?.value || '').trim() || '[Party A Full Name]';
+  var resp = (document.getElementById('blotterRespNameInput')?.value || '').trim() || '[Party B Full Name]';
+  var dt = (f?.querySelector('input[name="incident_date"]')?.value || '').trim() || '[Insert Date]';
+  var loc = (f?.querySelector('input[name="incident_location"]')?.value || '').trim() || '[Insert Road/Location]';
+  var icn = (document.getElementById('blotterWalkinIcnInput')?.value || '').trim() || '[Insert Entry Number]';
+  return String(rawText || '')
+    .replace(/\{\{\s*COMPLAINANT\s*\}\}|\[Party A Full Name\]/gi, comp)
+    .replace(/\{\{\s*RESPONDENT\s*\}\}|\[Party B Full Name\]/gi, resp)
+    .replace(/\{\{\s*ICN\s*\}\}|\[Insert Entry Number\]/gi, icn)
+    .replace(/\{\{\s*DATE\s*\}\}|\[Insert Date\]/gi, dt)
+    .replace(/\{\{\s*LOCATION\s*\}\}|\[Insert Road\/Location\]/gi, loc);
+}
+function applySelectedBlotterTemplate(val){
+  if(!val || val === '__ROAD_DEFAULT__'){ fillRoadBlotterTemplate(); return; }
+  var sel = document.getElementById('blotterTemplateSelect');
+  var ta = document.getElementById('blotterNarrativeTextarea');
+  if(!sel || !ta) return;
+  var opt = sel.options[sel.selectedIndex];
+  var body = opt ? (opt.getAttribute('data-body') || '') : '';
+  if(!body.trim()){ alert('Selected Module 15 template has no text body yet.'); return; }
+  if(ta.value.trim() && !confirm('Replace current narrative text with "' + (opt.getAttribute('data-title') || 'Template') + '"?')) return;
+  ta.value = mergeBlotterPlaceholders(body);
+  ta.style.height = 'auto';
+  ta.style.height = Math.max(215, ta.scrollHeight) + 'px';
+  ta.focus();
+}
+function handleReadyMadeBlotterDoc(fl){
+  if(!fl || !fl.length) return;
+  var file = fl[0];
+  var ta = document.getElementById('blotterNarrativeTextarea');
+  showBlotterProgress('Loading ready-made blotter document: ' + file.name + '...', 35);
+  window._blotterReadyDocFile = file;
+  var pw = document.getElementById('blotterReadyDocPillWrap');
+  var pt = document.getElementById('blotterReadyDocPillText');
+  if(pw && pt){
+    pt.textContent = '[READY-MADE BLOTTER DOC] ' + file.name + ' (' + Math.max(1, Math.round(file.size/1024)) + ' KB)';
+    pw.style.display = 'inline-flex';
+  }
+  if(/\.txt$/i.test(file.name)){
+    var r = new FileReader();
+    r.onload = function(e){
+      if(ta){
+        ta.value = mergeBlotterPlaceholders(e.target.result || '');
+        ta.style.height = 'auto';
+        ta.style.height = Math.max(215, ta.scrollHeight) + 'px';
+      }
+      showBlotterProgress('Ready-made blotter text imported into narrative box.', 100);
+      hideBlotterProgress(700);
+    };
+    r.readAsText(file);
+  } else {
+    if(ta && !ta.value.trim()){
+      var icn = (document.getElementById('blotterWalkinIcnInput')?.value || '').trim() || '[ICN]';
+      ta.value = 'OFFICIAL READY-MADE BLOTTER STATEMENT ATTACHED: ' + file.name + '\nRecorded under Walk-In Entry / ICN No. ' + icn + '. See attached signed statement document for full narrative details.';
+    }
+    showBlotterProgress('Ready-made blotter document attached to narrative.', 100);
+    hideBlotterProgress(700);
+  }
+  document.getElementById('blotterReadyDocPicker').value = '';
+}
 function fillRoadBlotterTemplate(){var f=document.getElementById('walkinBlotterIntakeForm'),ta=document.getElementById('blotterNarrativeTextarea');if(!f||!ta)return;var NL=String.fromCharCode(10),comp=(document.getElementById('blotterCompNameInput')?.value||'').trim()||'[Party A Full Name]',resp=(document.getElementById('blotterRespNameInput')?.value||'').trim()||'[Party B Full Name]',dt=(f.querySelector('input[name="incident_date"]')?.value||'').trim()||'[Insert Date]',loc=(f.querySelector('input[name="incident_location"]')?.value||'').trim()||'[Insert Road/Location]',icn=(document.getElementById('blotterWalkinIcnInput')?.value||'').trim()||'[Insert Entry Number]',desc='';var dl=document.getElementById('dlOpenBlotterIcns');if(dl&&icn){dl.querySelectorAll('option').forEach(function(o){if((o.value||'').trim().toUpperCase()===icn.toUpperCase()){var r=(o.getAttribute('data-desc')||'').trim();if(r)desc=r.split('| Citizen:')[0].split('| Respondent:')[0].trim();}});}var det=desc||"[describe traffic incident/collision, e.g., Party B suddenly swerved into Party A's lane, causing contact between both vehicles]";var tpl="NARRATIVE OF FACTS:"+NL+"On "+dt+" at approximately [Insert Time], reporting person "+comp+", driving a [Vehicle Make/Color] with plate number [Plate No. A], and "+resp+", driving a [Vehicle Make/Color] with plate number [Plate No. B], were traversing along "+loc+"."+NL+"According to the statement provided, "+det+"."+NL+"As a result of the impact, [state damages/injuries, e.g., both vehicles sustained minor scratches/dents, and neither party sustained serious physical injuries]. Both parties appeared at this office to have the incident officially recorded in the blotter log for documentation, insurance, repair assessment, and future legal reference purposes."+NL+NL+"DISPOSITION / ACTION TAKEN:"+NL+"- Incident recorded in the official Blotter Book under Entry / ICN No. "+icn+"."+NL+"- Supporting damage photos and repair assessment documents attached to the Barangay Blotter record."+NL+"- Both parties were advised to [settle civil repair/medical costs amicably / endorse to PNP Traffic Management Unit / proceed to 04A Pre-Assessment].";if(ta.value.trim()&&!confirm('Replace current narrative text with the Road / Traffic Blotter template?'))return;ta.value=tpl;ta.style.height='auto';ta.style.height=Math.max(215,ta.scrollHeight)+'px';ta.focus();}
 function printWalkinBlotterDraft(){var f=document.getElementById('walkinBlotterIntakeForm');if(!f)return;var icn=(document.getElementById('blotterWalkinIcnInput')?.value||'').trim()||'PENDING-ICN',dt=(f.querySelector('input[name="incident_date"]')?.value||'').trim(),comp=(document.getElementById('blotterCompNameInput')?.value||'').trim()||'N/A',resp=(document.getElementById('blotterRespNameInput')?.value||'').trim()||'N/A',loc=(f.querySelector('input[name="incident_location"]')?.value||'').trim()||'Barangay Jurisdiction',narr=(document.getElementById('blotterNarrativeTextarea')?.value||'').trim()||'No narrative entered.',fs=window._blotterAttachedFiles||[],st=0;showBlotterProgress('Preparing Official Blotter Print Extract...',30);var iv=setInterval(function(){st+=35;if(st>=100){clearInterval(iv);showBlotterProgress('Opening Print Preview...',100);hideBlotterProgress(500);var w=window.open('','_blank','width=860,height=900');if(!w){alert('Allow pop-ups to print.');return;}var e=function(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');};var fh=fs.length?'<ul>'+fs.map(function(x){return '<li>'+e(x.name)+' ('+Math.max(1,Math.round(x.size/1024))+' KB)</li>';}).join('')+'</ul>':'<p>None attached at intake.</p>';w.document.write('<!doctype html><html><head><title>Blotter Extract - '+e(icn)+'</title><style>body{font-family:Arial,sans-serif;color:#1e3a8a;padding:34px;line-height:1.55;}h2,h3{margin:0 0 6px;color:#1e3a8a;}.box{border:1.5px solid #1e3a8a;border-radius:8px;padding:14px;margin-top:14px;color:#1e3a8a;}.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:13px;color:#1e3a8a;}pre{white-space:pre-wrap;font-family:inherit;font-size:13px;margin:0;color:#1e3a8a;}.sig{display:grid;grid-template-columns:1fr 1fr;gap:36px;margin-top:46px;font-size:13px;text-align:center;color:#1e3a8a;}.line{border-top:1px solid #1e3a8a;padding-top:5px;margin-top:34px;font-weight:bold;color:#1e3a8a;}</style></head><body><div style="text-align:center;border-bottom:2px solid #1e3a8a;padding-bottom:10px;color:#1e3a8a;"><div>Republic of the Philippines</div><h2>OFFICE OF THE PUNONG BARANGAY - KATARUNGANG PAMBARANGAY</h2><div><strong>CERTIFIED WALK-IN BLOTTER &amp; INCIDENT RECORD EXTRACT</strong></div></div><div class="box grid"><div><strong>Walk-In ICN / Entry No.:</strong> '+e(icn)+'</div><div><strong>Incident Date:</strong> '+e(dt)+'</div><div><strong>Complainant / Party A:</strong> '+e(comp)+'</div><div><strong>Respondent / Party B:</strong> '+e(resp)+'</div><div style="grid-column:1/-1;"><strong>Incident Location:</strong> '+e(loc)+'</div></div><div class="box"><h3>Statement of Facts &amp; Disposition</h3><pre>'+e(narr)+'</pre></div><div class="box"><h3>Attached Proof &amp; Repair Documents ('+fs.length+')</h3>'+fh+'</div><div class="sig"><div><div class="line">'+e(comp)+'</div>Complainant / Reporting Party</div><div><div class="line">'+e(resp)+'</div>Respondent / Second Party</div></div><scr'+'ipt>window.onload=function(){window.print();};</scr'+'ipt></body></html>');w.document.close();}else showBlotterProgress('Formatting Blotter Extract...',st);},80);}
 (function(){var wf=document.getElementById('walkinBlotterIntakeForm');if(!wf||wf.dataset.ajaxWired)return;wf.dataset.ajaxWired='1';wf.addEventListener('submit',function(ev){if(window.blotterIcnValid===false)return;ev.preventDefault();var btn=document.getElementById('btnSaveWalkinBlotter');if(btn){btn.disabled=true;btn.textContent='Saving & Uploading...';}showBlotterProgress('Uploading proof & saving official blotter...',15);var fd=new FormData(wf);(window._blotterAttachedFiles||[]).forEach(function(f){fd.append('evidence_files',f,f.name);});var xhr=new XMLHttpRequest();xhr.open('POST',window.location.href,true);xhr.setRequestHeader('X-Requested-With','XMLHttpRequest');xhr.upload.onprogress=function(e){if(e.lengthComputable)showBlotterProgress('Uploading proof & damage photos...',Math.min(85,Math.round((e.loaded/e.total)*85)));};xhr.onreadystatechange=function(){if(xhr.readyState===4){showBlotterProgress('Finalizing 04A Pre-Assessment entry...',100);if(btn){btn.disabled=false;btn.textContent='Save Walk-In Case & Route';}if(xhr.status>=200&&xhr.status<400){var icn=(document.getElementById('blotterWalkinIcnInput')?.value||'').trim(),cn=(document.getElementById('blotterCompNameInput')?.value||'').trim(),rn=(document.getElementById('blotterRespNameInput')?.value||'').trim(),fc=(window._blotterAttachedFiles||[]).length;document.getElementById('blotterSaveAckMsg').innerHTML='<strong>ICN '+icn+'</strong> ('+cn+' vs. '+rn+') has been officially logged with <strong>'+fc+' attached document(s)</strong> and routed directly to <strong>04A Front-Desk Pre-Assessment</strong>.';document.getElementById('blotterSaveAckModal').style.display='flex';}else{hideBlotterProgress(300);alert('Unable to save blotter entry (HTTP '+xhr.status+').');}}};xhr.send(fd);});})();</script>
