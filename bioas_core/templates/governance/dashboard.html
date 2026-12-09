@@ -645,7 +645,7 @@ function openKpLastChanceModal(btn){
   <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;color:#1e3a8a;">
     <label for="blotterNarrativeTextarea" style="font-size:.78rem;font-weight:800;color:#1e3a8a;">Official Blotter Narrative of Facts &amp; Disposition *</label>
     <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;color:#1e3a8a;">
-      <button type="button" onclick="applySelectedBlotterTemplate(document.getElementById('blotterTemplateSelect').value)" style="background:#1d4ed8;color:#fff;border:0;padding:5px 10px;border-radius:7px;font-size:.73rem;font-weight:800;cursor:pointer;">Insert Template</button>
+      
       <button type="button" onclick="document.getElementById('blotterReadyDocPicker').click()" style="background:#eff6ff;color:#1e3a8a;border:1.5px solid #1e3a8a;padding:4px 10px;border-radius:7px;font-size:.73rem;font-weight:800;cursor:pointer;">Upload Ready-Made Doc</button>
       <button type="button" onclick="clearBlotterNarrativeAndReadyDoc()" style="background:#eff6ff;color:#1e3a8a;border:1px solid #93c5fd;padding:5px 10px;border-radius:7px;font-size:.73rem;font-weight:800;cursor:pointer;">Clear</button>
       <input type="file" id="blotterReadyDocPicker" accept=".txt,.doc,.docx,.pdf" style="display:none;" onchange="handleReadyMadeBlotterDoc(this.files)">
@@ -731,7 +731,7 @@ function handleReadyMadeBlotterDoc(fl){
   if(!fl || !fl.length) return;
   var file = fl[0];
   var ta = document.getElementById('blotterNarrativeTextarea');
-  showBlotterProgress('Loading ready-made blotter document: ' + file.name + '...', 35);
+  showBlotterProgress('Reading & extracting text from ' + file.name + '...', 30);
   window._blotterReadyDocFile = file;
   var pw = document.getElementById('blotterReadyDocPillWrap');
   var pt = document.getElementById('blotterReadyDocPillText');
@@ -739,26 +739,33 @@ function handleReadyMadeBlotterDoc(fl){
     pt.textContent = '[READY-MADE BLOTTER DOC] ' + file.name + ' (' + Math.max(1, Math.round(file.size/1024)) + ' KB)';
     pw.style.display = 'inline-flex';
   }
-  if(/\.txt$/i.test(file.name)){
-    var r = new FileReader();
-    r.onload = function(e){
+  var fd = new FormData();
+  fd.append('action', 'EXTRACT_BLOTTER_DOC');
+  fd.append('doc_file', file, file.name);
+  var csrf = document.querySelector('#walkinBlotterIntakeForm input[name="csrfmiddlewaretoken"]')?.value || '';
+  fd.append('csrfmiddlewaretoken', csrf);
+  fetch(window.location.href, {
+    method: 'POST',
+    headers: { 'X-CSRFToken': csrf, 'X-Requested-With': 'XMLHttpRequest' },
+    body: fd
+  }).then(function(r){ return r.json(); }).then(function(data){
+    if(data && data.ok && data.text){
       if(ta){
-        ta.value = mergeBlotterPlaceholders(e.target.result || '');
+        ta.value = mergeBlotterPlaceholders(data.text);
         ta.style.height = 'auto';
-        ta.style.height = Math.max(215, ta.scrollHeight) + 'px';
+        ta.style.height = Math.max(220, ta.scrollHeight) + 'px';
+        ta.focus();
       }
-      showBlotterProgress('Ready-made blotter text imported into narrative box.', 100);
+      showBlotterProgress('Document text extracted & displayed in narrative box.', 100);
       hideBlotterProgress(700);
-    };
-    r.readAsText(file);
-  } else {
-    if(ta && !ta.value.trim()){
-      var icn = (document.getElementById('blotterWalkinIcnInput')?.value || '').trim() || '[ICN]';
-      ta.value = 'OFFICIAL READY-MADE BLOTTER STATEMENT ATTACHED: ' + file.name + '\nRecorded under Walk-In Entry / ICN No. ' + icn + '. See attached signed statement document for full narrative details.';
+    } else {
+      showBlotterProgress('Attached document (no selectable text found).', 100);
+      hideBlotterProgress(700);
     }
-    showBlotterProgress('Ready-made blotter document attached to narrative.', 100);
+  }).catch(function(){
+    showBlotterProgress('Could not parse file automatically.', 100);
     hideBlotterProgress(700);
-  }
+  });
   document.getElementById('blotterReadyDocPicker').value = '';
 }
 function fillRoadBlotterTemplate(){var f=document.getElementById('walkinBlotterIntakeForm'),ta=document.getElementById('blotterNarrativeTextarea');if(!f||!ta)return;var NL=String.fromCharCode(10),comp=(document.getElementById('blotterCompNameInput')?.value||'').trim()||'[Party A Full Name]',resp=(document.getElementById('blotterRespNameInput')?.value||'').trim()||'[Party B Full Name]',dt=(f.querySelector('input[name="incident_date"]')?.value||'').trim()||'[Insert Date]',loc=(f.querySelector('input[name="incident_location"]')?.value||'').trim()||'[Insert Road/Location]',icn=(document.getElementById('blotterWalkinIcnInput')?.value||'').trim()||'[Insert Entry Number]',desc='';var dl=document.getElementById('dlOpenBlotterIcns');if(dl&&icn){dl.querySelectorAll('option').forEach(function(o){if((o.value||'').trim().toUpperCase()===icn.toUpperCase()){var r=(o.getAttribute('data-desc')||'').trim();if(r)desc=r.split('| Citizen:')[0].split('| Respondent:')[0].trim();}});}var det=desc||"[describe traffic incident/collision, e.g., Party B suddenly swerved into Party A's lane, causing contact between both vehicles]";var tpl="NARRATIVE OF FACTS:"+NL+"On "+dt+" at approximately [Insert Time], reporting person "+comp+", driving a [Vehicle Make/Color] with plate number [Plate No. A], and "+resp+", driving a [Vehicle Make/Color] with plate number [Plate No. B], were traversing along "+loc+"."+NL+"According to the statement provided, "+det+"."+NL+"As a result of the impact, [state damages/injuries, e.g., both vehicles sustained minor scratches/dents, and neither party sustained serious physical injuries]. Both parties appeared at this office to have the incident officially recorded in the blotter log for documentation, insurance, repair assessment, and future legal reference purposes."+NL+NL+"DISPOSITION / ACTION TAKEN:"+NL+"- Incident recorded in the official Blotter Book under Entry / ICN No. "+icn+"."+NL+"- Supporting damage photos and repair assessment documents attached to the Barangay Blotter record."+NL+"- Both parties were advised to [settle civil repair/medical costs amicably / endorse to PNP Traffic Management Unit / proceed to 04A Pre-Assessment].";if(ta.value.trim()&&!confirm('Replace current narrative text with the Road / Traffic Blotter template?'))return;ta.value=tpl;ta.style.height='auto';ta.style.height=Math.max(215,ta.scrollHeight)+'px';ta.focus();}

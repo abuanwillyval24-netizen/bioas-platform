@@ -408,6 +408,32 @@ def command_dashboard(request):
                 rv.save()
                 SystemAuditLog.objects.create(barangay=active_barangay, action_type="PORTAL_SYNC_APPROVED", actor_name=actor_name, actor_role=actor_role, reference_code=rv.booking_code, details=f"Reservation {rv.booking_code} marked {st}.")
                 action_notice = f"Reservation {rv.booking_code} updated to {rv.get_status_display()}."
+        elif act == "EXTRACT_BLOTTER_DOC":
+            f = request.FILES.get("doc_file")
+            if not f:
+                return JsonResponse({"ok": False, "error": "No file"}, status=400)
+            name = (f.name or "").lower()
+            raw = f.read()
+            text = ""
+            try:
+                if name.endswith(".docx"):
+                    import zipfile, io, xml.etree.ElementTree as ET
+                    with zipfile.ZipFile(io.BytesIO(raw)) as zf:
+                        xml_bytes = zf.read("word/document.xml")
+                    root = ET.fromstring(xml_bytes)
+                    ns = {"w": "http://openxmlformats.org"}
+                    paras = ["".join([t.text for t in p.findall(".//w:t", ns) if t.text]) for p in root.findall(".//w:p", ns)]
+                    text = "\n".join([x for x in paras if x.strip()])
+                elif name.endswith(".pdf"):
+                    from pypdf import PdfReader
+                    import io
+                    reader = PdfReader(io.BytesIO(raw))
+                    text = "\n".join([pg.extract_text() or "" for pg in reader.pages])
+                else:
+                    text = raw.decode("utf-8", errors="ignore")
+            except Exception as ex:
+                return JsonResponse({"ok": False, "error": str(ex)}, status=400)
+            return JsonResponse({"ok": True, "text": text.strip()})
         elif act == "LOG_BLOTTER_CASE" and active_barangay:
             import secrets
             from datetime import datetime as _dt
@@ -2619,3 +2645,38 @@ def api_icn_verify(request):
         "complainants": complainants,
         "respondents": respondents,
     })
+
+@login_required
+def extract_blotter_doc_text(request):
+    if request.method != "POST" or not request.FILES.get("doc_file"):
+        return JsonResponse({"ok": False, "error": "No file"}, status=400)
+    f = request.FILES["doc_file"]
+    name = (f.name or "").lower()
+    raw = f.read()
+    text = ""
+    try:
+        if name.endswith(".docx"):
+            import zipfile, io, xml.etree.ElementTree as ET
+            with zipfile.ZipFile(io.BytesIO(raw)) as zf:
+                xml_bytes = zf.read("word/document.xml")
+            root = ET.fromstring(xml_bytes)
+            ns = {"w": "http://openxmlformats.org"}
+            paras = []
+            for p in root.findall(".//w:p", ns):
+                runs = [t.text for t in p.findall(".//w:t", ns) if t.text]
+                if runs:
+                    paras.append("".join(runs))
+            text = "\n".join(paras)
+        elif name.endswith(".pdf"):
+            try:
+                from pypdf import PdfReader
+                import io
+                reader = PdfReader(io.BytesIO(raw))
+                text = "\n".join([pg.extract_text() or "" for pg in reader.pages])
+            except Exception:
+                text = ""
+        else:
+            text = raw.decode("utf-8", errors="ignore")
+    except Exception as ex:
+        return JsonResponse({"ok": False, "error": str(ex)}, status=400)
+    return JsonResponse({"ok": True, "text": text.strip()})
