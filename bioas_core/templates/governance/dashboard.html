@@ -641,7 +641,47 @@ function openKpLastChanceModal(btn){
               </div>
               <input id="blotterRespNameInput" name="respondent_name" readonly style="background:#f1f5f9;font-weight:800;" placeholder="Respondent Full Name *" required>
               <input name="incident_location" placeholder="Incident Location / Purok">
-              <div style="grid-column:1/-1;"><div id="walkinBlotterExtra" style="display:flex;flex-direction:column;gap:6px;margin-bottom:6px;"></div></div><textarea name="narrative_summary" rows="2" placeholder="Walk-In Incident Narrative, Witnesses &amp; Relief Sought *" required style="grid-column:1/-1;"></textarea>
+              <div style="grid-column:1/-1;"><div id="walkinBlotterExtra" style="display:flex;flex-direction:column;gap:6px;margin-bottom:6px;"></div></div><div style="grid-column:1/-1;display:flex;flex-direction:column;gap:6px;margin-top:4px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+                  <label for="blotterNarrativeTextarea" style="font-size:.78rem;font-weight:800;color:#1e3a8a;">Official Blotter Narrative of Facts &amp; Disposition *</label>
+                  <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                    <button type="button" onclick="fillRoadBlotterTemplate()" style="background:#1d4ed8;color:#fff;border:0;padding:5px 10px;border-radius:7px;font-size:.73rem;font-weight:800;cursor:pointer;">📋 Insert Road / Traffic Blotter Template</button>
+                    <button type="button" onclick="const t=document.getElementById('blotterNarrativeTextarea');if(t){t.value='';t.style.height='190px';t.focus();}" style="background:#eff6ff;color:#1e3a8a;border:1px solid #93c5fd;padding:5px 10px;border-radius:7px;font-size:.73rem;font-weight:800;cursor:pointer;">Clear</button>
+                  </div>
+                </div>
+                <textarea id="blotterNarrativeTextarea" name="narrative_summary" rows="9" oninput="this.style.height='auto';this.style.height=Math.max(190,this.scrollHeight)+'px';" placeholder="NARRATIVE OF FACTS &amp; DISPOSITION / ACTION TAKEN *" required style="width:100%;min-height:190px;padding:12px 14px;border:1.5px solid #93c5fd;border-radius:10px;background:#fff;color:#1e3a8a;font-family:inherit;font-size:.84rem;line-height:1.55;resize:vertical;box-sizing:border-box;"></textarea>
+              </div>
+              <script>
+              function fillRoadBlotterTemplate(){
+                var f = document.getElementById('walkinBlotterIntakeForm');
+                var ta = document.getElementById('blotterNarrativeTextarea');
+                if(!f || !ta) return;
+                var comp = (document.getElementById('blotterCompNameInput')?.value || '').trim() || '[Party A Full Name]';
+                var resp = (document.getElementById('blotterRespNameInput')?.value || '').trim() || '[Party B Full Name]';
+                var dtVal = (f.querySelector('input[name="incident_date"]')?.value || '').trim() || '[Insert Date]';
+                var locVal = (f.querySelector('input[name="incident_location"]')?.value || '').trim() || '[Insert Road/Location]';
+                var icnVal = (document.getElementById('blotterWalkinIcnInput')?.value || '').trim() || '[Insert Entry Number]';
+                var tpl = "NARRATIVE OF FACTS:
+"
+                  + "On " + dtVal + " at approximately [Insert Time], reporting person " + comp + ", driving a [Vehicle Make/Color] with plate number [Plate No. A], and " + resp + ", driving a [Vehicle Make/Color] with plate number [Plate No. B], were traversing along " + locVal + ".
+"
+                  + "According to the statement provided, [describe traffic incident/collision, e.g., Party B suddenly swerved into Party A's lane, causing contact between both vehicles].
+"
+                  + "As a result of the impact, [state damages/injuries, e.g., both vehicles sustained minor scratches/dents, and neither party sustained serious physical injuries / or specify medical treatment needed]. Both parties appeared at this office to have the incident officially recorded in the blotter log for documentation, insurance, and future legal reference purposes.
+
+"
+                  + "DISPOSITION / ACTION TAKEN:
+"
+                  + "• Incident recorded in the official Blotter Book under Entry / ICN No. " + icnVal + ".
+"
+                  + "• Both parties were advised to [settle civil repair/medical costs amicably / endorse to PNP Traffic Management Unit for further investigation / proceed to Barangay Pre-Assessment].";
+                if(ta.value.trim() && !confirm('Replace the current text in the narrative box with the Road / Traffic Blotter template?')) return;
+                ta.value = tpl;
+                ta.style.height = 'auto';
+                ta.style.height = Math.max(210, ta.scrollHeight) + 'px';
+                ta.focus();
+              }
+              </script>
               <datalist id="dlOpenBlotterIcns">{% for t in open_icns %}{% if t.category == "WALKIN_BLOTTER" %}<option value="{{ t.icn_code }}" data-qr="{{ t.linked_citizen_qr|default:'' }}" data-desc="{{ t.description|default:'' }}">{{ t.icn_code }} - {{ t.description|truncatechars:60 }}</option>{% endif %}{% endfor %}</datalist><button type="submit" style="background:#1e3a8a;color:#fff;border:0;padding:8px 14px;border-radius:8px;font-weight:800;cursor:pointer;">Save Walk-In Case &amp; Route</button></form>
 <script>
 (function(){
