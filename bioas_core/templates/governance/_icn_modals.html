@@ -1,19 +1,19 @@
-<div id="icnDeskModal" {% if not active_staff_icn %}onclick="if(event.target===this)this.style.display='none'"{% endif %} style="display:{% if active_staff_icn %}flex{% else %}none{% endif %};position:fixed;inset:0;background:rgba(15,23,42,.74);z-index:9999;align-items:center;justify-content:center;padding:16px;">
+﻿<div id="icnDeskModal" {% if not active_staff_icn %}onclick="if(event.target===this)this.style.display='none'"{% endif %} style="display:{% if active_staff_icn %}flex{% else %}none{% endif %};position:fixed;inset:0;background:rgba(15,23,42,.74);z-index:9999;align-items:center;justify-content:center;padding:16px;">
   <div style="background:#fff;border-radius:14px;padding:22px;max-width:880px;width:100%;max-height:92vh;overflow-y:auto;border-top:5px solid {% if active_staff_icn %}#dc2626{% else %}#b45309{% endif %};">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-      <h3 style="margin:0;color:#0f172a;">🎫 Walk-In &amp; Assisted Transaction Incident Desk (ICN Bucket)</h3>
+      <h3 style="margin:0;color:#0f172a;">ðŸŽ« Walk-In &amp; Assisted Transaction Incident Desk (ICN Bucket)</h3>
       {% if not active_staff_icn %}
-      <button type="button" onclick="document.getElementById('icnDeskModal').style.display='none'" style="background:#e2e8f0;color:#0f172a;border:0;border-radius:7px;padding:5px 10px;font-weight:800;cursor:pointer;">✕</button>
+      <button type="button" onclick="document.getElementById('icnDeskModal').style.display='none'" style="background:#e2e8f0;color:#0f172a;border:0;border-radius:7px;padding:5px 10px;font-weight:800;cursor:pointer;">âœ•</button>
       {% else %}
-      <span class="badge" style="background:#fee2e2;color:#991b1b;font-weight:900;padding:6px 10px;">🔒 ACTIVE ICN LOCKED ({{ active_staff_icn.icn_code }})</span>
+      <span class="badge" style="background:#fee2e2;color:#0f172a;font-weight:900;padding:6px 10px;">ðŸ”’ ACTIVE ICN LOCKED ({{ active_staff_icn.icn_code }})</span>
       {% endif %}
     </div>
 
     {% if other_active_icns %}
-    <div style="background:#fef3c7;border:1.5px solid #f59e0b;border-left:5px solid #d97706;border-radius:10px;padding:10px 13px;margin-bottom:12px;font-size:.8rem;color:#78350f;">
-      <strong>⏳ Pending ICN Request In Progress by Other Staff:</strong>
+    <div style="background:#fef3c7;border:1.5px solid #f59e0b;border-left:5px solid #d97706;border-radius:10px;padding:10px 13px;margin-bottom:12px;font-size:.8rem;color:#0f172a;">
+      <strong>â³ Pending ICN Request In Progress by Other Staff:</strong>
       {% for o in other_active_icns %}
-        <div style="margin-top:3px;">• <strong>{{ o.created_by_name }}</strong> holds <strong>{{ o.icn_code }}</strong> ({{ o.category }}) — <em>Please coordinate before opening duplicate walk-in requests.</em></div>
+        <div style="margin-top:3px;">â€¢ <strong>{{ o.created_by_name }}</strong> holds <strong>{{ o.icn_code }}</strong> ({{ o.category }}) â€” <em>Please coordinate before opening duplicate walk-in requests.</em></div>
       {% endfor %}
     </div>
     {% endif %}
@@ -24,7 +24,7 @@
       <div>
         <label style="font-size:.73rem;font-weight:800;color:#0f172a;">Transaction / Purpose *</label>
         <select id="icnCategorySel" name="category" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:8px;font-weight:700;color:#0f172a;">
-          <option value="WALKIN_BLOTTER">⚖️ Walk-In Blotter (KP / Incident)</option>
+          <option value="WALKIN_BLOTTER">âš–ï¸ Walk-In Blotter (KP / Incident)</option>
           <option value="WALKIN_201_SIGNUP">Walk-In 201 Sign-Up (Senior / PWD / Assisted)</option>
           <option value="WALKIN_DOC_UPDATE">Walk-In Doc / Revision</option>
           <option value="WALKIN_RECOVERY">Walk-In Account Recovery</option>
@@ -38,27 +38,47 @@
       <button type="submit" style="background:#b45309;color:#fff;border:0;padding:9px 15px;border-radius:8px;font-weight:800;cursor:pointer;">+ Generate ICN</button>
 
       <div style="grid-column:1/-1;background:#f8fafc;border:1.5px dashed #94a3b8;border-radius:10px;padding:10px 12px;margin-top:4px;opacity:.75;">
-        <div style="font-size:.77rem;font-weight:900;color:#475569;">🔒 201 File Tagging Idle &amp; Protected</div>
+        <div style="font-size:.77rem;font-weight:900;color:#334155;">ðŸ”’ 201 File Tagging Idle &amp; Protected</div>
         <div style="font-size:.72rem;color:#64748b;">201 resident lookup stays locked and zero resident data loads until an Incident Control Number (ICN) is generated above.</div>
       </div>
     </form>
     {% else %}
     <!-- PHASE 2: ICN GENERATED -> LOCKED SESSION + SERVER-GATED 201 LOOKUP -->
-    <form method="post" style="background:#fef2f2;padding:14px;border:2px solid #dc2626;border-radius:10px;margin-bottom:14px;">{% csrf_token %}
+    <form method="post" onsubmit="syncIcnPartyFieldsBeforeSubmit()" style="background:#fef2f2;padding:14px;border:2px solid #dc2626;border-radius:10px;margin-bottom:14px;">{% csrf_token %}
       <input type="hidden" name="action" value="ATTACH_WALKIN_ICN_CITIZEN">
       <input type="hidden" name="icn_id" value="{{ active_staff_icn.id }}">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
-        <span style="font-size:.82rem;font-weight:900;color:#991b1b;">🔓 Step 2: {% if active_staff_icn.category == 'WALKIN_BLOTTER' %}Tag Complainant 201 File OR Enter Complainant Name{% else %}Tag Citizen 201 File OR Enter Citizen Name{% endif %} for {{ active_staff_icn.icn_code }}</span>
+        <span style="font-size:.82rem;font-weight:900;color:#991b1b;">🔓 Step 2: {% if active_staff_icn.category == 'WALKIN_BLOTTER' %}Tag Complainant(s) &amp; Respondent(s){% else %}Tag Citizen 201 File OR Enter Citizen Name{% endif %} for {{ active_staff_icn.icn_code }}</span>
         <span style="font-size:.72rem;color:#7f1d1d;font-weight:700;">Session stays locked until this transaction is completed or archived.</span>
       </div>
-      <div style="display:grid;grid-template-columns:1fr auto 230px auto;gap:7px;align-items:center;">
-        <input id="icn201SearchInput" oninput="searchIcn201Server(this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();addSelected201Tag();}" placeholder="{% if active_staff_icn.category == 'WALKIN_BLOTTER' %}Search Complainant 201 QR ID or Name...{% else %}Search Citizen 201 QR ID or Name...{% endif %}" style="padding:8px 10px;border:1.5px solid #0f766e;border-radius:8px;font-size:.8rem;font-weight:700;color:#0f172a;">
-        <button type="button" onclick="addSelected201Tag()" style="background:#0f766e;color:#fff;border:0;border-radius:8px;padding:8px 12px;font-size:.8rem;font-weight:900;cursor:pointer;">+ Add 201</button>
-        <input name="unregistered_complainant" placeholder="{% if active_staff_icn.category == 'WALKIN_BLOTTER' %}Or Unregistered Complainant Name{% else %}Or Citizen Full Name (Manual){% endif %}" style="padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:.78rem;color:#0f172a;">
-        <button type="submit" style="background:#1e3a8a;color:#fff;border:0;border-radius:8px;padding:8px 14px;font-size:.8rem;font-weight:900;cursor:pointer;">Save &amp; Tag</button>
+
+      <div style="font-size:.73rem;font-weight:800;color:#0f766e;margin-bottom:4px;">{% if active_staff_icn.category == 'WALKIN_BLOTTER' %}1️⃣ Complainant(s) (201 Resident or Manual/Unregistered){% else %}Citizen(s) (201 Resident or Manual Name){% endif %}</div>
+      <div style="display:grid;grid-template-columns:1fr auto 220px auto auto;gap:7px;align-items:center;">
+        <input id="icn201SearchInput" oninput="searchIcn201Server(this.value, 'comp')" onkeydown="if(event.key==='Enter'){event.preventDefault();addSelected201Tag('comp');}" placeholder="{% if active_staff_icn.category == 'WALKIN_BLOTTER' %}Search Complainant 201 QR ID or Name...{% else %}Search Citizen 201 QR ID or Name...{% endif %}" style="padding:8px 10px;border:1.5px solid #0f766e;border-radius:8px;font-size:.8rem;font-weight:700;color:#0f172a;">
+        <button type="button" onclick="addSelected201Tag('comp')" style="background:#0f766e;color:#fff;border:0;border-radius:8px;padding:8px 12px;font-size:.8rem;font-weight:900;cursor:pointer;white-space:nowrap;">+ Add 201</button>
+        <input id="icnManualCompInput" name="unregistered_complainant" onkeydown="if(event.key==='Enter'){event.preventDefault();addManualPartyTag('comp');}" placeholder="{% if active_staff_icn.category == 'WALKIN_BLOTTER' %}Or Manual Complainant Name{% else %}Or Citizen Full Name (Manual){% endif %}" style="padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:.78rem;color:#0f172a;">
+        <button type="button" onclick="addManualPartyTag('comp')" title="Add Manual Complainant" style="background:#0284c7;color:#fff;border:0;border-radius:8px;padding:8px 11px;font-size:.85rem;font-weight:900;cursor:pointer;">+</button>
+        <button type="submit" style="background:#1e3a8a;color:#fff;border:0;border-radius:8px;padding:8px 14px;font-size:.8rem;font-weight:900;cursor:pointer;white-space:nowrap;">Save &amp; Tag</button>
       </div>
       <div id="icn201LiveResults" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;"></div>
-      <div id="icnTaggedChips" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;"></div>{% if active_staff_icn.category == 'WALKIN_BLOTTER' %}<div style="margin-top:8px;padding-top:8px;border-top:1px dashed #fca5a5;display:grid;grid-template-columns:1fr 240px;gap:7px;align-items:center;"><input name="resp_201_qr" placeholder="Respondent 201 QR ID (If Resident)" style="padding:7px 10px;border:1.5px solid #b45309;border-radius:8px;font-size:.79rem;font-weight:700;color:#0f172a;"><input name="unregistered_respondent" placeholder="Or Non-Resident / Unregistered Respondent Name" style="padding:7px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:.78rem;color:#0f172a;"></div>{% endif %}
+      <div id="icnTaggedChips" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;"></div>
+
+      {% if active_staff_icn.category == 'WALKIN_BLOTTER' %}
+      <div style="margin-top:10px;padding-top:10px;border-top:1px dashed #fca5a5;">
+        <div style="font-size:.73rem;font-weight:800;color:#b45309;margin-bottom:4px;">2️⃣ Respondent(s) (201 Resident or Non-Resident / Unregistered)</div>
+        <div style="display:grid;grid-template-columns:1fr auto 220px auto;gap:7px;align-items:center;">
+          <input id="icnResp201SearchInput" oninput="searchIcn201Server(this.value, 'resp')" onkeydown="if(event.key==='Enter'){event.preventDefault();addSelected201Tag('resp');}" placeholder="Search Respondent 201 QR ID or Name..." style="padding:8px 10px;border:1.5px solid #b45309;border-radius:8px;font-size:.8rem;font-weight:700;color:#0f172a;">
+          <button type="button" onclick="addSelected201Tag('resp')" style="background:#b45309;color:#fff;border:0;border-radius:8px;padding:8px 12px;font-size:.8rem;font-weight:900;cursor:pointer;white-space:nowrap;">+ Add 201</button>
+          <input id="icnManualRespInput" name="unregistered_respondent" onkeydown="if(event.key==='Enter'){event.preventDefault();addManualPartyTag('resp');}" placeholder="Or Manual Respondent Name" style="padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:.78rem;color:#0f172a;">
+          <button type="button" onclick="addManualPartyTag('resp')" title="Add Manual Respondent" style="background:#d97706;color:#fff;border:0;border-radius:8px;padding:8px 11px;font-size:.85rem;font-weight:900;cursor:pointer;">+</button>
+        </div>
+        <input type="hidden" id="icnLegacyResp201Qr" name="resp_201_qr" value="">
+        <div id="icnResp201LiveResults" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;"></div>
+        <div id="icnRespTaggedChips" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;"></div>
+      </div>
+      {% endif %}
+    <form method="post" onsubmit="syncIcnPartyFieldsBeforeSubmit()" style="background:#fef2f2;padding:14px;border:2px solid #dc2626;border-radius:10px;margin-bottom:14px;">{% csrf_token %}      <input type="hidden" name="action" value="ATTACH_WALKIN_ICN_CITIZEN">      <input type="hidden" name="icn_id" value="{{ active_staff_icn.id }}">      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:8px;">        <span style="font-size:.82rem;font-weight:900;color:#991b1b;">?? Step 2: {% if active_staff_icn.category == "WALKIN_BLOTTER" %}Tag Complainant(s) &amp; Respondent(s){% else %}Tag Citizen 201 File OR Enter Citizen Name{% endif %} for {{ active_staff_icn.icn_code }}</span>        <span style="font-size:.72rem;color:#7f1d1d;font-weight:700;">Session stays locked until this transaction is completed or archived.</span>      </div>      <div style="font-size:.73rem;font-weight:800;color:#0f766e;margin-bottom:4px;">{% if active_staff_icn.category == "WALKIN_BLOTTER" %}1?? Complainant(s) (201 Resident or Manual){% else %}Citizen(s) (201 Resident or Manual){% endif %}</div>      <div style="display:grid;grid-template-columns:1fr auto 220px auto auto;gap:7px;align-items:center;">        <button type="submit" style="background:#1e3a8a;color:#fff;border:0;border-radius:8px;padding:8px 14px;font-size:.8rem;font-weight:900;cursor:pointer;">Save &amp; Tag</button>      </div>      <div id="icn201LiveResults" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;"></div>      <div id="icnTaggedChips" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;"></div>      {% if active_staff_icn.category == "WALKIN_BLOTTER" %}      <div style="margin-top:10px;padding-top:10px;border-top:1px dashed #fca5a5;">        <div style="font-size:.73rem;font-weight:800;color:#b45309;margin-bottom:4px;">2?? Respondent(s) (201 Resident or Non-Resident / Manual)</div>        <div style="display:grid;grid-template-columns:1fr auto 220px auto;gap:7px;align-items:center;">        </div>        <input type="hidden" id="icnLegacyResp201Qr" name="resp_201_qr" value="">        <div id="icnResp201LiveResults" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;"></div>        <div id="icnRespTaggedChips" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;"></div>      </div>      {% endif %}
+    <form method="post" onsubmit="syncIcnPartyFieldsBeforeSubmit()" style="background:#fef2f2;padding:14px;border:2px solid #dc2626;border-radius:10px;margin-bottom:14px;">{% csrf_token %}      <input type="hidden" name="action" value="ATTACH_WALKIN_ICN_CITIZEN">      <input type="hidden" name="icn_id" value="{{ active_staff_icn.id }}">      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:8px;">        <span style="font-size:.82rem;font-weight:900;color:#991b1b;">?? Step 2: {% if active_staff_icn.category == "WALKIN_BLOTTER" %}Tag Complainant(s) &amp; Respondent(s){% else %}Tag Citizen 201 File OR Enter Citizen Name{% endif %} for {{ active_staff_icn.icn_code }}</span>        <span style="font-size:.72rem;color:#7f1d1d;font-weight:700;">Session stays locked until this transaction is completed or archived.</span>      </div>      <div style="font-size:.73rem;font-weight:800;color:#0f766e;margin-bottom:4px;">{% if active_staff_icn.category == "WALKIN_BLOTTER" %}1?? Complainant(s) (201 Resident or Manual){% else %}Citizen(s) (201 Resident or Manual){% endif %}</div>      <div style="display:grid;grid-template-columns:1fr auto 220px auto auto;gap:7px;align-items:center;">        <button type="submit" style="background:#1e3a8a;color:#fff;border:0;border-radius:8px;padding:8px 14px;font-size:.8rem;font-weight:900;cursor:pointer;">Save &amp; Tag</button>      </div>      <div id="icn201LiveResults" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;"></div>      <div id="icnTaggedChips" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;"></div>      {% if active_staff_icn.category == "WALKIN_BLOTTER" %}      <div style="margin-top:10px;padding-top:10px;border-top:1px dashed #fca5a5;">        <div style="font-size:.73rem;font-weight:800;color:#b45309;margin-bottom:4px;">2?? Respondent(s) (201 Resident or Non-Resident / Manual)</div>        <div style="display:grid;grid-template-columns:1fr auto 220px auto;gap:7px;align-items:center;">        </div>        <input type="hidden" id="icnLegacyResp201Qr" name="resp_201_qr" value="">        <div id="icnResp201LiveResults" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;"></div>        <div id="icnRespTaggedChips" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;"></div>      </div>      {% endif %}
     </form>
     {% endif %}
 
@@ -72,17 +92,17 @@
             <strong style="color:#0f172a;">{{ t.icn_code }}</strong>
             <div style="font-size:.69rem;color:#64748b;">by {{ t.created_by_name }}</div>
             {% if t.is_stale_for_captain %}
-              <span class="badge" style="background:#dc2626;color:#fff;font-size:.66rem;display:inline-block;margin-top:3px;">⚠️ NO MOVEMENT (&gt;1 HR) — FOR CAPTAIN REVIEW</span>
+              <span class="badge" style="background:#dc2626;color:#fff;font-size:.66rem;display:inline-block;margin-top:3px;">âš ï¸ NO MOVEMENT (&gt;1 HR) â€” FOR CAPTAIN REVIEW</span>
             {% endif %}
           </td>
-          <td><span class="badge" style="background:{% if t.category in 'WALKIN_BLOTTER BLOTTER_PRE_ASSESS' %}#fee2e2;color:#991b1b{% else %}#fef3c7;color:#92400e{% endif %};">{{ t.category }}</span></td>
+          <td><span class="badge" style="background:{% if t.category in 'WALKIN_BLOTTER BLOTTER_PRE_ASSESS' %}#fee2e2;color:#0f172a{% else %}#fef3c7;color:#0f172a{% endif %};">{{ t.category }}</span></td>
           <td style="font-size:.78rem;color:#334155;">{{ t.description }}</td>
           <td style="font-size:.76rem;font-weight:800;color:#0f766e;">{{ t.linked_citizen_qr|default:"-" }}</td>
           <td style="white-space:nowrap;">
             {% if t.category in "WALKIN_BLOTTER BLOTTER_PRE_ASSESS" %}
               <a href="/?tier=BARANGAY&module=BLOTTER&icn={{ t.icn_code }}" class="badge" style="background:#1e3a8a;color:#fff;text-decoration:none;padding:5px 9px;font-weight:800;">Open Blotter Intake &rarr;</a>
             {% else %}
-              <a href="/portal/?icn={{ t.icn_code }}" target="_blank" class="badge" style="background:#dbeafe;color:#1e40af;text-decoration:none;padding:5px 9px;font-weight:800;">Open Sign-Up / Portal &nearr;</a>
+              <a href="/portal/?icn={{ t.icn_code }}" target="_blank" class="badge" style="background:#dbeafe;color:#334155;text-decoration:none;padding:5px 9px;font-weight:800;">Open Sign-Up / Portal &nearr;</a>
             {% endif %}
             {% if t.is_stale_for_captain and can_archive_stale_icn %}
               <form method="post" style="display:inline;">{% csrf_token %}<input type="hidden" name="action" value="CLOSE_WALKIN_ICN"><input type="hidden" name="icn_id" value="{{ t.id }}"><input type="hidden" name="resolution_note" value="ARCHIVED_NO_MOVEMENT (>1 Hr Captain/Secretary Review)"><button type="submit" style="background:#dc2626;color:#fff;border:0;border-radius:6px;padding:4px 8px;font-size:.72rem;font-weight:800;cursor:pointer;">Archive Stale ICN</button></form>
@@ -97,72 +117,157 @@
       </tbody>
     </table>
 
-    <div style="font-weight:800;font-size:.82rem;color:#475569;margin-bottom:6px;">Closed &amp; Archived ICN Audit Log ({{ archived_icns|length }})</div>
+    <div style="font-weight:800;font-size:.82rem;color:#334155;margin-bottom:6px;">Closed &amp; Archived ICN Audit Log ({{ archived_icns|length }})</div>
     <table><thead><tr><th>ICN Code</th><th>Facilitator</th><th>Linked Citizen(s)</th><th>Resolution / Closure Note</th></tr></thead><tbody>{% for a in archived_icns %}<tr><td><strong>{{ a.icn_code }}</strong></td><td>{{ a.created_by_name }}</td><td>{{ a.linked_citizen_qr|default:"-" }}</td><td>{{ a.resolution_note }}</td></tr>{% empty %}<tr><td colspan="4">No archived incidents yet.</td></tr>{% endfor %}</tbody></table>
   </div>
 </div>
 
 <script>
-var icnTaggedMap = {};
-var lastSearchResults = [];
+var icnState = {
+  comp: { 201: {}, manual: [], results: [] },
+  resp: { 201: {}, manual: [], results: [] }
+};
 
-function searchIcn201Server(q){
-  var box = document.getElementById('icn201LiveResults');
+function icnEsc(str){
+  return String(str || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function searchIcn201Server(q, side){
+  side = side || 'comp';
+  var box = document.getElementById(side === 'resp' ? 'icnResp201LiveResults' : 'icn201LiveResults');
+  var input = document.getElementById(side === 'resp' ? 'icnResp201SearchInput' : 'icn201SearchInput');
   if(!box) return;
-  if(!q || q.trim().length < 2){ box.innerHTML = ''; lastSearchResults = []; return; }
+  if(!q || q.trim().length < 2){
+    box.innerHTML = '';
+    icnState[side].results = [];
+    return;
+  }
   fetch('/api/icn-201-lookup/?q=' + encodeURIComponent(q.trim()))
     .then(function(r){ return r.json(); })
     .then(function(data){
       box.innerHTML = '';
       if(data.error){
-        box.innerHTML = '<span style="font-size:.74rem;color:#dc2626;font-weight:800;">' + data.error + '</span>';
+        box.innerHTML = '<span style="font-size:.74rem;color:#dc2626;font-weight:800;">' + icnEsc(data.error) + '</span>';
         return;
       }
-      lastSearchResults = data.results || [];
-      if(!lastSearchResults.length){
-        box.innerHTML = '<span style="font-size:.74rem;color:#64748b;font-weight:700;">No matching 201 record found ? use Manual Name field on the right if unregistered.</span>';
+      var list = data.results || [];
+      icnState[side].results = list;
+      if(!list.length){
+        box.innerHTML = '<span style="font-size:.74rem;color:#64748b;font-weight:700;">No matching 201 record found — use Manual Name + "+" button if unregistered.</span>';
         return;
       }
-      lastSearchResults.forEach(function(item){
+      list.forEach(function(item){
         var btn = document.createElement('button');
         btn.type = 'button';
-        btn.style.cssText = 'background:#ecfdf5;border:1.5px solid #0f766e;color:#0f172a;border-radius:7px;padding:5px 10px;font-size:.76rem;font-weight:800;cursor:pointer;';
-        btn.textContent = '+ ' + item.qr_id + ' ? ' + item.full_name + (item.purok ? ' ('+item.purok+')' : '');
+        btn.style.cssText = side === 'resp'
+          ? 'background:#fffbeb;border:1.5px solid #b45309;color:#0f172a;border-radius:7px;padding:5px 10px;font-size:.76rem;font-weight:800;cursor:pointer;'
+          : 'background:#ecfdf5;border:1.5px solid #0f766e;color:#0f172a;border-radius:7px;padding:5px 10px;font-size:.76rem;font-weight:800;cursor:pointer;';
+        btn.textContent = '+ ' + item.qr_id + ' — ' + item.full_name + (item.purok ? ' (' + item.purok + ')' : '');
         btn.onclick = function(){
-          icnTaggedMap[item.qr_id] = item;
-          document.getElementById('icn201SearchInput').value = '';
+          icnState[side][201][item.qr_id] = item;
+          if(input) input.value = '';
           box.innerHTML = '';
-          lastSearchResults = [];
-          renderIcnChips();
+          icnState[side].results = [];
+          renderIcnChips(side);
         };
         box.appendChild(btn);
       });
     });
 }
 
-function addSelected201Tag(){
-  if(lastSearchResults.length > 0){
-    var item = lastSearchResults[0];
-    icnTaggedMap[item.qr_id] = item;
-    document.getElementById('icn201SearchInput').value = '';
-    document.getElementById('icn201LiveResults').innerHTML = '';
-    lastSearchResults = [];
-    renderIcnChips();
+function addSelected201Tag(side){
+  side = side || 'comp';
+  var input = document.getElementById(side === 'resp' ? 'icnResp201SearchInput' : 'icn201SearchInput');
+  var box = document.getElementById(side === 'resp' ? 'icnResp201LiveResults' : 'icn201LiveResults');
+  var list = icnState[side].results;
+  if(list.length > 0){
+    var item = list[0];
+    icnState[side][201][item.qr_id] = item;
+    if(input) input.value = '';
+    if(box) box.innerHTML = '';
+    icnState[side].results = [];
+    renderIcnChips(side);
+  } else if(input && input.value.trim().length >= 2){
+    searchIcn201Server(input.value, side);
   }
 }
 
-function renderIcnChips(){
-  var wrap = document.getElementById('icnTaggedChips');
+function addManualPartyTag(side){
+  side = side || 'comp';
+  var input = document.getElementById(side === 'resp' ? 'icnManualRespInput' : 'icnManualCompInput');
+  if(!input) return;
+  var name = input.value.trim();
+  if(!name) return;
+  if(icnState[side].manual.indexOf(name) === -1){
+    icnState[side].manual.push(name);
+  }
+  input.value = '';
+  renderIcnChips(side);
+}
+
+function removeIcn201Tag(side, qr){
+  delete icnState[side][201][qr];
+  renderIcnChips(side);
+}
+
+function removeIcnManualTag(side, idx){
+  icnState[side].manual.splice(idx, 1);
+  renderIcnChips(side);
+}
+
+function renderIcnChips(side){
+  side = side || 'comp';
+  var wrap = document.getElementById(side === 'resp' ? 'icnRespTaggedChips' : 'icnTaggedChips');
   if(!wrap) return;
   wrap.innerHTML = '';
-  Object.keys(icnTaggedMap).forEach(function(qr, idx){
-    var meta = icnTaggedMap[qr];
+  var isResp = (side === 'resp');
+  var qrFieldName = isResp ? 'tagged_resp_201_qr[]' : 'tagged_201_qr[]';
+  var manualFieldName = isResp ? 'manual_respondent[]' : 'manual_complainant[]';
+  var bg201 = isResp ? '#fef3c7' : '#ccfbf1';
+  var bd201 = isResp ? '#b45309' : '#0f766e';
+  var count = 0;
+
+  Object.keys(icnState[side][201]).forEach(function(qr){
+    count++;
+    var meta = icnState[side][201][qr];
     var chip = document.createElement('div');
-    chip.style.cssText = 'display:inline-flex;align-items:center;gap:6px;background:#ccfbf1;border:1.5px solid #0f766e;color:#0f172a;padding:4px 9px;border-radius:999px;font-size:.75rem;font-weight:800;';
-    chip.innerHTML = '<span>#' + (idx+1) + ' <strong>' + qr + '</strong> &bull; ' + meta.full_name + '</span>' +
-      '<input type="hidden" name="tagged_201_qr[]" value="' + qr + '">' +
-      '<button type="button" onclick="delete icnTaggedMap['' + qr + ''];renderIcnChips();" style="background:#0f766e;color:#fff;border:0;border-radius:50%;width:18px;height:18px;font-size:.72rem;line-height:1;cursor:pointer;">&times;</button>';
+    chip.style.cssText = 'display:inline-flex;align-items:center;gap:6px;background:' + bg201 + ';border:1.5px solid ' + bd201 + ';color:#0f172a;padding:4px 9px;border-radius:999px;font-size:.75rem;font-weight:800;';
+    chip.innerHTML = '<span>#' + count + ' <strong>' + icnEsc(qr) + '</strong> &bull; ' + icnEsc(meta.full_name) + '</span>' +
+      '<input type="hidden" name="' + qrFieldName + '" value="' + icnEsc(qr) + '">' +
+      '<button type="button" onclick="removeIcn201Tag(\'' + side + '\',\'' + icnEsc(qr) + '\')" style="background:' + bd201 + ';color:#fff;border:0;border-radius:50%;width:18px;height:18px;font-size:.72rem;line-height:1;cursor:pointer;">&times;</button>';
     wrap.appendChild(chip);
   });
+
+  icnState[side].manual.forEach(function(name, idx){
+    count++;
+    var chip = document.createElement('div');
+    chip.style.cssText = 'display:inline-flex;align-items:center;gap:6px;background:#e0f2fe;border:1.5px solid #0284c7;color:#0f172a;padding:4px 9px;border-radius:999px;font-size:.75rem;font-weight:800;';
+    chip.innerHTML = '<span>#' + count + ' <strong>MANUAL</strong> &bull; ' + icnEsc(name) + '</span>' +
+      '<input type="hidden" name="' + manualFieldName + '" value="' + icnEsc(name) + '">' +
+      '<button type="button" onclick="removeIcnManualTag(\'' + side + '\',' + idx + ')" style="background:#0284c7;color:#fff;border:0;border-radius:50%;width:18px;height:18px;font-size:.72rem;line-height:1;cursor:pointer;">&times;</button>';
+    wrap.appendChild(chip);
+  });
+}
+
+function syncIcnPartyFieldsBeforeSubmit(){
+  var compManualIn = document.getElementById('icnManualCompInput');
+  if(compManualIn && compManualIn.value.trim()){
+    addManualPartyTag('comp');
+  }
+  var respManualIn = document.getElementById('icnManualRespInput');
+  if(respManualIn && respManualIn.value.trim()){
+    addManualPartyTag('resp');
+  }
+  if(compManualIn && icnState.comp.manual.length){
+    compManualIn.value = icnState.comp.manual.join(', ');
+  }
+  if(respManualIn && icnState.resp.manual.length){
+    respManualIn.value = icnState.resp.manual.join(', ');
+  }
+  var legacyRespQr = document.getElementById('icnLegacyResp201Qr');
+  var respQrs = Object.keys(icnState.resp[201]);
+  if(legacyRespQr && respQrs.length){
+    legacyRespQr.value = respQrs.join(', ');
+  }
 }
 </script>

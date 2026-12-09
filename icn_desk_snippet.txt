@@ -1,0 +1,134 @@
+FILE: bioas_core\templates\governance\_icn_modals.html
+1: <div id="icnDeskModal" {% if not active_staff_icn %}onclick="if(event.target===this)this.style.display='none'"{% endif %} style="display:{% if active_staff_icn %}flex{% else %}none{% endif %};position:fixed;inset:0;background:rgba(15,23,42,.74);z-index:9999;align-items:center;justify-content:center;padding:16px;">
+2:   <div style="background:#fff;border-radius:14px;padding:22px;max-width:880px;width:100%;max-height:92vh;overflow-y:auto;border-top:5px solid {% if active_staff_icn %}#dc2626{% else %}#b45309{% endif %};">
+3:     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+4:       <h3 style="margin:0;color:#0f172a;">🎫 Walk-In &amp; Assisted Transaction Incident Desk (ICN Bucket)</h3>
+5:       {% if not active_staff_icn %}
+6:       <button type="button" onclick="document.getElementById('icnDeskModal').style.display='none'" style="background:#e2e8f0;color:#0f172a;border:0;border-radius:7px;padding:5px 10px;font-weight:800;cursor:pointer;">✕</button>
+7:       {% else %}
+8:       <span class="badge" style="background:#fee2e2;color:#991b1b;font-weight:900;padding:6px 10px;">🔒 ACTIVE ICN LOCKED ({{ active_staff_icn.icn_code }})</span>
+9:       {% endif %}
+10:     </div>
+11: 
+12:     {% if other_active_icns %}
+13:     <div style="background:#fef3c7;border:1.5px solid #f59e0b;border-left:5px solid #d97706;border-radius:10px;padding:10px 13px;margin-bottom:12px;font-size:.8rem;color:#78350f;">
+14:       <strong>⏳ Pending ICN Request In Progress by Other Staff:</strong>
+15:       {% for o in other_active_icns %}
+16:         <div style="margin-top:3px;">• <strong>{{ o.created_by_name }}</strong> holds <strong>{{ o.icn_code }}</strong> ({{ o.category }}) — <em>Please coordinate before opening duplicate walk-in requests.</em></div>
+17:       {% endfor %}
+18:     </div>
+19:     {% endif %}
+20: 
+21:     {% if not active_staff_icn %}
+22:     <!-- PHASE 1: GENERATE ICN FIRST (201 DIRECTORY COMPLETELY IDLE / ZERO DATA IN DOM) -->
+23:     <form method="post" style="display:grid;grid-template-columns:220px 1fr auto;gap:8px;align-items:end;background:#fffbeb;padding:13px;border:1.5px solid #f59e0b;border-radius:10px;margin-bottom:14px;">{% csrf_token %}<input type="hidden" name="action" value="CREATE_WALKIN_ICN">
+24:       <div>
+25:         <label style="font-size:.73rem;font-weight:800;color:#0f172a;">Transaction / Purpose *</label>
+26:         <select id="icnCategorySel" name="category" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:8px;font-weight:700;color:#0f172a;">
+27:           <option value="WALKIN_BLOTTER">⚖️ Walk-In Blotter (KP / Incident)</option>
+28:           <option value="WALKIN_201_SIGNUP">Walk-In 201 Sign-Up (Senior / PWD / Assisted)</option>
+29:           <option value="WALKIN_DOC_UPDATE">Walk-In Doc / Revision</option>
+30:           <option value="WALKIN_RECOVERY">Walk-In Account Recovery</option>
+31:           <option value="OTHER_ASSISTED">Other Assisted Desk</option>
+32:         </select>
+33:       </div>
+34:       <div>
+35:         <label style="font-size:.73rem;font-weight:800;color:#0f172a;">Brief Description of Walk-In Request *</label>
+36:         <input name="description" required placeholder="e.g., Walk-in resident requesting assisted 201 registration or blotter" style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;color:#0f172a;">
+37:       </div>
+38:       <button type="submit" style="background:#b45309;color:#fff;border:0;padding:9px 15px;border-radius:8px;font-weight:800;cursor:pointer;">+ Generate ICN</button>
+39: 
+40:       <div style="grid-column:1/-1;background:#f8fafc;border:1.5px dashed #94a3b8;border-radius:10px;padding:10px 12px;margin-top:4px;opacity:.75;">
+41:         <div style="font-size:.77rem;font-weight:900;color:#475569;">🔒 201 File Tagging Idle &amp; Protected</div>
+42:         <div style="font-size:.72rem;color:#64748b;">201 resident lookup stays locked and zero resident data loads until an Incident Control Number (ICN) is generated above.</div>
+43:       </div>
+44:     </form>
+45:     {% else %}
+46:     <!-- PHASE 2: ICN GENERATED -> LOCKED SESSION + SERVER-GATED 201 LOOKUP -->
+47:     <form method="post" style="background:#fef2f2;padding:14px;border:2px solid #dc2626;border-radius:10px;margin-bottom:14px;">{% csrf_token %}
+48:       <input type="hidden" name="action" value="ATTACH_WALKIN_ICN_CITIZEN">
+49:       <input type="hidden" name="icn_id" value="{{ active_staff_icn.id }}">
+50:       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
+51:         <span style="font-size:.82rem;font-weight:900;color:#991b1b;">🔓 Step 2: {% if active_staff_icn.category == 'WALKIN_BLOTTER' %}Tag Complainant 201 File OR Enter Complainant Name{% else %}Tag Citizen 201 File OR Enter Citizen Name{% endif %} for {{ active_staff_icn.icn_code }}</span>
+52:         <span style="font-size:.72rem;color:#7f1d1d;font-weight:700;">Session stays locked until this transaction is completed or archived.</span>
+53:       </div>
+54:       <div style="display:grid;grid-template-columns:1fr auto 230px auto;gap:7px;align-items:center;">
+55:         <input id="icn201SearchInput" oninput="searchIcn201Server(this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();addSelected201Tag();}" placeholder="{% if active_staff_icn.category == 'WALKIN_BLOTTER' %}Search Complainant 201 QR ID or Name...{% else %}Search Citizen 201 QR ID or Name...{% endif %}" style="padding:8px 10px;border:1.5px solid #0f766e;border-radius:8px;font-size:.8rem;font-weight:700;color:#0f172a;">
+56:         <button type="button" onclick="addSelected201Tag()" style="background:#0f766e;color:#fff;border:0;border-radius:8px;padding:8px 12px;font-size:.8rem;font-weight:900;cursor:pointer;">+ Add 201</button>
+57:         <input name="unregistered_complainant" placeholder="{% if active_staff_icn.category == 'WALKIN_BLOTTER' %}Or Unregistered Complainant Name{% else %}Or Citizen Full Name (Manual){% endif %}" style="padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:.78rem;color:#0f172a;">
+58:         <button type="submit" style="background:#1e3a8a;color:#fff;border:0;border-radius:8px;padding:8px 14px;font-size:.8rem;font-weight:900;cursor:pointer;">Save &amp; Tag</button>
+59:       </div>
+60:       <div id="icn201LiveResults" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;"></div>
+61:       <div id="icnTaggedChips" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;"></div>{% if active_staff_icn.category == 'WALKIN_BLOTTER' %}<div style="margin-top:8px;padding-top:8px;border-top:1px dashed #fca5a5;display:grid;grid-template-columns:1fr 240px;gap:7px;align-items:center;"><input name="resp_201_qr" placeholder="Respondent 201 QR ID (If Resident)" style="padding:7px 10px;border:1.5px solid #b45309;border-radius:8px;font-size:.79rem;font-weight:700;color:#0f172a;"><input name="unregistered_respondent" placeholder="Or Non-Resident / Unregistered Respondent Name" style="padding:7px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:.78rem;color:#0f172a;"></div>{% endif %}
+62:     </form>
+63:     {% endif %}
+64: 
+65:     <div style="font-weight:800;font-size:.82rem;color:#0f172a;margin-bottom:6px;">Open Incidents in Bucket ({{ open_icns|length }}) &mdash; Auto-Closes Upon Transaction Completion or Archive</div>
+66:     <table style="margin-bottom:14px;">
+67:       <thead><tr><th>ICN Code</th><th>Purpose</th><th>Description &amp; Status</th><th>Linked 201 QR(s)</th><th>Action</th></tr></thead>
+68:       <tbody>
+69:       {% for t in open_icns %}
+70:         <tr {% if t.is_stale_for_captain %}style="background:#fef2f2;"{% endif %}>
+71:           <td>
+72:             <strong style="color:#0f172a;">{{ t.icn_code }}</strong>
+73:             <div style="font-size:.69rem;color:#64748b;">by {{ t.created_by_name }}</div>
+74:             {% if t.is_stale_for_captain %}
+75:               <span class="badge" style="background:#dc2626;color:#fff;font-size:.66rem;display:inline-block;margin-top:3px;">⚠️ NO MOVEMENT (&gt;1 HR) — FOR CAPTAIN REVIEW</span>
+76:             {% endif %}
+77:           </td>
+78:           <td><span class="badge" style="background:{% if t.category in 'WALKIN_BLOTTER BLOTTER_PRE_ASSESS' %}#fee2e2;color:#991b1b{% else %}#fef3c7;color:#92400e{% endif %};">{{ t.category }}</span></td>
+79:           <td style="font-size:.78rem;color:#334155;">{{ t.description }}</td>
+80:           <td style="font-size:.76rem;font-weight:800;color:#0f766e;">{{ t.linked_citizen_qr|default:"-" }}</td>
+81:           <td style="white-space:nowrap;">
+82:             {% if t.category in "WALKIN_BLOTTER BLOTTER_PRE_ASSESS" %}
+83:               <a href="/?tier=BARANGAY&module=BLOTTER&icn={{ t.icn_code }}" class="badge" style="background:#1e3a8a;color:#fff;text-decoration:none;padding:5px 9px;font-weight:800;">Open Blotter Intake &rarr;</a>
+84:             {% else %}
+85:               <a href="/portal/?icn={{ t.icn_code }}" target="_blank" class="badge" style="background:#dbeafe;color:#1e40af;text-decoration:none;padding:5px 9px;font-weight:800;">Open Sign-Up / Portal &nearr;</a>
+86:             {% endif %}
+87:             {% if t.is_stale_for_captain and can_archive_stale_icn %}
+88:               <form method="post" style="display:inline;">{% csrf_token %}<input type="hidden" name="action" value="CLOSE_WALKIN_ICN"><input type="hidden" name="icn_id" value="{{ t.id }}"><input type="hidden" name="resolution_note" value="ARCHIVED_NO_MOVEMENT (>1 Hr Captain/Secretary Review)"><button type="submit" style="background:#dc2626;color:#fff;border:0;border-radius:6px;padding:4px 8px;font-size:.72rem;font-weight:800;cursor:pointer;">Archive Stale ICN</button></form>
+89:             {% elif t.category not in "WALKIN_BLOTTER BLOTTER_PRE_ASSESS" and not t.is_stale_for_captain %}
+90:               <form method="post" style="display:inline;">{% csrf_token %}<input type="hidden" name="action" value="CLOSE_WALKIN_ICN"><input type="hidden" name="icn_id" value="{{ t.id }}"><button type="submit" style="background:#16a34a;color:#fff;border:0;border-radius:6px;padding:4px 8px;font-size:.72rem;font-weight:700;cursor:pointer;">Complete / Archive</button></form>
+91:             {% endif %}
+92:           </td>
+93:         </tr>
+94:       {% empty %}
+95:         <tr><td colspan="5">No open incidents in bucket.</td></tr>
+96:       {% endfor %}
+97:       </tbody>
+98:     </table>
+99: 
+100:     <div style="font-weight:800;font-size:.82rem;color:#475569;margin-bottom:6px;">Closed &amp; Archived ICN Audit Log ({{ archived_icns|length }})</div>
+101:     <table><thead><tr><th>ICN Code</th><th>Facilitator</th><th>Linked Citizen(s)</th><th>Resolution / Closure Note</th></tr></thead><tbody>{% for a in archived_icns %}<tr><td><strong>{{ a.icn_code }}</strong></td><td>{{ a.created_by_name }}</td><td>{{ a.linked_citizen_qr|default:"-" }}</td><td>{{ a.resolution_note }}</td></tr>{% empty %}<tr><td colspan="4">No archived incidents yet.</td></tr>{% endfor %}</tbody></table>
+102:   </div>
+103: </div>
+104: 
+105: <script>
+106: var icnTaggedMap = {};
+107: var lastSearchResults = [];
+108: 
+109: function searchIcn201Server(q){
+110:   var box = document.getElementById('icn201LiveResults');
+111:   if(!box) return;
+112:   if(!q || q.trim().length < 2){ box.innerHTML = ''; lastSearchResults = []; return; }
+113:   fetch('/api/icn-201-lookup/?q=' + encodeURIComponent(q.trim()))
+114:     .then(function(r){ return r.json(); })
+115:     .then(function(data){
+116:       box.innerHTML = '';
+117:       if(data.error){
+118:         box.innerHTML = '<span style="font-size:.74rem;color:#dc2626;font-weight:800;">' + data.error + '</span>';
+119:         return;
+120:       }
+121:       lastSearchResults = data.results || [];
+122:       if(!lastSearchResults.length){
+123:         box.innerHTML = '<span style="font-size:.74rem;color:#64748b;font-weight:700;">No matching 201 record found ? use Manual Name field on the right if unregistered.</span>';
+124:         return;
+125:       }
+126:       lastSearchResults.forEach(function(item){
+127:         var btn = document.createElement('button');
+128:         btn.type = 'button';
+129:         btn.style.cssText = 'background:#ecfdf5;border:1.5px solid #0f766e;color:#0f172a;border-radius:7px;padding:5px 10px;font-size:.76rem;font-weight:800;cursor:pointer;';
+130:         btn.textContent = '+ ' + item.qr_id + ' ? ' + item.full_name + (item.purok ? ' ('+item.purok+')' : '');
+131:         btn.onclick = function(){
+132:           icnTaggedMap[item.qr_id] = item;
+133:           document.getElementById('icn201SearchInput').value = '';
