@@ -616,7 +616,7 @@ function openKpLastChanceModal(btn){
           <div class="section-title" style="flex-wrap:wrap;gap:8px;margin-bottom:10px;">
             <span>04. KP Blotter &amp; Mediation Vault Desk (<span id="b04CntA">{{ blotter_cases|length }}</span>)</span>
             <div style="display:flex;gap:8px;align-items:center;">
-              <button type="button" onclick="const f=document.getElementById('newBlotterBox','kpAssessModal');f.style.display=f.style.display==='none'?'block':'none';" style="background:#1e3a8a;color:#fff;border:0;padding:8px 14px;border-radius:8px;font-size:.78rem;font-weight:800;cursor:pointer;">+ Log Walk-In Blotter / KP Case</button>
+              <button type="button" onclick="const f=document.getElementById('newBlotterBox');const opening=(f.style.display==='none');f.style.display=opening?'block':'none';if(opening && window.resetWalkinBlotterIntakeForm)window.resetWalkinBlotterIntakeForm();" style="background:#1e3a8a;color:#fff;border:0;padding:8px 14px;border-radius:8px;font-size:.78rem;font-weight:800;cursor:pointer;">+ Log Walk-In Blotter / KP Case</button>
             </div>
           </div>
 <div id="newBlotterBox" class="card" style="display:none;margin-bottom:14px;border-top:4px solid #1e3a8a;background:#f8fafc;">
@@ -827,14 +827,9 @@ function autoPopulateWalkinFromIcn(forceOverwrite){
   var dl = document.getElementById('dlOpenBlotterIcns');
   var opts = dl ? Array.from(dl.querySelectorAll('option')) : [];
   if(icnEl && !icnEl.value.trim()){
-    if(opts.length){
-      icnEl.value = (opts[0].value || '').trim();
-    } else {
-      var d = new Date();
-      icnEl.value = 'WLK-' + d.getFullYear() + String(d.getMonth()+1).padStart(2,'0') + String(d.getDate()).padStart(2,'0') + '-' + Math.floor(1000 + Math.random()*9000);
-    }
-    icnEl.dispatchEvent(new Event('input', { bubbles: true }));
-    icnEl.dispatchEvent(new Event('change', { bubbles: true }));
+    alert('Please select or enter a Walk-In Blotter ICN first before auto-drafting the narrative.');
+    icnEl.focus();
+    return;
   }
   var curIcn = (icnEl?.value || '').trim().toUpperCase();
   var matchedOpt = opts.find(function(o){ return (o.value || '').trim().toUpperCase() === curIcn; });
@@ -874,25 +869,36 @@ function fillRoadBlotterTemplate(){
   var ed = document.getElementById('blotterNarrativeEditor');
   if(ed) ed.focus();
 }
-(function(){
-  var lastSig = '';
-  setInterval(function(){
-    var f = document.getElementById('walkinBlotterIntakeForm');
-    if(!f || f.offsetParent === null) return;
-    var icn = (document.getElementById('blotterWalkinIcnInput')?.value || '').trim();
-    var c = (document.getElementById('blotterCompNameInput')?.value || '').trim();
-    var r = (document.getElementById('blotterRespNameInput')?.value || '').trim();
-    var sig = icn + '|' + c + '|' + r;
-    if(sig !== lastSig){
-      lastSig = sig;
-      var ed = document.getElementById('blotterNarrativeEditor');
-      var curTxt = (ed?.innerText || '').trim();
-      if(!curTxt || curTxt.indexOf('[Buong Pangalan ng Nagrereklamo]') !== -1 || curTxt.indexOf('[Walk-In ICN]') !== -1){
-        autoPopulateWalkinFromIcn(true);
-      }
-    }
-  }, 450);
-})();
+window.resetWalkinBlotterIntakeForm = function(){
+  var f = document.getElementById('walkinBlotterIntakeForm');
+  if(!f) return;
+  f.reset();
+  var icnEl = document.getElementById('blotterWalkinIcnInput');
+  if(icnEl){
+    icnEl.value = '';
+    if(typeof window.verifyBlotterWalkinIcn === 'function') window.verifyBlotterWalkinIcn('');
+  }
+  var locEl = f.querySelector('input[name=incident_location]');
+  if(locEl) locEl.value = '';
+  var extraBox = document.getElementById('walkinBlotterExtra');
+  if(extraBox) extraBox.innerHTML = '';
+  clearBlotterNarrativeAndReadyDoc();
+  window._blotterAttachedFiles = [];
+  if(typeof renderBlotterFileChips === 'function') renderBlotterFileChips();
+};
+document.addEventListener('DOMContentLoaded', function(){
+  var f = document.getElementById('walkinBlotterIntakeForm');
+  if(f){
+    window.resetWalkinBlotterIntakeForm();
+    f.addEventListener('submit', function(){
+      setTimeout(function(){
+        if(window.blotterIcnValid !== false){
+          window.resetWalkinBlotterIntakeForm();
+        }
+      }, 150);
+    });
+  }
+});
 async function compressImgToDataUrl(file){
   return new Promise(function(resolve){
     var r = new FileReader();
