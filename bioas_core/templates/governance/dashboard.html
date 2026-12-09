@@ -661,12 +661,8 @@ function openKpLastChanceModal(btn){
     <input type="file" id="blotterEvidencePicker" multiple accept="image/*,.pdf,.doc,.docx" style="display:none;" onchange="handleBlotterFilesSelected(this.files)">
   </div>
   <div id="blotterActionProgressWrap" style="display:none;background:linear-gradient(135deg,#eff6ff 0%,#dbeafe 100%);border:1.5px solid #93c5fd;border-radius:12px;padding:12px 15px;box-shadow:0 6px 18px rgba(30,58,138,.10);color:#1e3a8a;">
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:7px;color:#1e3a8a;">
-      <span style="display:inline-flex;align-items:center;gap:8px;font-size:.78rem;font-weight:900;color:#1e3a8a;"><span style="width:9px;height:9px;border-radius:50%;background:#1e3a8a;display:inline-block;"></span><span id="blotterActionProgressLabel" style="color:#1e3a8a;">Processing...</span></span>
-      <span id="blotterActionProgressPct" style="background:#1e3a8a;color:#fff;padding:2px 9px;border-radius:999px;font-size:.71rem;font-weight:900;">0%</span>
-    </div>
-    <div style="width:100%;height:7px;background:rgba(30,58,138,.14);border-radius:999px;overflow:hidden;"><div id="blotterActionProgressBar" style="width:0%;height:100%;background:linear-gradient(90deg,#1d4ed8,#1e3a8a);border-radius:999px;transition:width .25s ease;"></div></div>
-  </div>
+    <div style="display:flex;justify-content:space-between;margin-bottom:5px;font-size:.75rem;font-weight:800;color:#1e3a8a;"><span id="blotterActionProgressLabel" style="color:#1e3a8a;">Processing...</span><span id="blotterActionProgressPct" style="color:#1e3a8a;">0%</span></div>
+    <div style="width:100%;height:8px;background:#dbeafe;border-radius:999px;overflow:hidden;"><div id="blotterActionProgressBar" style="width:0%;height:100%;background:#1e3a8a;transition:width .18s;"></div></div>
   </div>
   <div id="blotterEvidenceListWrap" style="display:none;background:#f8fafc;border:1.5px dashed #93c5fd;border-radius:10px;padding:10px 12px;color:#1e3a8a;">
     <div style="display:flex;justify-content:space-between;margin-bottom:6px;color:#1e3a8a;"><span style="font-size:.75rem;font-weight:800;color:#1e3a8a;">Attached Repair / Damage Photos &amp; Docs (<span id="blotterEvidenceCount" style="color:#1e3a8a;">0</span>)</span><button type="button" onclick="window._blotterAttachedFiles=[];renderBlotterFileChips();" style="background:transparent;border:0;color:#1e3a8a;font-size:.72rem;font-weight:800;text-decoration:underline;cursor:pointer;">Remove All</button></div>
@@ -674,32 +670,16 @@ function openKpLastChanceModal(btn){
   </div>
 </div>
 <div id="blotterSaveAckModal" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,.52);backdrop-filter:blur(4px);z-index:10080;align-items:center;justify-content:center;padding:16px;">
-  <div style="background:#fff;max-width:460px;width:100%;border-radius:16px;padding:24px;border-top:5px solid #1e3a8a;box-shadow:0 24px 48px rgba(15,23,42,.24);color:#1e3a8a;">
-    <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;">
-      <div id="blotterSaveAckBadge" style="width:34px;height:34px;border-radius:10px;background:#1e3a8a;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:.95rem;">OK</div>
-      <div>
-        <div id="blotterSaveAckTitle" style="font-size:1.02rem;font-weight:900;color:#1e3a8a;">Walk-In Blotter Case Saved &amp; Routed</div>
-        <div id="blotterSaveAckSub" style="font-size:.73rem;font-weight:700;color:#1d4ed8;">BIOAS Official Front-Desk Intake System</div>
-      </div>
-    </div>
-    <div id="blotterSaveAckMsg" style="font-size:.83rem;line-height:1.6;color:#1e3a8a;background:#eff6ff;border:1px solid #93c5fd;border-radius:10px;padding:12px 14px;margin-bottom:16px;"></div>
-    <div id="blotterSaveAckBtns" style="display:flex;justify-content:flex-end;gap:8px;">
-      <button type="button" onclick="printWalkinBlotterDraft()" style="background:#eff6ff;color:#1e3a8a;border:1.5px solid #1e3a8a;padding:8px 14px;border-radius:9px;font-weight:800;font-size:.8rem;cursor:pointer;">Print Extract</button>
-      <button type="button" onclick="window.location.reload()" style="background:#1e3a8a;color:#fff;border:0;padding:8px 16px;border-radius:9px;font-weight:800;font-size:.8rem;cursor:pointer;">Done &amp; View in 04A &rarr;</button>
+  <div style="background:#fff;max-width:460px;width:100%;border-radius:14px;padding:22px;border-top:5px solid #1e3a8a;color:#1e3a8a;">
+    <div style="font-size:1.05rem;font-weight:900;color:#1e3a8a;margin-bottom:6px;">Walk-In Blotter Case Saved &amp; Routed</div>
+    <div id="blotterSaveAckMsg" style="font-size:.83rem;line-height:1.55;color:#1e3a8a;background:#eff6ff;border:1px solid #93c5fd;border-radius:9px;padding:11px;margin-bottom:14px;"></div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;">
+      <button type="button" onclick="printWalkinBlotterDraft()" style="background:#1d4ed8;color:#fff;border:0;padding:8px 14px;border-radius:8px;font-weight:800;font-size:.8rem;cursor:pointer;">Print Extract</button>
+      <button type="button" onclick="window.location.reload()" style="background:#1e3a8a;color:#fff;border:0;padding:8px 16px;border-radius:8px;font-weight:800;font-size:.8rem;cursor:pointer;">Done &amp; View in 04A &rarr;</button>
     </div>
   </div>
 </div>
 <script>window._blotterAttachedFiles=[];
-function showBlotterModernNotice(title, msgHtml, isWarn){
-  document.getElementById('blotterSaveAckBadge').textContent = isWarn ? '!' : 'OK';
-  document.getElementById('blotterSaveAckTitle').textContent = title;
-  document.getElementById('blotterSaveAckSub').textContent = isWarn ? 'Please review before routing' : 'BIOAS Official Front-Desk Intake System';
-  document.getElementById('blotterSaveAckMsg').innerHTML = msgHtml;
-  document.getElementById('blotterSaveAckBtns').innerHTML = isWarn
-    ? '<button type="button" onclick="document.getElementById(\'blotterSaveAckModal\').style.display=\'none\'" style="background:#1e3a8a;color:#fff;border:0;padding:8px 18px;border-radius:9px;font-weight:800;font-size:.8rem;cursor:pointer;">Got It</button>'
-    : '<button type="button" onclick="printWalkinBlotterDraft()" style="background:#eff6ff;color:#1e3a8a;border:1.5px solid #1e3a8a;padding:8px 14px;border-radius:9px;font-weight:800;font-size:.8rem;cursor:pointer;">Print Extract</button><button type="button" onclick="window.location.reload()" style="background:#1e3a8a;color:#fff;border:0;padding:8px 16px;border-radius:9px;font-weight:800;font-size:.8rem;cursor:pointer;">Done &amp; View in 04A &rarr;</button>';
-  document.getElementById('blotterSaveAckModal').style.display = 'flex';
-}
 function showBlotterProgress(l,p){var w=document.getElementById('blotterActionProgressWrap');if(!w)return;w.style.display='block';document.getElementById('blotterActionProgressLabel').textContent=l;document.getElementById('blotterActionProgressPct').textContent=Math.round(p)+'%';document.getElementById('blotterActionProgressBar').style.width=Math.min(100,Math.max(0,p))+'%';}
 function hideBlotterProgress(d){setTimeout(function(){var w=document.getElementById('blotterActionProgressWrap');if(w)w.style.display='none';},d||450);}
 function renderBlotterFileChips(){var w=document.getElementById('blotterEvidenceListWrap'),c=document.getElementById('blotterEvidenceChips'),n=document.getElementById('blotterEvidenceCount');if(!w||!c)return;var fs=window._blotterAttachedFiles||[];if(n)n.textContent=fs.length;if(!fs.length){w.style.display='none';c.innerHTML='';return;}w.style.display='block';c.innerHTML='';fs.forEach(function(f,i){var p=document.createElement('div');p.style.cssText='display:inline-flex;align-items:center;gap:7px;background:#eff6ff;border:1px solid #93c5fd;color:#1e3a8a;padding:5px 9px;border-radius:8px;font-size:.76rem;font-weight:800;';var s=document.createElement('span');s.style.color='#1e3a8a';s.textContent='[FILE] '+f.name+' ('+Math.max(1,Math.round(f.size/1024))+' KB)';var b=document.createElement('button');b.type='button';b.textContent='X';b.style.cssText='background:#1e3a8a;color:#fff;border:0;border-radius:50%;width:18px;height:18px;font-size:.66rem;font-weight:900;cursor:pointer;';b.onclick=function(){window._blotterAttachedFiles.splice(i,1);renderBlotterFileChips();};p.appendChild(s);p.appendChild(b);c.appendChild(p);});}
@@ -925,7 +905,7 @@ if(xhr.status>=200&&xhr.status<400&&respData.ok!==false){
   document.getElementById('blotterSaveAckModal').style.display='flex';
 }else{
   hideBlotterProgress(250);
-  showBlotterModernNotice('Action Blocked / Validation Notice', respData.error || ('Unable to save blotter entry (HTTP '+xhr.status+').'), true);
+  document.getElementById('blotterSaveAckMsg').innerHTML='<strong>Action Blocked:</strong> '+(respData.error||('HTTP '+xhr.status));document.getElementById('blotterSaveAckModal').style.display='flex';
 }}};xhr.send(fd);});})();</script>
 <datalist id="dlOpenBlotterIcns">{% for t in open_icns %}{% if t.category == "WALKIN_BLOTTER" %}<option value="{{ t.icn_code }}" data-qr="{{ t.linked_citizen_qr|default:'' }}" data-desc="{{ t.description|default:'' }}">{{ t.icn_code }} - {{ t.description|truncatechars:60 }}</option>{% endif %}{% endfor %}</datalist></form>
 <script>
