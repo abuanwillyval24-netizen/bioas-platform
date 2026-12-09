@@ -457,7 +457,17 @@ def command_dashboard(request):
                 f_comp = (comp_name + (f" (+ Co-Complainants: {', '.join(cc)})" if cc else ""))[:150]
                 f_resp = (resp_name + (f" (+ Co-Respondents: {', '.join(cr)})" if cr else ""))[:150]
                 full_narr = (f"[ICN Assigned: {icn_code}]\n" if icn_code else "") + f"[Walk-In Filing | Track: {init_track}]\n" + narr + (f"\n[Additional Involved Parties: {', '.join(cr)}]" if cr else "")
+                ev_files = request.FILES.getlist("evidence_files")
                 bc_new = BlotterCase.objects.create(barangay=active_barangay, case_number=c_no, category=cat, complainant_citizen=comp_cit, complainant_name=f_comp, respondent_citizen=resp_cit, respondent_name=f_resp, incident_date=inc_dt, incident_location=loc, narrative_summary=full_narr, stage=init_track, presiding_officer=actor_name)
+                if ev_files:
+                    import os
+                    from django.conf import settings
+                    from django.core.files.storage import default_storage
+                    bc_new.internal_evidence_file = ev_files[0]
+                    sn = [f"{os.path.basename(u.name)} ({settings.MEDIA_URL}{default_storage.save(f'blotter_evidence/{c_no}/{c_no}_{i+1}_{os.path.basename(u.name)}', u)})" for i, u in enumerate(ev_files)]
+                    bc_new.internal_evidence_note = f"{len(ev_files)} Proof/Repair File(s): " + ", ".join([os.path.basename(f.name) for f in ev_files])[:210]
+                    bc_new.narrative_summary = (bc_new.narrative_summary or "") + "\n\n[ATTACHED PROOF & REPAIR DOCUMENTS]\n" + "\n".join([f"- {s}" for s in sn])
+                    bc_new.save()
                 if icn_code: WalkInIncidentTicket.objects.filter(barangay=active_barangay, icn_code=icn_code).exclude(status="CLOSED_ARCHIVED").update(status="CLOSED_ARCHIVED", resolution_note=f"Converted to Walk-In Blotter {c_no} ({init_track})"[:240], closed_at=timezone.now())
                 SystemAuditLog.objects.create(barangay=active_barangay, action_type="BLOTTER_CASE_LOGGED", actor_name=actor_name, actor_role=actor_role, reference_code=c_no, details=f"Logged Walk-In {bc_new.get_category_display()} ({c_no}) [{init_track}]: {comp_name} vs. {resp_name}.")
                 if init_track == "SUMMONS_ISSUED": request.session["open_esummon_blt"] = c_no
