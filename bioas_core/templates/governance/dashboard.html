@@ -956,7 +956,7 @@ async function printWalkinBlotterDraft(){
   w.document.close();
 }
 </script>
-<datalist id="dlOpenBlotterIcns">{% for t in open_icns %}{% if t.category == "WALKIN_BLOTTER" %}<option value="{{ t.icn_code }}" data-qr="{{ t.linked_citizen_qr|default:'' }}" data-desc="{{ t.description|default:'' }}">{{ t.icn_code }} - {{ t.description|truncatechars:60 }}</option>{% endif %}{% endfor %}</datalist></form>
+<datalist id="dlOpenBlotterIcns">{% for t in open_icns %}{% if t.category == "WALKIN_BLOTTER" %}<option value="{{ t.icn_code }}" data-qr="{{ t.linked_citizen_qr|default:'' }}" data-desc="{{ t.description|default:'' }}">{{ t.icn_code }}{% if t.icn_code|upper in used_blotter_icns %} [ALREADY BLOTTERED - LOCKED]{% endif %} - {{ t.description|truncatechars:60 }}</option>{% endif %}{% endfor %}</datalist></form>
 <script>
 (function(){
   var timer = null;
@@ -968,23 +968,9 @@ async function printWalkinBlotterDraft(){
   };
   var LOGGED_ICN_MAP = (function(){
     var m = {};
-    var rows = [
-      {% for b in blotter_cases %}
-      {
-        case_number: "{{ b.case_number|default:b.id|escapejs }}",
-        stage: "{{ b.get_stage_display|default:b.stage|default:'04A Front-Desk Pre-Assessment'|escapejs }}",
-        blob: "{{ b.narrative_summary|default:''|escapejs }} {{ b.notes|default:''|escapejs }}"
-      }{% if not forloop.last %},{% endif %}
-      {% endfor %}
-    ];
-    rows.forEach(function(r){
-      var txt = (r.blob || '').toUpperCase();
-      var m1 = txt.match(/\[ICN ASSIGNED:\s*([^\]]+)\]/);
-      if(m1 && m1[1]) m[m1[1].trim()] = { case_number: r.case_number, stage: r.stage };
-      var nums = txt.match(/\b(?:20\d{14,18}|WLK-\d{8}-\d{4})\b/g) || [];
-      nums.forEach(function(code){
-        if(!m[code]) m[code] = { case_number: r.case_number, stage: r.stage };
-      });
+    var usedList = [{% for code in used_blotter_icns %}"{{ code|upper|escapejs }}"{% if not forloop.last %},{% endif %}{% endfor %}];
+    usedList.forEach(function(c){
+      if(c) m[c] = { case_number: 'EXISTING-BLOTTER', stage: '04 KP Mediation / Next Tier' };
     });
     return m;
   })();
