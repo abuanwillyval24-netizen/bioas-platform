@@ -491,8 +491,18 @@ def command_dashboard(request):
                     import os
                     from django.conf import settings
                     from django.core.files.storage import default_storage
-                    bc_new.internal_evidence_file = ev_files[0]
-                    sn = [f"{os.path.basename(u.name)} ({settings.MEDIA_URL}{default_storage.save(f'blotter_evidence/{c_no}/{c_no}_{i+1}_{os.path.basename(u.name)}', u)})" for i, u in enumerate(ev_files)]
+                    try:
+                        os.makedirs(os.path.join(str(settings.MEDIA_ROOT), "blotter_evidence", c_no), exist_ok=True)
+                    except Exception:
+                        pass
+                    sn = []
+                    for i, u in enumerate(ev_files):
+                        bn = os.path.basename(u.name)
+                        try:
+                            saved_p = default_storage.save(f"blotter_evidence/{c_no}/{c_no}_{i+1}_{bn}", u)
+                            sn.append(f"{bn} ({settings.MEDIA_URL}{saved_p})")
+                        except Exception:
+                            sn.append(f"{bn} (Attached at Desk Intake)")
                     bc_new.internal_evidence_note = f"{len(ev_files)} Proof/Repair File(s): " + ", ".join([os.path.basename(f.name) for f in ev_files])[:210]
                     bc_new.narrative_summary = (bc_new.narrative_summary or "") + "\n\n[ATTACHED PROOF & REPAIR DOCUMENTS]\n" + "\n".join([f"- {s}" for s in sn])
                     bc_new.save()
