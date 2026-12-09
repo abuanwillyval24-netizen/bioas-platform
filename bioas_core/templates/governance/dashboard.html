@@ -651,10 +651,6 @@ function openKpLastChanceModal(btn){
       <input type="file" id="blotterReadyDocPicker" accept=".txt,.doc,.docx,.pdf" style="display:none;" onchange="handleReadyMadeBlotterDoc(this.files)">
     </div>
   </div>
-  <div id="blotterReadyDocPillWrap" style="display:none;align-items:center;gap:8px;background:#eff6ff;border:1px solid #93c5fd;border-radius:8px;padding:5px 10px;font-size:.74rem;font-weight:800;color:#1e3a8a;">
-    <span id="blotterReadyDocPillText" style="color:#1e3a8a;"></span>
-    <button type="button" onclick="removeReadyMadeBlotterDoc()" style="background:#1e3a8a;color:#fff;border:0;border-radius:50%;width:18px;height:18px;font-size:.66rem;font-weight:900;cursor:pointer;">X</button>
-  </div>
   <textarea id="blotterNarrativeTextarea" name="narrative_summary" rows="9" oninput="this.style.height='auto';this.style.height=Math.max(195,this.scrollHeight)+'px';" placeholder="NARRATIVE OF FACTS &amp; DISPOSITION / ACTION TAKEN *" required style="width:100%;min-height:195px;padding:12px 14px;border:1.5px solid #93c5fd;border-radius:10px;background:#fff;color:#1e3a8a;font-family:inherit;font-size:.84rem;line-height:1.55;resize:vertical;box-sizing:border-box;"></textarea>
               </div>
               <div style="grid-column:1/-1;display:flex;flex-direction:column;gap:8px;margin-top:4px;color:#1e3a8a;">
@@ -731,16 +727,9 @@ function handleReadyMadeBlotterDoc(fl){
   if(!fl || !fl.length) return;
   var file = fl[0];
   var ta = document.getElementById('blotterNarrativeTextarea');
-  showBlotterProgress('Reading & extracting text from ' + file.name + '...', 30);
-  window._blotterReadyDocFile = file;
-  var pw = document.getElementById('blotterReadyDocPillWrap');
-  var pt = document.getElementById('blotterReadyDocPillText');
-  if(pw && pt){
-    pt.textContent = '[READY-MADE BLOTTER DOC] ' + file.name + ' (' + Math.max(1, Math.round(file.size/1024)) + ' KB)';
-    pw.style.display = 'inline-flex';
-  }
+  showBlotterProgress('Importing text from ' + file.name + ' into narrative box...', 35);
   var fd = new FormData();
-  fd.append('action', 'EXTRACT_BLOTTER_DOC');
+  fd.append('act', 'EXTRACT_BLOTTER_DOC');
   fd.append('doc_file', file, file.name);
   var csrf = document.querySelector('#walkinBlotterIntakeForm input[name="csrfmiddlewaretoken"]')?.value || '';
   fd.append('csrfmiddlewaretoken', csrf);
@@ -756,15 +745,15 @@ function handleReadyMadeBlotterDoc(fl){
         ta.style.height = Math.max(220, ta.scrollHeight) + 'px';
         ta.focus();
       }
-      showBlotterProgress('Document text extracted & displayed in narrative box.', 100);
-      hideBlotterProgress(700);
+      showBlotterProgress('Document content imported into narrative box.', 100);
+      hideBlotterProgress(650);
     } else {
-      showBlotterProgress('Attached document (no selectable text found).', 100);
-      hideBlotterProgress(700);
+      hideBlotterProgress(250);
+      alert('No readable text found in ' + file.name + '. Please use a .docx, .txt, or text-based .pdf file.');
     }
   }).catch(function(){
-    showBlotterProgress('Could not parse file automatically.', 100);
-    hideBlotterProgress(700);
+    hideBlotterProgress(250);
+    alert('Unable to read document text from ' + file.name + '.');
   });
   document.getElementById('blotterReadyDocPicker').value = '';
 }
