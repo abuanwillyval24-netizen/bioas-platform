@@ -435,6 +435,8 @@ def command_dashboard(request):
                 return JsonResponse({"ok": False, "error": str(ex)}, status=400)
             return JsonResponse({"ok": True, "text": text.strip()})
         elif act == "LOG_BLOTTER_CASE" and active_barangay:
+          try:
+            from django.http import JsonResponse
             import secrets
             from datetime import datetime as _dt
             from governance.models import WalkInIncidentTicket
@@ -510,6 +512,13 @@ def command_dashboard(request):
                 if request.headers.get("X-Requested-With") == "XMLHttpRequest":
                     return JsonResponse({"ok": True, "case_number": c_no, "stage": init_track, "icn_code": icn_code})
                 SystemAuditLog.objects.create(barangay=active_barangay, action_type="BLOTTER_CASE_LOGGED", actor_name=actor_name, actor_role=actor_role, reference_code=c_no, details=f"Logged Walk-In {bc_new.get_category_display()} ({c_no}) [{init_track}]: {comp_name} vs. {resp_name}.")
+          except Exception as _blt_ex:
+            from django.http import JsonResponse
+            import traceback
+            print("LOG_BLOTTER_CASE_ERR:", traceback.format_exc())
+            if request.headers.get("X-Requested-With") == "XMLHttpRequest":
+                return JsonResponse({"ok": False, "error": f"{type(_blt_ex).__name__}: {_blt_ex}"}, status=400)
+            action_error = f"Blotter save error: {_blt_ex}"
                 if init_track == "SUMMONS_ISSUED": request.session["open_esummon_blt"] = c_no
                 action_notice = f"Logged Walk-In Blotter {c_no} ({comp_name} vs. {resp_name}) -> {bc_new.get_stage_display()}."
         elif act == "TRIAGE_INCIDENT_CASE" and active_barangay:
