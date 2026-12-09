@@ -620,7 +620,7 @@ function openKpLastChanceModal(btn){
             </div>
           </div>
 <div id="newBlotterBox" class="card" style="display:none;margin-bottom:14px;border-top:4px solid #1e3a8a;background:#f8fafc;">
-            <div style="font-weight:800;color:#1e3a8a;font-size:.85rem;margin-bottom:8px;">?? Walk-In Front-Desk KP Blotter &amp; Incident Intake</div>
+            <div style="font-weight:800;color:#1e3a8a;font-size:.85rem;margin-bottom:8px;">Walk-In Front-Desk KP Blotter &amp; Incident Intake</div>
             <form id="walkinBlotterIntakeForm" method="post" enctype="multipart/form-data" onsubmit="if(window.blotterIcnValid===false){alert('Invalid or Closed Walk-In ICN. Please enter a valid open Walk-In Blotter ICN.');return false;}" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));gap:8px;">{% csrf_token %}<input type="hidden" name="action" value="LOG_BLOTTER_CASE">
               <select name="category"><option value="KP_CIVIL_DISPUTE">KP - Civil / Neighborhood Dispute</option><option value="KP_MINOR_OFFENSE">KP - Minor Offense</option><option value="POLICE_BLOTTER">Walk-In Incident / Blotter (ICN)</option><option value="VAWC_RA9262">VAWC (RA 9262 - Confidential Sealed)</option><option value="CHILD_PROTECTION">BCPC / Child Protection (Confidential)</option></select>
               <div style="display:flex;align-items:center;padding:6px 10px;background:#eff6ff;border:1px solid #93c5fd;border-radius:8px;font-size:.76rem;font-weight:800;color:#1e3a8a;"><input type="hidden" name="initial_track" value="ASSESSING">Direct Route: 04A Front-Desk Pre-Assessment</div>
@@ -671,7 +671,7 @@ function openKpLastChanceModal(btn){
 </div>
 <div id="blotterSaveAckModal" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,.52);backdrop-filter:blur(4px);z-index:10080;align-items:center;justify-content:center;padding:16px;">
   <div style="background:#fff;max-width:460px;width:100%;border-radius:14px;padding:22px;border-top:5px solid #1e3a8a;color:#1e3a8a;">
-    <div style="font-size:1.05rem;font-weight:900;color:#1e3a8a;margin-bottom:6px;">Walk-In Blotter Case Saved &amp; Routed</div>
+    <div id="blotterSaveAckTitle" style="font-size:1.05rem;font-weight:900;color:#1e3a8a;margin-bottom:6px;">Walk-In Blotter Case Saved &amp; Routed</div>
     <div id="blotterSaveAckMsg" style="font-size:.83rem;line-height:1.55;color:#1e3a8a;background:#eff6ff;border:1px solid #93c5fd;border-radius:9px;padding:11px;margin-bottom:14px;"></div>
     <div style="display:flex;justify-content:flex-end;gap:8px;">
       <button type="button" onclick="printWalkinBlotterDraft()" style="background:#1d4ed8;color:#fff;border:0;padding:8px 14px;border-radius:8px;font-weight:800;font-size:.8rem;cursor:pointer;">Print Extract</button>
@@ -944,25 +944,7 @@ async function printWalkinBlotterDraft(){
     + annexHtml + '<script>setTimeout(function(){window.print();},350);<\/script></body></html>');
   w.document.close();
 }
-</script><script>(function(){
-  var f = document.getElementById('walkinBlotterIntakeForm');
-  if(!f) return;
-  f.addEventListener('submit', function(ev){
-    if(typeof syncBlotterNarrativeFromEditor === 'function') syncBlotterNarrativeFromEditor();
-    var raw = (document.getElementById('blotterNarrativeTextarea')?.value || '');
-    var m = raw.match(/\[[^\]]+\]/);
-    if(m){
-      ev.preventDefault();
-      ev.stopImmediatePropagation();
-      if(typeof showBlotterModernNotice === 'function'){
-        showBlotterModernNotice('Unfilled Template Field Detected', 'Please complete the highlighted editable field <strong>' + m[0] + '</strong> inside the narrative box before saving and routing.', true);
-      } else {
-        document.getElementById('blotterSaveAckMsg').innerHTML = '<strong>Unfilled Field:</strong> Please complete <strong>' + m[0] + '</strong> before saving.';
-        document.getElementById('blotterSaveAckModal').style.display = 'flex';
-      }
-    }
-  }, true);
-})();</script>
+</script>
 <datalist id="dlOpenBlotterIcns">{% for t in open_icns %}{% if t.category == "WALKIN_BLOTTER" %}<option value="{{ t.icn_code }}" data-qr="{{ t.linked_citizen_qr|default:'' }}" data-desc="{{ t.description|default:'' }}">{{ t.icn_code }} - {{ t.description|truncatechars:60 }}</option>{% endif %}{% endfor %}</datalist></form>
 <script>
 (function(){
