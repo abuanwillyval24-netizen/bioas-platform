@@ -435,84 +435,90 @@ def command_dashboard(request):
                 return JsonResponse({"ok": False, "error": str(ex)}, status=400)
             return JsonResponse({"ok": True, "text": text.strip()})
         elif act == "LOG_BLOTTER_CASE" and active_barangay:
-            from django.http import JsonResponse
-            import secrets
-            from datetime import datetime as _dt
-            from governance.models import WalkInIncidentTicket
-            cat = request.POST.get("category", "KP_CIVIL_DISPUTE").strip()
-            init_track = request.POST.get("initial_track", "ASSESSING").strip()
-            is_nonres_route = (init_track == "NON_RESIDENT_INCIDENT")
-            init_track = "ASSESSING"
-            prefix = "BLT" if init_track == "SUMMONS_ISSUED" else ("INC" if cat == "POLICE_BLOTTER" else ("VAWC" if cat in ("VAWC_RA9262", "CHILD_PROTECTION") else "KP"))
-            c_no = f"{prefix}-{timezone.now().year}-{secrets.randbelow(9000)+1000}-{secrets.token_hex(2).upper()}"
-            raw_cqr = request.POST.get("complainant_qr", "").strip().upper()
-            raw_rqr = request.POST.get("respondent_qr", "").strip().upper()
-            comp_is_nonres = raw_cqr.startswith("N/A")
-            resp_is_nonres = raw_rqr.startswith("N/A")
-            comp_qr = "" if comp_is_nonres else raw_cqr
-            resp_qr = "" if resp_is_nonres else raw_rqr
-            icn_code, inc_raw = request.POST.get("walkin_icn_code", "").strip().upper(), request.POST.get("incident_date", "").strip()
-            try: inc_dt = _dt.strptime(inc_raw, "%Y-%m-%d").date() if inc_raw else timezone.localdate()
-            except ValueError: inc_dt = timezone.localdate()
-            comp_cit = CitizenProfile.objects.filter(barangay=active_barangay, citizen_qr_id=comp_qr, is_archived=False).first() if comp_qr else None
-            resp_cit = CitizenProfile.objects.filter(barangay=active_barangay, citizen_qr_id=resp_qr, is_archived=False).first() if resp_qr else None
-            comp_name = (comp_cit.full_name if comp_cit else request.POST.get("complainant_name", "").strip()) or "Walk-In Complainant"
-            if comp_is_nonres and "[Non-Resident" not in comp_name:
-                comp_name = f"{comp_name} [Non-Resident / Transient]"
-            resp_name = (resp_cit.full_name if resp_cit else request.POST.get("respondent_name", "").strip()) or "Named Respondent"
-            if resp_is_nonres and "[Non-Resident" not in resp_name:
-                resp_name = f"{resp_name} [Non-Resident / Transient]"
-            loc, narr = request.POST.get("incident_location", "").strip() or active_barangay.name, request.POST.get("narrative_summary", "").strip()
-            icn_ticket = WalkInIncidentTicket.objects.filter(barangay=active_barangay, icn_code=icn_code, status="OPEN").first() if icn_code else None
-            ex_qrs = [q.strip().upper() for q in request.POST.getlist("extra_party_qr[]") if q.strip()]
-            if not icn_code or not icn_ticket:
-                action_error = "Enforced Sequence: Every Walk-In Blotter requires an active, unused Walk-In Blotter ICN from the ICN Desk first."
-            elif icn_ticket.category != "WALKIN_BLOTTER":
-                action_error = f"Blocked: ICN {icn_code} is registered for {icn_ticket.category}, not Walk-In Blotter."
-            elif comp_cit and resp_cit and comp_cit.id == resp_cit.id:
-                action_error = "Invalid Entry: Complainant and Respondent cannot be the same 201 citizen."
-            elif resp_qr and (resp_qr == comp_qr or resp_qr in ex_qrs):
-                action_error = "Invalid Entry: Respondent 201 QR cannot match any tagged Complainant 201 QR."
-            elif inc_dt < (timezone.localdate() - timedelta(days=1)) or inc_dt > timezone.localdate():
-                action_error = "Anti-Backdating Policy: Incident date must be Today or Yesterday (1-day grace) only."
-            elif not narr:
-                action_error = "Blocked: Incident narrative summary is required."
-            if action_error and request.headers.get("X-Requested-With") == "XMLHttpRequest":
-                return JsonResponse({"ok": False, "error": action_error}, status=400)
-            if not action_error:
-                ex_r, ex_n = request.POST.getlist("extra_party_role[]"), request.POST.getlist("extra_party_name[]")
-                cc = [n.strip() for r, n in zip(ex_r, ex_n) if n.strip() and r == "CO_COMPLAINANT"]
-                cr = [n.strip() for r, n in zip(ex_r, ex_n) if n.strip() and r != "CO_COMPLAINANT"]
-                f_comp = (comp_name + (f" (+ Co-Complainants: {', '.join(cc)})" if cc else ""))[:150]
-                f_resp = (resp_name + (f" (+ Co-Respondents: {', '.join(cr)})" if cr else ""))[:150]
-                full_narr = (f"[ICN Assigned: {icn_code}]\n" if icn_code else "") + f"[Walk-In Filing | Track: {init_track}]\n" + narr + (f"\n[Additional Involved Parties: {', '.join(cr)}]" if cr else "")
-                ev_files = request.FILES.getlist("evidence_files")
-                bc_new = BlotterCase.objects.create(barangay=active_barangay, case_number=c_no, category=cat, complainant_citizen=comp_cit, complainant_name=f_comp, respondent_citizen=resp_cit, respondent_name=f_resp, incident_date=inc_dt, incident_location=loc, narrative_summary=full_narr, stage=init_track, presiding_officer=actor_name)
-                if ev_files:
-                    import os
-                    from django.conf import settings
-                    from django.core.files.storage import default_storage
-                    try:
-                        os.makedirs(os.path.join(str(settings.MEDIA_ROOT), "blotter_evidence", c_no), exist_ok=True)
-                    except Exception:
-                        pass
-                    sn = []
-                    for i, u in enumerate(ev_files):
-                        bn = os.path.basename(u.name)
+            try:
+                from django.http import JsonResponse
+                import secrets
+                from datetime import datetime as _dt
+                from governance.models import WalkInIncidentTicket
+                cat = request.POST.get("category", "KP_CIVIL_DISPUTE").strip()
+                init_track = request.POST.get("initial_track", "ASSESSING").strip()
+                is_nonres_route = (init_track == "NON_RESIDENT_INCIDENT")
+                init_track = "ASSESSING"
+                prefix = "BLT" if init_track == "SUMMONS_ISSUED" else ("INC" if cat == "POLICE_BLOTTER" else ("VAWC" if cat in ("VAWC_RA9262", "CHILD_PROTECTION") else "KP"))
+                c_no = f"{prefix}-{timezone.now().year}-{secrets.randbelow(9000)+1000}-{secrets.token_hex(2).upper()}"
+                raw_cqr = request.POST.get("complainant_qr", "").strip().upper()
+                raw_rqr = request.POST.get("respondent_qr", "").strip().upper()
+                comp_is_nonres = raw_cqr.startswith("N/A")
+                resp_is_nonres = raw_rqr.startswith("N/A")
+                comp_qr = "" if comp_is_nonres else raw_cqr
+                resp_qr = "" if resp_is_nonres else raw_rqr
+                icn_code, inc_raw = request.POST.get("walkin_icn_code", "").strip().upper(), request.POST.get("incident_date", "").strip()
+                try: inc_dt = _dt.strptime(inc_raw, "%Y-%m-%d").date() if inc_raw else timezone.localdate()
+                except ValueError: inc_dt = timezone.localdate()
+                comp_cit = CitizenProfile.objects.filter(barangay=active_barangay, citizen_qr_id=comp_qr, is_archived=False).first() if comp_qr else None
+                resp_cit = CitizenProfile.objects.filter(barangay=active_barangay, citizen_qr_id=resp_qr, is_archived=False).first() if resp_qr else None
+                comp_name = (comp_cit.full_name if comp_cit else request.POST.get("complainant_name", "").strip()) or "Walk-In Complainant"
+                if comp_is_nonres and "[Non-Resident" not in comp_name:
+                    comp_name = f"{comp_name} [Non-Resident / Transient]"
+                resp_name = (resp_cit.full_name if resp_cit else request.POST.get("respondent_name", "").strip()) or "Named Respondent"
+                if resp_is_nonres and "[Non-Resident" not in resp_name:
+                    resp_name = f"{resp_name} [Non-Resident / Transient]"
+                loc, narr = request.POST.get("incident_location", "").strip() or active_barangay.name, request.POST.get("narrative_summary", "").strip()
+                icn_ticket = WalkInIncidentTicket.objects.filter(barangay=active_barangay, icn_code=icn_code, status="OPEN").first() if icn_code else None
+                ex_qrs = [q.strip().upper() for q in request.POST.getlist("extra_party_qr[]") if q.strip()]
+                if not icn_code or not icn_ticket:
+                    action_error = "Enforced Sequence: Every Walk-In Blotter requires an active, unused Walk-In Blotter ICN from the ICN Desk first."
+                elif icn_ticket.category != "WALKIN_BLOTTER":
+                    action_error = f"Blocked: ICN {icn_code} is registered for {icn_ticket.category}, not Walk-In Blotter."
+                elif comp_cit and resp_cit and comp_cit.id == resp_cit.id:
+                    action_error = "Invalid Entry: Complainant and Respondent cannot be the same 201 citizen."
+                elif resp_qr and (resp_qr == comp_qr or resp_qr in ex_qrs):
+                    action_error = "Invalid Entry: Respondent 201 QR cannot match any tagged Complainant 201 QR."
+                elif inc_dt < (timezone.localdate() - timedelta(days=1)) or inc_dt > timezone.localdate():
+                    action_error = "Anti-Backdating Policy: Incident date must be Today or Yesterday (1-day grace) only."
+                elif not narr:
+                    action_error = "Blocked: Incident narrative summary is required."
+                if action_error and request.headers.get("X-Requested-With") == "XMLHttpRequest":
+                    return JsonResponse({"ok": False, "error": action_error}, status=400)
+                if not action_error:
+                    ex_r, ex_n = request.POST.getlist("extra_party_role[]"), request.POST.getlist("extra_party_name[]")
+                    cc = [n.strip() for r, n in zip(ex_r, ex_n) if n.strip() and r == "CO_COMPLAINANT"]
+                    cr = [n.strip() for r, n in zip(ex_r, ex_n) if n.strip() and r != "CO_COMPLAINANT"]
+                    f_comp = (comp_name + (f" (+ Co-Complainants: {', '.join(cc)})" if cc else ""))[:150]
+                    f_resp = (resp_name + (f" (+ Co-Respondents: {', '.join(cr)})" if cr else ""))[:150]
+                    full_narr = (f"[ICN Assigned: {icn_code}]\n" if icn_code else "") + f"[Walk-In Filing | Track: {init_track}]\n" + narr + (f"\n[Additional Involved Parties: {', '.join(cr)}]" if cr else "")
+                    ev_files = request.FILES.getlist("evidence_files")
+                    bc_new = BlotterCase.objects.create(barangay=active_barangay, case_number=c_no, category=cat, complainant_citizen=comp_cit, complainant_name=f_comp, respondent_citizen=resp_cit, respondent_name=f_resp, incident_date=inc_dt, incident_location=loc, narrative_summary=full_narr, stage=init_track, presiding_officer=actor_name)
+                    if ev_files:
+                        import os
+                        from django.conf import settings
+                        from django.core.files.storage import default_storage
                         try:
-                            saved_p = default_storage.save(f"blotter_evidence/{c_no}/{c_no}_{i+1}_{bn}", u)
-                            sn.append(f"{bn} ({settings.MEDIA_URL}{saved_p})")
+                            os.makedirs(os.path.join(str(settings.MEDIA_ROOT), "blotter_evidence", c_no), exist_ok=True)
                         except Exception:
-                            sn.append(f"{bn} (Attached at Desk Intake)")
-                    bc_new.internal_evidence_note = f"{len(ev_files)} Proof/Repair File(s): " + ", ".join([os.path.basename(f.name) for f in ev_files])[:210]
-                    bc_new.narrative_summary = (bc_new.narrative_summary or "") + "\n\n[ATTACHED PROOF & REPAIR DOCUMENTS]\n" + "\n".join([f"- {s}" for s in sn])
-                    bc_new.save()
-                if icn_code: WalkInIncidentTicket.objects.filter(barangay=active_barangay, icn_code=icn_code).exclude(status="CLOSED_ARCHIVED").update(status="CLOSED_ARCHIVED", resolution_note=f"Converted to Walk-In Blotter {c_no} ({init_track})"[:240], closed_at=timezone.now())
+                            pass
+                        sn = []
+                        for i, u in enumerate(ev_files):
+                            bn = os.path.basename(u.name)
+                            try:
+                                sp = default_storage.save(f"blotter_evidence/{c_no}/{c_no}_{i+1}_{bn}", u)
+                                sn.append(f"{bn} ({settings.MEDIA_URL}{sp})")
+                            except Exception:
+                                sn.append(f"{bn} (Attached at Desk Intake)")
+                        bc_new.internal_evidence_note = f"{len(ev_files)} Proof/Repair File(s): " + ", ".join([os.path.basename(f.name) for f in ev_files])[:210]
+                        bc_new.narrative_summary = (bc_new.narrative_summary or "") + "\n\n[ATTACHED PROOF & REPAIR DOCUMENTS]\n" + "\n".join([f"- {s}" for s in sn])
+                        bc_new.save()
+                    if icn_code: WalkInIncidentTicket.objects.filter(barangay=active_barangay, icn_code=icn_code).exclude(status="CLOSED_ARCHIVED").update(status="CLOSED_ARCHIVED", resolution_note=f"Converted to Walk-In Blotter {c_no} ({init_track})"[:240], closed_at=timezone.now())
+                    if request.headers.get("X-Requested-With") == "XMLHttpRequest":
+                        return JsonResponse({"ok": True, "case_number": c_no, "stage": init_track, "icn_code": icn_code})
+                    SystemAuditLog.objects.create(barangay=active_barangay, action_type="BLOTTER_CASE_LOGGED", actor_name=actor_name, actor_role=actor_role, reference_code=c_no, details=f"Logged Walk-In {bc_new.get_category_display()} ({c_no}) [{init_track}]: {comp_name} vs. {resp_name}.")
+                    if init_track == "SUMMONS_ISSUED": request.session["open_esummon_blt"] = c_no
+                    action_notice = f"Logged Walk-In Blotter {c_no} ({comp_name} vs. {resp_name}) -> {bc_new.get_stage_display()}."
+            except Exception as _blt_ex:
+                from django.http import JsonResponse
                 if request.headers.get("X-Requested-With") == "XMLHttpRequest":
-                    return JsonResponse({"ok": True, "case_number": c_no, "stage": init_track, "icn_code": icn_code})
-                SystemAuditLog.objects.create(barangay=active_barangay, action_type="BLOTTER_CASE_LOGGED", actor_name=actor_name, actor_role=actor_role, reference_code=c_no, details=f"Logged Walk-In {bc_new.get_category_display()} ({c_no}) [{init_track}]: {comp_name} vs. {resp_name}.")
-                if init_track == "SUMMONS_ISSUED": request.session["open_esummon_blt"] = c_no
-                action_notice = f"Logged Walk-In Blotter {c_no} ({comp_name} vs. {resp_name}) -> {bc_new.get_stage_display()}."
+                    return JsonResponse({"ok": False, "error": f"{type(_blt_ex).__name__}: {_blt_ex}"}, status=400)
+                action_error = f"Blotter save error: {_blt_ex}"
         elif act == "TRIAGE_INCIDENT_CASE" and active_barangay:
             import secrets
             bc_t = BlotterCase.objects.filter(barangay=active_barangay, id=request.POST.get("blotter_id")).first()
