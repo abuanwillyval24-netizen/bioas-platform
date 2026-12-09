@@ -551,6 +551,18 @@ def command_dashboard(request):
                     f_resp = (resp_name + (f" (+ Co-Respondents: {', '.join(cr)})" if cr else ""))[:150]
                     full_narr = (f"[ICN Assigned: {icn_code}]\n" if icn_code else "") + f"[Walk-In Filing | Track: {init_track}]\n" + narr + (f"\n[Additional Involved Parties: {', '.join(cr)}]" if cr else "")
                     ev_files = request.FILES.getlist("evidence_files")
+                    if comp_cit is None and icn_code:
+                        try:
+                            from .models import QueueTicket
+                            _qt = QueueTicket.objects.filter(barangay=active_barangay, ticket_code__iexact=icn_code.strip()).first()
+                            if _qt and getattr(_qt, "citizen", None):
+                                comp_cit = _qt.citizen
+                        except Exception:
+                            pass
+                    if comp_cit is None and comp_name and "NON-RESIDENT" not in comp_name.upper():
+                        comp_cit = CitizenProfile.objects.filter(barangay=active_barangay, full_name__iexact=comp_name.strip()).first()
+                    if resp_cit is None and resp_name and "NON-RESIDENT" not in resp_name.upper():
+                        resp_cit = CitizenProfile.objects.filter(barangay=active_barangay, full_name__iexact=resp_name.strip()).first()
                     bc_new = BlotterCase.objects.create(barangay=active_barangay, case_number=c_no, category=cat, complainant_citizen=comp_cit, complainant_name=f_comp, respondent_citizen=resp_cit, respondent_name=f_resp, incident_date=inc_dt, incident_location=loc, narrative_summary=full_narr, stage=init_track, presiding_officer=actor_name)
                     if ev_files:
                         import os
