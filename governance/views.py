@@ -415,7 +415,7 @@ def command_dashboard(request):
             cat = request.POST.get("category", "KP_CIVIL_DISPUTE").strip()
             init_track = request.POST.get("initial_track", "ASSESSING").strip()
             is_nonres_route = (init_track == "NON_RESIDENT_INCIDENT")
-            if init_track not in ("ASSESSING", "INFORMAL_TALK", "SUMMONS_ISSUED"): init_track = "ASSESSING"
+            init_track = "ASSESSING"
             prefix = "BLT" if init_track == "SUMMONS_ISSUED" else ("INC" if cat == "POLICE_BLOTTER" else ("VAWC" if cat in ("VAWC_RA9262", "CHILD_PROTECTION") else "KP"))
             c_no = f"{prefix}-{timezone.now().year}-{secrets.randbelow(9000)+1000}-{secrets.token_hex(2).upper()}"
             raw_cqr = request.POST.get("complainant_qr", "").strip().upper()
@@ -487,6 +487,29 @@ def command_dashboard(request):
                     request.session["open_esummon_blt"] = blt_no
                     request.session["open_esummon_rqr"] = (bc_t.respondent_citizen.citizen_qr_id if bc_t.respondent_citizen else "")
                     action_notice = f"Track A Selected: {old_inc} escalated to Formal KP Blotter {blt_no} and routed to e-Summon (Patawag)."
+                elif track == "TRACK_C_ROAD_NONRES":
+                    bc_t.category = "POLICE_BLOTTER"
+                    bc_t.stage = "PRE_ASSESSMENT"
+                    bc_t.presiding_officer = actor_name
+                    tag = "[ROAD / NON-RESIDENT BLOTTER - CERTIFIED EXTRACT READY]"
+                    if tag not in (bc_t.narrative_summary or ""):
+                        bc_t.narrative_summary = f"{tag}\n" + (bc_t.narrative_summary or "")
+                    if t_note:
+                        bc_t.reopen_reason = f"[Road / Non-Resident Blotter Log] {t_note}"
+                    bc_t.save()
+                    SystemAuditLog.objects.create(barangay=active_barangay, action_type="ROAD_NONRES_BLOTTER_LOGGED", actor_name=actor_name, actor_role=actor_role, reference_code=bc_t.case_number, details=f"Routed {bc_t.case_number} to 04G Road / Non-Resident Blotter for insurance, repair & medical documentation.")
+                    action_notice = f"Routed to 04G: {bc_t.case_number} logged under Road / Non-Resident Blotter."
+                elif track == "TRACK_PNP_FATAL_REFERRAL":
+                    bc_t.category = "POLICE_BLOTTER"
+                    bc_t.stage = "CFA_ISSUED"
+                    bc_t.presiding_officer = actor_name
+                    tag = "[MANDATORY PNP / POLICE ENDORSEMENT - FATALITY / SERIOUS INJURY - NO KP MEDIATION]"
+                    if tag not in (bc_t.narrative_summary or ""):
+                        bc_t.narrative_summary = f"{tag}\n" + (bc_t.narrative_summary or "")
+                    bc_t.reopen_reason = f"[Referred to PNP Traffic/Police - Outside KP Jurisdiction (RA 7160 Sec. 408 / Art. 365 RPC)] {t_note}".strip()
+                    bc_t.save()
+                    SystemAuditLog.objects.create(barangay=active_barangay, action_type="PNP_FATAL_REFERRAL", actor_name=actor_name, actor_role=actor_role, reference_code=bc_t.case_number, details=f"Mandatory PNP Referral issued for {bc_t.case_number} (Fatality / Serious Injury outside KP mediation jurisdiction).")
+                    action_notice = f"Mandatory PNP Referral Logged: {bc_t.case_number} endorsed to PNP Traffic/Police."
                 elif track == "TRACK_B_INFORMAL":
                     bc_t.stage = "INFORMAL_TALK"
                     bc_t.presiding_officer = actor_name
