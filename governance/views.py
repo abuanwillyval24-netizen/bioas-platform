@@ -476,7 +476,9 @@ def command_dashboard(request):
                 action_error = "Anti-Backdating Policy: Incident date must be Today or Yesterday (1-day grace) only."
             elif not narr:
                 action_error = "Blocked: Incident narrative summary is required."
-            else:
+            if action_error and request.headers.get("X-Requested-With") == "XMLHttpRequest":
+                return JsonResponse({"ok": False, "error": action_error}, status=400)
+            if not action_error:
                 ex_r, ex_n = request.POST.getlist("extra_party_role[]"), request.POST.getlist("extra_party_name[]")
                 cc = [n.strip() for r, n in zip(ex_r, ex_n) if n.strip() and r == "CO_COMPLAINANT"]
                 cr = [n.strip() for r, n in zip(ex_r, ex_n) if n.strip() and r != "CO_COMPLAINANT"]
@@ -495,6 +497,8 @@ def command_dashboard(request):
                     bc_new.narrative_summary = (bc_new.narrative_summary or "") + "\n\n[ATTACHED PROOF & REPAIR DOCUMENTS]\n" + "\n".join([f"- {s}" for s in sn])
                     bc_new.save()
                 if icn_code: WalkInIncidentTicket.objects.filter(barangay=active_barangay, icn_code=icn_code).exclude(status="CLOSED_ARCHIVED").update(status="CLOSED_ARCHIVED", resolution_note=f"Converted to Walk-In Blotter {c_no} ({init_track})"[:240], closed_at=timezone.now())
+                if request.headers.get("X-Requested-With") == "XMLHttpRequest":
+                    return JsonResponse({"ok": True, "case_number": c_no, "stage": init_track, "icn_code": icn_code})
                 SystemAuditLog.objects.create(barangay=active_barangay, action_type="BLOTTER_CASE_LOGGED", actor_name=actor_name, actor_role=actor_role, reference_code=c_no, details=f"Logged Walk-In {bc_new.get_category_display()} ({c_no}) [{init_track}]: {comp_name} vs. {resp_name}.")
                 if init_track == "SUMMONS_ISSUED": request.session["open_esummon_blt"] = c_no
                 action_notice = f"Logged Walk-In Blotter {c_no} ({comp_name} vs. {resp_name}) -> {bc_new.get_stage_display()}."
