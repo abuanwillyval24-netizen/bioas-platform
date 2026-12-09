@@ -566,26 +566,22 @@ def command_dashboard(request):
                     bc_new = BlotterCase.objects.create(barangay=active_barangay, case_number=c_no, category=cat, complainant_citizen=comp_cit, complainant_name=f_comp, respondent_citizen=resp_cit, respondent_name=f_resp, incident_date=inc_dt, incident_location=loc, narrative_summary=full_narr, stage=init_track, presiding_officer=actor_name)
                     if ev_files:
                         import os
-                        from django.conf import settings
-                        from django.core.files.base import ContentFile
-                        from django.core.files.storage import default_storage
-                        try:
-                            os.makedirs(os.path.join(str(settings.MEDIA_ROOT), "blotter_evidence", c_no), exist_ok=True)
-                            pdf_bytes = _build_consolidated_blotter_pdf(active_barangay.name, c_no, icn_code, f_comp, f_resp, inc_dt, loc, full_narr, ev_files)
-                            bc_new.internal_evidence_file.save(f"Official_Blotter_Packet_{c_no}.pdf", ContentFile(pdf_bytes), save=False)
-                        except Exception:
-                            pass
-                        sn = []
-                        for i, u in enumerate(ev_files):
-                            bn = os.path.basename(u.name)
+                        from blotter.models import BlotterInternalAnnex
+                        for u in ev_files:
                             try:
                                 u.seek(0)
-                                sp = default_storage.save(f"blotter_evidence/{c_no}/{c_no}_{i+1}_{bn}", u)
-                                sn.append(f"{bn} ({settings.MEDIA_URL}{sp})")
+                                _raw_b = u.read()
+                                u.seek(0)
+                                BlotterInternalAnnex.objects.create(
+                                    blotter_case=bc_new,
+                                    title=os.path.basename(u.name),
+                                    file=u,
+                                    file_data=_raw_b,
+                                    content_type=getattr(u, "content_type", "application/octet-stream") or "application/octet-stream",
+                                    uploaded_by=f"{actor_name} (Walk-In Desk)"
+                                )
                             except Exception:
-                                sn.append(f"{bn} (Bundled in Official PDF Packet)")
-                        bc_new.internal_evidence_note = f"Consolidated Packet ({len(ev_files)} File/s): Official_Blotter_Packet_{c_no}.pdf"
-                        bc_new.save()
+                                pass
                     if icn_code: WalkInIncidentTicket.objects.filter(barangay=active_barangay, icn_code=icn_code).exclude(status="CLOSED_ARCHIVED").update(status="CLOSED_ARCHIVED", resolution_note=f"Converted to Walk-In Blotter {c_no} ({init_track})"[:240], closed_at=timezone.now())
                     if request.headers.get("X-Requested-With") == "XMLHttpRequest":
                         return JsonResponse({"ok": True, "case_number": c_no, "stage": init_track, "icn_code": icn_code})
