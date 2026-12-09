@@ -957,6 +957,98 @@ async function printWalkinBlotterDraft(){
 }
 </script>
 <datalist id="dlOpenBlotterIcns">{% for t in open_icns %}{% if t.category == "WALKIN_BLOTTER" %}<option value="{{ t.icn_code }}" data-qr="{{ t.linked_citizen_qr|default:'' }}" data-desc="{{ t.description|default:'' }}">{{ t.icn_code }}{% if t.icn_code|upper in used_blotter_icns %} [ALREADY BLOTTERED - LOCKED]{% endif %} - {{ t.description|truncatechars:60 }}</option>{% endif %}{% endfor %}</datalist></form>
+<!-- BIOAS_DUP_ICN_GUARD_START -->
+<script>
+(function(){
+  var USED_ICN_SET = {};
+  {% for code in used_blotter_icns %}
+  USED_ICN_SET["{{ code|upper|escapejs }}"] = true;
+  {% endfor %}
+
+  var lastChecked = "";
+  var lastAlerted = "";
+
+  function runDupIcnGuard(forceAlert){
+    var inp = document.getElementById('blotterWalkinIcnInput');
+    if(!inp) return;
+    var badge = document.getElementById('blotterWalkinIcnBadge');
+    var saveBtn = document.getElementById('btnSaveWalkinBlotter');
+    var code = (inp.value || '').trim().toUpperCase();
+
+    var box = document.getElementById('blotterDuplicateIcnGuardBox');
+    if(!box && inp.parentElement){
+      box = document.createElement('div');
+      box.id = 'blotterDuplicateIcnGuardBox';
+      box.style.cssText = 'display:none;margin-top:5px;padding:8px 10px;background:#fef2f2;border:1.5px solid #dc2626;border-radius:8px;color:#991b1b !important;font-size:.74rem;font-weight:800;line-height:1.45;';
+      inp.parentElement.appendChild(box);
+    }
+
+    if(code && USED_ICN_SET[code]){
+      window.blotterIcnValid = false;
+      inp.style.borderColor = '#dc2626';
+      inp.style.background = '#fef2f2';
+      if(badge){
+        badge.style.color = '#dc2626';
+        badge.textContent = 'BLOCKED: Already Blottered & Moved to Next Tier';
+      }
+      if(box){
+        box.style.display = 'block';
+        box.textContent = 'CONFLICT GUARD BLOCKED: Walk-In ICN ' + code + ' has already been blottered and moved to 04 KP Mediation. Duplicate filing or reworking is not allowed.';
+      }
+      if(saveBtn){
+        saveBtn.disabled = true;
+        saveBtn.style.opacity = '0.45';
+        saveBtn.style.cursor = 'not-allowed';
+      }
+      ['blotterCompQrInput','blotterCompNameInput','blotterRespQrInput','blotterRespNameInput'].forEach(function(id){
+        var el = document.getElementById(id);
+        if(el) el.value = '';
+      });
+      var eb = document.getElementById('walkinBlotterExtra');
+      if(eb) eb.innerHTML = '';
+      if((forceAlert || lastChecked !== code) && lastAlerted !== code){
+        lastAlerted = code;
+        setTimeout(function(){
+          alert('CONFLICT GUARD: Walk-In ICN ' + code + ' has already been blottered and moved to the next tier (04 KP Mediation).\n\nYou cannot re-select, rework, or submit a duplicate blotter case for this ICN.');
+        }, 30);
+      }
+    } else {
+      if(box) box.style.display = 'none';
+      if(saveBtn){
+        saveBtn.disabled = false;
+        saveBtn.style.opacity = '1';
+        saveBtn.style.cursor = 'pointer';
+      }
+      if(!code) lastAlerted = '';
+    }
+    lastChecked = code;
+  }
+
+  document.addEventListener('DOMContentLoaded', function(){
+    var inp = document.getElementById('blotterWalkinIcnInput');
+    if(inp){
+      ['input','change','blur','keyup'].forEach(function(evt){
+        inp.addEventListener(evt, function(){ runDupIcnGuard(true); });
+      });
+    }
+    var form = document.getElementById('walkinBlotterIntakeForm');
+    if(form){
+      form.addEventListener('submit', function(e){
+        var c = (document.getElementById('blotterWalkinIcnInput')?.value || '').trim().toUpperCase();
+        if(c && USED_ICN_SET[c]){
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          runDupIcnGuard(true);
+          return false;
+        }
+      }, true);
+    }
+    setInterval(function(){ runDupIcnGuard(false); }, 250);
+  });
+})();
+</script>
+<!-- BIOAS_DUP_ICN_GUARD_END -->
+
 <script>
 (function(){
   var timer = null;
