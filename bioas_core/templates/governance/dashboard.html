@@ -958,7 +958,44 @@ async function printWalkinBlotterDraft(){
 </script>
 <datalist id="dlOpenBlotterIcns">{% for t in open_icns %}{% if t.category == "WALKIN_BLOTTER" %}<option value="{{ t.icn_code }}" data-qr="{{ t.linked_citizen_qr|default:'' }}" data-desc="{{ t.description|default:'' }}">{{ t.icn_code }}{% if t.icn_code|upper in used_blotter_icns %} [ALREADY BLOTTERED - LOCKED]{% endif %} - {{ t.description|truncatechars:60 }}</option>{% endif %}{% endfor %}</datalist></form>
 <!-- BIOAS_DUP_ICN_GUARD_START -->
+<div id="bioasModernDupIcnModal" onclick="if(event.target===this)closeBioasDupIcnModal()" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,.58);backdrop-filter:blur(4px);z-index:10120;align-items:center;justify-content:center;padding:16px;">
+  <div onclick="event.stopPropagation()" style="background:#fff;max-width:460px;width:100%;border-radius:16px;padding:24px;border-top:5px solid #dc2626;box-shadow:0 24px 48px rgba(15,23,42,.28);font-family:inherit;">
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px;">
+      <div style="width:42px;height:42px;border-radius:12px;background:#fee2e2;color:#dc2626;display:flex;align-items:center;justify-content:center;font-size:1.25rem;font-weight:900;flex-shrink:0;">&#9888;</div>
+      <div>
+        <div style="font-size:1.02rem;font-weight:900;color:#0f172a;line-height:1.25;">Duplicate Walk-In ICN Blocked</div>
+        <div style="font-size:.75rem;font-weight:700;color:#dc2626;margin-top:2px;">Conflict Guard &bull; Already Routed to Next Tier</div>
+      </div>
+    </div>
+    <div id="bioasModernDupIcnBody" style="font-size:.84rem;line-height:1.58;color:#334155;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:13px 14px;margin-bottom:16px;"></div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;">
+      <button type="button" onclick="closeBioasDupIcnModal()" style="background:#1e3a8a;color:#fff;border:0;padding:9px 18px;border-radius:9px;font-weight:800;font-size:.82rem;cursor:pointer;box-shadow:0 4px 12px rgba(30,58,138,.22);">Understood &amp; Clear Selection</button>
+    </div>
+  </div>
+</div>
 <script>
+window.closeBioasDupIcnModal = function(){
+  var m = document.getElementById('bioasModernDupIcnModal');
+  if(m) m.style.display = 'none';
+  var inp = document.getElementById('blotterWalkinIcnInput');
+  if(inp){
+    inp.value = '';
+    inp.style.borderColor = '#cbd5e1';
+    inp.style.background = '#fff';
+    inp.focus();
+  }
+  var badge = document.getElementById('blotterWalkinIcnBadge');
+  if(badge){
+    badge.style.color = '#64748b';
+    badge.textContent = 'Enter or auto-link a valid Walk-In Blotter ICN';
+  }
+  var saveBtn = document.getElementById('btnSaveWalkinBlotter');
+  if(saveBtn){
+    saveBtn.disabled = false;
+    saveBtn.style.opacity = '1';
+    saveBtn.style.cursor = 'pointer';
+  }
+};
 (function(){
   var USED_ICN_SET = {};
   {% for code in used_blotter_icns %}
@@ -966,22 +1003,18 @@ async function printWalkinBlotterDraft(){
   {% endfor %}
 
   var lastChecked = "";
-  var lastAlerted = "";
+  var lastModalCode = "";
 
-  function runDupIcnGuard(forceAlert){
+  function runDupIcnGuard(forceModal){
     var inp = document.getElementById('blotterWalkinIcnInput');
     if(!inp) return;
     var badge = document.getElementById('blotterWalkinIcnBadge');
     var saveBtn = document.getElementById('btnSaveWalkinBlotter');
     var code = (inp.value || '').trim().toUpperCase();
 
-    var box = document.getElementById('blotterDuplicateIcnGuardBox');
-    if(!box && inp.parentElement){
-      box = document.createElement('div');
-      box.id = 'blotterDuplicateIcnGuardBox';
-      box.style.cssText = 'display:none;margin-top:5px;padding:8px 10px;background:#fef2f2;border:1.5px solid #dc2626;border-radius:8px;color:#991b1b !important;font-size:.74rem;font-weight:800;line-height:1.45;';
-      inp.parentElement.appendChild(box);
-    }
+    // Remove any legacy red inline box if present
+    var oldBox = document.getElementById('blotterDuplicateIcnGuardBox');
+    if(oldBox) oldBox.remove();
 
     if(code && USED_ICN_SET[code]){
       window.blotterIcnValid = false;
@@ -989,11 +1022,7 @@ async function printWalkinBlotterDraft(){
       inp.style.background = '#fef2f2';
       if(badge){
         badge.style.color = '#dc2626';
-        badge.textContent = 'BLOCKED: Already Blottered & Moved to Next Tier';
-      }
-      if(box){
-        box.style.display = 'block';
-        box.textContent = 'CONFLICT GUARD BLOCKED: Walk-In ICN ' + code + ' has already been blottered and moved to 04 KP Mediation. Duplicate filing or reworking is not allowed.';
+        badge.textContent = 'Blocked: Already Blottered & Moved to 04 KP Mediation';
       }
       if(saveBtn){
         saveBtn.disabled = true;
@@ -1006,20 +1035,26 @@ async function printWalkinBlotterDraft(){
       });
       var eb = document.getElementById('walkinBlotterExtra');
       if(eb) eb.innerHTML = '';
-      if((forceAlert || lastChecked !== code) && lastAlerted !== code){
-        lastAlerted = code;
-        setTimeout(function(){
-          alert('CONFLICT GUARD: Walk-In ICN ' + code + ' has already been blottered and moved to the next tier (04 KP Mediation).\n\nYou cannot re-select, rework, or submit a duplicate blotter case for this ICN.');
-        }, 30);
+
+      if((forceModal || lastChecked !== code) && lastModalCode !== code){
+        lastModalCode = code;
+        var bodyEl = document.getElementById('bioasModernDupIcnBody');
+        if(bodyEl){
+          bodyEl.innerHTML = 'Walk-In ICN <strong style="color:#0f172a;">' + code + '</strong> has already been blottered and moved to the next tier (<strong style="color:#1e3a8a;">04 KP Mediation</strong>).<br><br>You cannot re-select, rework, or submit a duplicate blotter case for this ICN.';
+        }
+        var modal = document.getElementById('bioasModernDupIcnModal');
+        if(modal){
+          document.body.appendChild(modal);
+          modal.style.display = 'flex';
+        }
       }
     } else {
-      if(box) box.style.display = 'none';
-      if(saveBtn){
+      if(!code) lastModalCode = "";
+      if(saveBtn && !code){
         saveBtn.disabled = false;
         saveBtn.style.opacity = '1';
         saveBtn.style.cursor = 'pointer';
       }
-      if(!code) lastAlerted = '';
     }
     lastChecked = code;
   }
@@ -1038,6 +1073,7 @@ async function printWalkinBlotterDraft(){
         if(c && USED_ICN_SET[c]){
           e.preventDefault();
           e.stopImmediatePropagation();
+          lastModalCode = "";
           runDupIcnGuard(true);
           return false;
         }
