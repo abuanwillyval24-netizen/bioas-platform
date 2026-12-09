@@ -973,15 +973,18 @@ async function printWalkinBlotterDraft(){
       {
         case_number: "{{ b.case_number|default:b.id|escapejs }}",
         stage: "{{ b.get_stage_display|default:b.stage|default:'04A Front-Desk Pre-Assessment'|escapejs }}",
-        narr: "{{ b.narrative_summary|default:''|escapejs }}"
+        blob: "{{ b.narrative_summary|default:''|escapejs }} {{ b.notes|default:''|escapejs }}"
       }{% if not forloop.last %},{% endif %}
       {% endfor %}
     ];
     rows.forEach(function(r){
-      var match = (r.narr || '').match(/\[ICN Assigned:\s*([^\]]+)\]/i);
-      if(match && match[1]){
-        m[match[1].trim().toUpperCase()] = { case_number: r.case_number, stage: r.stage };
-      }
+      var txt = (r.blob || '').toUpperCase();
+      var m1 = txt.match(/\[ICN ASSIGNED:\s*([^\]]+)\]/);
+      if(m1 && m1[1]) m[m1[1].trim()] = { case_number: r.case_number, stage: r.stage };
+      var nums = txt.match(/\b(?:20\d{14,18}|WLK-\d{8}-\d{4})\b/g) || [];
+      nums.forEach(function(code){
+        if(!m[code]) m[code] = { case_number: r.case_number, stage: r.stage };
+      });
     });
     return m;
   })();
@@ -1080,6 +1083,37 @@ async function printWalkinBlotterDraft(){
   }
 
   window.verifyBlotterWalkinIcn = function(rawVal){
+    var _chkCode = (rawVal || '').trim().toUpperCase();
+    var _inpEl = document.getElementById('blotterWalkinIcnInput');
+    var _bdgEl = document.getElementById('blotterWalkinIcnBadge');
+    var _savEl = document.getElementById('btnSaveWalkinBlotter');
+    var _gBox = document.getElementById('blotterDuplicateIcnGuardBox');
+    if(!_gBox && _inpEl && _inpEl.parentElement){
+      _gBox = document.createElement('div');
+      _gBox.id = 'blotterDuplicateIcnGuardBox';
+      _gBox.style.cssText = 'display:none;margin-top:4px;padding:7px 9px;background:#fef2f2;border:1.5px solid #dc2626;border-radius:8px;color:#991b1b !important;font-size:.73rem;font-weight:800;line-height:1.4;';
+      _inpEl.parentElement.appendChild(_gBox);
+    }
+    if(_chkCode && typeof LOGGED_ICN_MAP !== 'undefined' && LOGGED_ICN_MAP[_chkCode]){
+      var ex = LOGGED_ICN_MAP[_chkCode];
+      window.blotterIcnValid = false;
+      if(_inpEl){ _inpEl.style.borderColor = '#dc2626'; _inpEl.style.background = '#fef2f2'; }
+      if(_bdgEl){ _bdgEl.style.color = '#dc2626'; _bdgEl.textContent = 'BLOCKED: Already Logged (' + ex.case_number + ')'; }
+      if(_gBox){
+        _gBox.style.display = 'block';
+        _gBox.textContent = 'GUARD BLOCKED: ICN ' + _chkCode + ' was already blottered (' + ex.case_number + ' - ' + ex.stage + ') and moved to the next tier. Re-logging or reworking is disabled.';
+      }
+      if(_savEl){ _savEl.disabled = true; _savEl.style.opacity = '0.5'; _savEl.style.cursor = 'not-allowed'; }
+      ['blotterCompQrInput','blotterCompNameInput','blotterRespQrInput','blotterRespNameInput'].forEach(function(id){
+        var el = document.getElementById(id); if(el) el.value = '';
+      });
+      var eb = document.getElementById('walkinBlotterExtra'); if(eb) eb.innerHTML = '';
+      if(window._lastAlertedDupIcn !== _chkCode){
+        window._lastAlertedDupIcn = _chkCode;
+        alert('CONFLICT GUARD: Walk-In ICN ' + _chkCode + ' has already been logged as Blotter Case ' + ex.case_number + ' (' + ex.stage + ') and moved to the next tier.\n\nYou cannot re-log or rework this ICN here.');
+      }
+      return;
+    }
     clearTimeout(timer);
     var inp = document.getElementById('blotterWalkinIcnInput');
     var badge = document.getElementById('blotterWalkinIcnBadge');
