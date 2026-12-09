@@ -26,6 +26,68 @@ from audit_analytics.models import SystemAuditLog, DILGComplianceReport, COAAudi
 
 
 @never_cache
+
+def _build_consolidated_blotter_pdf(barangay_name, case_no, icn_code, comp_name, resp_name, inc_dt, loc, narr, ev_files):
+    import io, os
+    from reportlab.lib.pagesizes import A4
+    from reportlab.pdfgen import canvas
+    from reportlab.lib.utils import ImageReader, simpleSplit
+    from PIL import Image
+    buf = io.BytesIO()
+    c = canvas.Canvas(buf, pagesize=A4)
+    w, h = A4
+    c.setFont("Helvetica-Bold", 10)
+    c.drawCentredString(w / 2, h - 42, "REPUBLIC OF THE PHILIPPINES • KATARUNGANG PAMBARANGAY")
+    c.setFont("Helvetica-Bold", 13)
+    c.drawCentredString(w / 2, h - 60, f"OFFICIAL FORMAL BLOTTER & WALK-IN INTAKE RECORD ({barangay_name})")
+    c.setFont("Helvetica-Bold", 9.5)
+    c.drawCentredString(w / 2, h - 75, f"Official Case No.: {case_no}   |   Walk-In ICN: {icn_code or 'N/A'}")
+    c.line(40, h - 84, w - 40, h - 84)
+    y = h - 104
+    c.setFont("Helvetica-Bold", 9.5)
+    c.drawString(42, y, f"Complainant: {comp_name[:55]}")
+    c.drawString(w / 2 + 10, y, f"Respondent: {resp_name[:55]}")
+    y -= 16
+    c.drawString(42, y, f"Incident Date: {inc_dt}")
+    c.drawString(w / 2 + 10, y, f"Location: {loc[:55]}")
+    y -= 14
+    c.line(40, y, w - 40, y)
+    y -= 18
+    c.setFont("Helvetica", 9.5)
+    for raw_ln in (narr or "").splitlines():
+        wrapped = simpleSplit(raw_ln or " ", "Helvetica", 9.5, w - 88) or [" "]
+        for wl in wrapped:
+            if y < 55:
+                c.showPage()
+                y = h - 50
+                c.setFont("Helvetica", 9.5)
+            c.drawString(44, y, wl)
+            y -= 13
+    img_files = [u for u in (ev_files or []) if os.path.splitext(u.name)[1].lower() in (".jpg", ".jpeg", ".png", ".webp", ".bmp")]
+    for idx, u in enumerate(img_files, 1):
+        try:
+            u.seek(0)
+            im = Image.open(u).convert("RGB")
+            im.thumbnail((1400, 1800))
+            ibuf = io.BytesIO()
+            im.save(ibuf, format="JPEG", quality=80, optimize=True)
+            ibuf.seek(0)
+            c.showPage()
+            c.setFont("Helvetica-Bold", 10)
+            c.drawString(42, h - 42, f"ANNEX {idx} OF {len(img_files)} — {os.path.basename(u.name)[:60]}")
+            c.drawRightString(w - 42, h - 42, f"Case No.: {case_no}")
+            c.line(40, h - 50, w - 40, h - 50)
+            iw, ih = im.size
+            scale = min((w - 84) / max(1, iw), (h - 105) / max(1, ih))
+            dw, dh = iw * scale, ih * scale
+            c.drawImage(ImageReader(ibuf), (w - dw) / 2, h - 62 - dh, width=dw, height=dh)
+            u.seek(0)
+        except Exception:
+            pass
+    c.save()
+    buf.seek(0)
+    return buf.getvalue()
+
 def staff_login(request):
     import hashlib, random, secrets, time
     from django.contrib.auth.hashers import check_password
@@ -442,10 +504,10 @@ def command_dashboard(request):
                 from datetime import datetime as _dt
                 from governance.models import WalkInIncidentTicket
                 cat = request.POST.get("category", "KP_CIVIL_DISPUTE").strip()
-                init_track = request.POST.get("initial_track", "ASSESSING").strip()
-                is_nonres_route = (init_track == "NON_RESIDENT_INCIDENT")
-                init_track = "ASSESSING"
-                prefix = "BLT" if init_track == "SUMMONS_ISSUED" else ("INC" if cat == "POLICE_BLOTTER" else ("VAWC" if cat in ("VAWC_RA9262", "CHILD_PROTECTION") else "KP"))
+                raw_track = request.POST.get("initial_track", "ASSESSING").strip()
+                is_record_only = (raw_track == "RECORD_ONLY")
+                init_track = "CLOSED_ARCHIVED" if is_record_only else "ASSESSING"
+                prefix = "BLT" if is_record_only else ("INC" if cat == "POLICE_BLOTTER" else ("VAWC" if cat in ("VAWC_RA9262", "CHILD_PROTECTION") else "KP"))
                 c_no = f"{prefix}-{timezone.now().year}-{secrets.randbelow(9000)+1000}-{secrets.token_hex(2).upper()}"
                 raw_cqr = request.POST.get("complainant_qr", "").strip().upper()
                 raw_rqr = request.POST.get("respondent_qr", "").strip().upper()
@@ -475,8 +537,8 @@ def command_dashboard(request):
                     action_error = "Invalid Entry: Complainant and Respondent cannot be the same 201 citizen."
                 elif resp_qr and (resp_qr == comp_qr or resp_qr in ex_qrs):
                     action_error = "Invalid Entry: Respondent 201 QR cannot match any tagged Complainant 201 QR."
-                elif inc_dt < (timezone.localdate() - timedelta(days=1)) or inc_dt > timezone.localdate():
-                    action_error = "Anti-Backdating Policy: Incident date must be Today or Yesterday (1-day grace) only."
+                elif inc_dt < (timezone.localdate() - timedelta(days=30)) or inc_dt > timezone.localdate():
+                    action_error = "Date Policy: Walk-in incident date cannot be in the future or older than 30 days."
                 elif not narr:
                     action_error = "Blocked: Incident narrative summary is required."
                 if action_error and request.headers.get("X-Requested-With") == "XMLHttpRequest":
@@ -493,21 +555,25 @@ def command_dashboard(request):
                     if ev_files:
                         import os
                         from django.conf import settings
+                        from django.core.files.base import ContentFile
                         from django.core.files.storage import default_storage
                         try:
                             os.makedirs(os.path.join(str(settings.MEDIA_ROOT), "blotter_evidence", c_no), exist_ok=True)
+                            pdf_bytes = _build_consolidated_blotter_pdf(active_barangay.name, c_no, icn_code, f_comp, f_resp, inc_dt, loc, full_narr, ev_files)
+                            bc_new.internal_evidence_file.save(f"Official_Blotter_Packet_{c_no}.pdf", ContentFile(pdf_bytes), save=False)
                         except Exception:
                             pass
                         sn = []
                         for i, u in enumerate(ev_files):
                             bn = os.path.basename(u.name)
                             try:
+                                u.seek(0)
                                 sp = default_storage.save(f"blotter_evidence/{c_no}/{c_no}_{i+1}_{bn}", u)
                                 sn.append(f"{bn} ({settings.MEDIA_URL}{sp})")
                             except Exception:
-                                sn.append(f"{bn} (Attached at Desk Intake)")
-                        bc_new.internal_evidence_note = f"{len(ev_files)} Proof/Repair File(s): " + ", ".join([os.path.basename(f.name) for f in ev_files])[:210]
-                        bc_new.narrative_summary = (bc_new.narrative_summary or "") + "\n\n[ATTACHED PROOF & REPAIR DOCUMENTS]\n" + "\n".join([f"- {s}" for s in sn])
+                                sn.append(f"{bn} (Bundled in Official PDF Packet)")
+                        bc_new.internal_evidence_note = f"Consolidated Packet ({len(ev_files)} File/s): Official_Blotter_Packet_{c_no}.pdf"
+                        bc_new.narrative_summary = (bc_new.narrative_summary or "") + "\n\n[ATTACHED PROOF & SUPPORTING DOCUMENTS (1 FILE PER PAGE)]\n" + "\n".join([f"- {s}" for s in sn])
                         bc_new.save()
                     if icn_code: WalkInIncidentTicket.objects.filter(barangay=active_barangay, icn_code=icn_code).exclude(status="CLOSED_ARCHIVED").update(status="CLOSED_ARCHIVED", resolution_note=f"Converted to Walk-In Blotter {c_no} ({init_track})"[:240], closed_at=timezone.now())
                     if request.headers.get("X-Requested-With") == "XMLHttpRequest":
