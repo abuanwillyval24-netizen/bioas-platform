@@ -585,7 +585,6 @@ def command_dashboard(request):
                             except Exception:
                                 sn.append(f"{bn} (Bundled in Official PDF Packet)")
                         bc_new.internal_evidence_note = f"Consolidated Packet ({len(ev_files)} File/s): Official_Blotter_Packet_{c_no}.pdf"
-                        bc_new.narrative_summary = (bc_new.narrative_summary or "") + "\n\n[ATTACHED PROOF & SUPPORTING DOCUMENTS (1 FILE PER PAGE)]\n" + "\n".join([f"- {s}" for s in sn])
                         bc_new.save()
                     if icn_code: WalkInIncidentTicket.objects.filter(barangay=active_barangay, icn_code=icn_code).exclude(status="CLOSED_ARCHIVED").update(status="CLOSED_ARCHIVED", resolution_note=f"Converted to Walk-In Blotter {c_no} ({init_track})"[:240], closed_at=timezone.now())
                     if request.headers.get("X-Requested-With") == "XMLHttpRequest":
