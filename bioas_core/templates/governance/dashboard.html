@@ -817,31 +817,46 @@ function setBlotterEditorFormatted(rawText){
   ed.innerHTML = html.replace(/\n/g, '<br>');
   ta.value = rawText;
 }
-function fillRoadBlotterTemplate(){
+function autoPopulateWalkinFromIcn(forceOverwrite){
   var f = document.getElementById('walkinBlotterIntakeForm');
   var ed = document.getElementById('blotterNarrativeEditor');
   if(!f || !ed) return;
+  var icnEl = document.getElementById('blotterWalkinIcnInput');
+  var compEl = document.getElementById('blotterCompNameInput');
+  var respEl = document.getElementById('blotterRespNameInput');
+  var dl = document.getElementById('dlOpenBlotterIcns');
+  var opts = dl ? Array.from(dl.querySelectorAll('option')) : [];
+  if(icnEl && !icnEl.value.trim()){
+    if(opts.length){
+      icnEl.value = (opts[0].value || '').trim();
+    } else {
+      var d = new Date();
+      icnEl.value = 'WLK-' + d.getFullYear() + String(d.getMonth()+1).padStart(2,'0') + String(d.getDate()).padStart(2,'0') + '-' + Math.floor(1000 + Math.random()*9000);
+    }
+    icnEl.dispatchEvent(new Event('input', { bubbles: true }));
+    icnEl.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+  var curIcn = (icnEl?.value || '').trim().toUpperCase();
+  var matchedOpt = opts.find(function(o){ return (o.value || '').trim().toUpperCase() === curIcn; });
+  var rawDesc = matchedOpt ? (matchedOpt.getAttribute('data-desc') || '') : '';
+  if(rawDesc){
+    var mComp = rawDesc.match(/Citizen:\s*([^|]+)/i);
+    var mResp = rawDesc.match(/Respondent:\s*([^|]+)/i);
+    if(compEl && !compEl.value.trim() && mComp) compEl.value = mComp[1].trim();
+    if(respEl && !respEl.value.trim() && mResp) respEl.value = mResp[1].trim();
+  }
   var NL = String.fromCharCode(10);
   var now = new Date();
   var repDate = now.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
   var repTime = now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
-  var comp = (document.getElementById('blotterCompNameInput')?.value || '').trim() || '[Buong Pangalan ng Nagrereklamo]';
-  var resp = (document.getElementById('blotterRespNameInput')?.value || '').trim() || '[Buong Pangalan ng Inirereklamo]';
+  var comp = (compEl?.value || '').trim() || '[Buong Pangalan ng Nagrereklamo]';
+  var resp = (respEl?.value || '').trim() || '[Buong Pangalan ng Inirereklamo]';
   var incDt = (f.querySelector('input[name="incident_date"]')?.value || '').trim() || '[Petsa ng Insidente]';
   var loc = (f.querySelector('input[name="incident_location"]')?.value || '').trim() || '[Lugar ng Pinangyarihan / Purok / Landmark]';
-  var icn = (document.getElementById('blotterWalkinIcnInput')?.value || '').trim() || '[Walk-In ICN]';
-  var desc = '';
-  var dl = document.getElementById('dlOpenBlotterIcns');
-  if(dl && icn){
-    dl.querySelectorAll('option').forEach(function(o){
-      if((o.value || '').trim().toUpperCase() === icn.toUpperCase()){
-        var r = (o.getAttribute('data-desc') || '').trim();
-        if(r) desc = r.split('| Citizen:')[0].split('| Respondent:')[0].trim();
-      }
-    });
-  }
-  var detalye = desc
-    ? ('Paksa sa ICN: ' + desc + '. [Ilahad ang maikli at malinaw na detalye ng nangyari sa pagitan ng Nagrereklamo at Inirereklamo].')
+  var icn = (icnEl?.value || '').trim() || '[Walk-In ICN]';
+  var subj = rawDesc ? rawDesc.split('| Citizen:')[0].split('| Respondent:')[0].trim() : '';
+  var detalye = subj
+    ? ('Paksa sa ICN: ' + subj + '. [Ilahad ang maikli at malinaw na detalye ng nangyari sa pagitan ng Nagrereklamo at Inirereklamo].')
     : '[Ilahad ang maikli at malinaw na detalye ng nangyari sa pagitan ng Nagrereklamo at Inirereklamo—hal., pagtatalo, bahagyang banggaan ng sasakyan, o usapin sa ari-arian].';
   var tpl = "SALAYSAY NG MGA PANGYAYARI (WALK-IN INTAKE RECORD):" + NL
     + "Noong " + repDate + " bandang " + repTime + ", personal na dumulog sa Barangay Front Desk ang Nagrereklamo na si " + comp + ", nasa hustong gulang at residente ng [Tirahan / Purok ng Nagrereklamo], upang pormal na iulat ang isang insidente sa ilalim ng Walk-In Incident / Blotter (ICN) laban sa Inirereklamo na si " + resp + ", na residente ng [Tirahan / Purok ng Inirereklamo]." + NL
@@ -851,10 +866,33 @@ function fillRoadBlotterTemplate(){
     + "DISPOSISYON NG FRONT-DESK INTAKE:" + NL
     + "- Naitala sa ilalim ng Walk-In Blotter ICN Blg. " + icn + " para sa 04A Front-Desk Helpdesk Pre-Assessment at beripikasyon bago ang pagtatakda ng iskedyul sa 04B Katarungang Pambarangay (KP)." + NL
     + "- Ang pormal na KP Form 7 (Pormularyo ng Sumbong) at paglagda ng Nagrereklamo ay nakatakda matapos ang 04A Helpdesk Pre-Assessment.";
-  if((ed.innerText || '').trim() && !confirm('Replace current text with the official Walk-In Intake template?')) return;
+  if(!forceOverwrite && (ed.innerText || '').trim()) return;
   setBlotterEditorFormatted(tpl);
-  ed.focus();
 }
+function fillRoadBlotterTemplate(){
+  autoPopulateWalkinFromIcn(true);
+  var ed = document.getElementById('blotterNarrativeEditor');
+  if(ed) ed.focus();
+}
+(function(){
+  var lastSig = '';
+  setInterval(function(){
+    var f = document.getElementById('walkinBlotterIntakeForm');
+    if(!f || f.offsetParent === null) return;
+    var icn = (document.getElementById('blotterWalkinIcnInput')?.value || '').trim();
+    var c = (document.getElementById('blotterCompNameInput')?.value || '').trim();
+    var r = (document.getElementById('blotterRespNameInput')?.value || '').trim();
+    var sig = icn + '|' + c + '|' + r;
+    if(sig !== lastSig){
+      lastSig = sig;
+      var ed = document.getElementById('blotterNarrativeEditor');
+      var curTxt = (ed?.innerText || '').trim();
+      if(!curTxt || curTxt.indexOf('[Buong Pangalan ng Nagrereklamo]') !== -1 || curTxt.indexOf('[Walk-In ICN]') !== -1){
+        autoPopulateWalkinFromIcn(true);
+      }
+    }
+  }, 450);
+})();
 function printWalkinBlotterDraft(){var f=document.getElementById('walkinBlotterIntakeForm');if(!f)return;var icn=(document.getElementById('blotterWalkinIcnInput')?.value||'').trim()||'PENDING-ICN',dt=(f.querySelector('input[name="incident_date"]')?.value||'').trim(),comp=(document.getElementById('blotterCompNameInput')?.value||'').trim()||'N/A',resp=(document.getElementById('blotterRespNameInput')?.value||'').trim()||'N/A',loc=(f.querySelector('input[name="incident_location"]')?.value||'').trim()||'Barangay Jurisdiction',narr=(document.getElementById('blotterNarrativeTextarea')?.value||'').trim()||'No narrative entered.',fs=window._blotterAttachedFiles||[],st=0;showBlotterProgress('Preparing Official Blotter Print Extract...',30);var iv=setInterval(function(){st+=35;if(st>=100){clearInterval(iv);showBlotterProgress('Opening Print Preview...',100);hideBlotterProgress(500);var w=window.open('','_blank','width=860,height=900');if(!w){alert('Allow pop-ups to print.');return;}var e=function(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');};var fh=fs.length?'<ul>'+fs.map(function(x){return '<li>'+e(x.name)+' ('+Math.max(1,Math.round(x.size/1024))+' KB)</li>';}).join('')+'</ul>':'<p>None attached at intake.</p>';w.document.write('<!doctype html><html><head><title>Blotter Extract - '+e(icn)+'</title><style>body{font-family:Arial,sans-serif;color:#1e3a8a;padding:34px;line-height:1.55;}h2,h3{margin:0 0 6px;color:#1e3a8a;}.box{border:1.5px solid #1e3a8a;border-radius:8px;padding:14px;margin-top:14px;color:#1e3a8a;}.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:13px;color:#1e3a8a;}pre{white-space:pre-wrap;font-family:inherit;font-size:13px;margin:0;color:#1e3a8a;}.sig{display:grid;grid-template-columns:1fr 1fr;gap:36px;margin-top:46px;font-size:13px;text-align:center;color:#1e3a8a;}.line{border-top:1px solid #1e3a8a;padding-top:5px;margin-top:34px;font-weight:bold;color:#1e3a8a;}</style></head><body><div style="text-align:center;border-bottom:2px solid #1e3a8a;padding-bottom:10px;color:#1e3a8a;"><div>Republic of the Philippines</div><h2>OFFICE OF THE PUNONG BARANGAY - KATARUNGANG PAMBARANGAY</h2><div><strong>CERTIFIED WALK-IN BLOTTER &amp; INCIDENT RECORD EXTRACT</strong></div></div><div class="box grid"><div><strong>Walk-In ICN / Entry No.:</strong> '+e(icn)+'</div><div><strong>Incident Date:</strong> '+e(dt)+'</div><div><strong>Complainant / Party A:</strong> '+e(comp)+'</div><div><strong>Respondent / Party B:</strong> '+e(resp)+'</div><div style="grid-column:1/-1;"><strong>Incident Location:</strong> '+e(loc)+'</div></div><div class="box"><h3>Statement of Facts &amp; Disposition</h3><pre>'+e(narr)+'</pre></div><div class="box"><h3>Attached Proof &amp; Repair Documents ('+fs.length+')</h3>'+fh+'</div><div class="sig"><div><div class="line">'+e(comp)+'</div>Complainant / Reporting Party</div><div><div class="line">'+e(resp)+'</div>Respondent / Second Party</div></div><scr'+'ipt>window.onload=function(){window.print();};</scr'+'ipt></body></html>');w.document.close();}else showBlotterProgress('Formatting Blotter Extract...',st);},80);}
 (function(){var wf=document.getElementById('walkinBlotterIntakeForm');if(!wf||wf.dataset.ajaxWired)return;wf.dataset.ajaxWired='1';wf.addEventListener('submit',function(ev){if(window.blotterIcnValid===false)return;ev.preventDefault();var btn=document.getElementById('btnSaveWalkinBlotter');if(btn){btn.disabled=true;btn.textContent='Saving & Uploading...';}showBlotterProgress('Uploading proof & saving official blotter...',15);var fd=new FormData(wf);(window._blotterAttachedFiles||[]).forEach(function(f){fd.append('evidence_files',f,f.name);});var xhr=new XMLHttpRequest();xhr.open('POST',window.location.href,true);xhr.setRequestHeader('X-Requested-With','XMLHttpRequest');xhr.upload.onprogress=function(e){if(e.lengthComputable)showBlotterProgress('Uploading proof & damage photos...',Math.min(85,Math.round((e.loaded/e.total)*85)));};xhr.onreadystatechange=function(){if(xhr.readyState===4){showBlotterProgress('Finalizing 04A Pre-Assessment entry...',100);if(btn){btn.disabled=false;btn.textContent='Save Walk-In Case & Route';}if(xhr.status>=200&&xhr.status<400){var icn=(document.getElementById('blotterWalkinIcnInput')?.value||'').trim(),cn=(document.getElementById('blotterCompNameInput')?.value||'').trim(),rn=(document.getElementById('blotterRespNameInput')?.value||'').trim(),fc=(window._blotterAttachedFiles||[]).length;document.getElementById('blotterSaveAckMsg').innerHTML='<strong>ICN '+icn+'</strong> ('+cn+' vs. '+rn+') has been officially logged with <strong>'+fc+' attached document(s)</strong> and routed directly to <strong>04A Front-Desk Pre-Assessment</strong>.';document.getElementById('blotterSaveAckModal').style.display='flex';}else{hideBlotterProgress(300);alert('Unable to save blotter entry (HTTP '+xhr.status+').');}}};xhr.send(fd);});})();</script>
 <datalist id="dlOpenBlotterIcns">{% for t in open_icns %}{% if t.category == "WALKIN_BLOTTER" %}<option value="{{ t.icn_code }}" data-qr="{{ t.linked_citizen_qr|default:'' }}" data-desc="{{ t.description|default:'' }}">{{ t.icn_code }} - {{ t.description|truncatechars:60 }}</option>{% endif %}{% endfor %}</datalist></form>
