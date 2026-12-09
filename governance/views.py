@@ -507,8 +507,8 @@ def command_dashboard(request):
                 raw_track = request.POST.get("initial_track", "ASSESSING").strip()
                 is_record_only = (raw_track == "RECORD_ONLY")
                 init_track = "CLOSED_ARCHIVED" if is_record_only else "ASSESSING"
-                prefix = "BLT" if is_record_only else ("INC" if cat == "POLICE_BLOTTER" else ("VAWC" if cat in ("VAWC_RA9262", "CHILD_PROTECTION") else "KP"))
-                c_no = f"{prefix}-{timezone.now().year}-{secrets.randbelow(9000)+1000}-{secrets.token_hex(2).upper()}"
+                prefix = "INC" if cat == "POLICE_BLOTTER" else ("VAWC" if cat in ("VAWC_RA9262", "CHILD_PROTECTION") else "BLT")
+                c_no = f"{prefix}-{timezone.now().year}-{random.randint(1000, 9999)}"
                 raw_cqr = request.POST.get("complainant_qr", "").strip().upper()
                 raw_rqr = request.POST.get("respondent_qr", "").strip().upper()
                 comp_is_nonres = raw_cqr.startswith("N/A")
