@@ -655,7 +655,7 @@ function openKpLastChanceModal(btn){
     <div id="blotterSaveAckMsg" style="font-size:.83rem;line-height:1.55;color:#1e3a8a;background:#eff6ff;border:1px solid #93c5fd;border-radius:9px;padding:11px;margin-bottom:14px;"></div>
     <div style="display:flex;justify-content:flex-end;gap:8px;">
       <button type="button" onclick="printWalkinBlotterDraft()" style="background:#1d4ed8;color:#fff;border:0;padding:8px 14px;border-radius:8px;font-weight:800;font-size:.8rem;cursor:pointer;">Print Extract</button>
-      <button type="button" onclick="window.location.reload()" style="background:#1e3a8a;color:#fff;border:0;padding:8px 16px;border-radius:8px;font-weight:800;font-size:.8rem;cursor:pointer;">Done &amp; View in 04A &rarr;</button>
+      <button type="button" onclick="window.location.href='/?tier=BARANGAY&module=BLOTTER'" style="background:#1e3a8a;color:#fff;border:0;padding:8px 16px;border-radius:8px;font-weight:800;font-size:.8rem;cursor:pointer;">Done &amp; View in 04A &rarr;</button>
     </div>
   </div>
 </div>
@@ -947,7 +947,7 @@ document.addEventListener('DOMContentLoaded', function(){
         if(!resp.ok) throw new Error('Server returned HTTP ' + resp.status);
         showBlotterProgress('Blotter Case Saved & Routed to 04A!', 100);
         hideBlotterProgress(500);
-        var ackMsg = document.getElementById('blotterSaveAckMsg');
+        window._sessionUsedIcns = window._sessionUsedIcns || {}; window._sessionUsedIcns[icnVal.toUpperCase()] = true; var dlOpt = document.querySelector('#dlOpenBlotterIcns option[value="' + icnVal + '"]'); if(dlOpt) dlOpt.remove(); var ackMsg = document.getElementById('blotterSaveAckMsg');
         if(ackMsg){
           ackMsg.innerHTML = 'Walk-In ICN <strong>' + icnVal + '</strong> has been formally logged into the Barangay Blotter and routed to <strong>04A KP Case &amp; Mediation Vault</strong>.';
         }
@@ -1260,7 +1260,7 @@ window.closeBioasDupIcnModal = function(){
     var localOpt = null;
     var dl = document.getElementById('dlOpenBlotterIcns');
     if(dl){ Array.from(dl.querySelectorAll('option')).forEach(function(o){ if((o.value || '').trim().toUpperCase() === code) localOpt = o; }); }
-    if(localOpt && (localOpt.textContent || '').indexOf('ALREADY BLOTTERED') !== -1){
+    if((window._sessionUsedIcns && window._sessionUsedIcns[code]) || (localOpt && (localOpt.textContent || '').indexOf('ALREADY BLOTTERED') !== -1)){
       resetFields('ICN ' + code + ' is already blottered and locked.', true);
       return;
     }
