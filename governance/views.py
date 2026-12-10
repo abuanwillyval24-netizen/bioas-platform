@@ -2645,7 +2645,9 @@ def api_icn_201_lookup(request):
     from .models import WalkInIncidentTicket, BarangayStaffProfile, BarangayTenant
     from audit_analytics.models import SystemAuditLog
     from citizens.models import CitizenProfile
-    sp = BarangayStaffProfile.objects.filter(user=request.user, is_active=True).first()
+    from django.db.models import Q
+    from django.http import JsonResponse
+    sp = BarangayStaffProfile.objects.filter(user=request.user, is_term_active=True).first()
     active_barangay = sp.barangay if sp else (BarangayTenant.objects.first() if request.user.is_superuser else None)
     actor_name = (sp.full_name if sp else (request.user.get_full_name() or request.user.username)).strip()
 
