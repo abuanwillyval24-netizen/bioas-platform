@@ -2752,9 +2752,10 @@ def api_icn_verify(request):
     if "| Citizen:" in desc:
         ct = desc.split("| Citizen:", 1)[1].split("| Respondent:")[0].strip()
         for pt in ct.split(","):
-            cn = re.sub(r"\s*\((?:Walk-In Unregistered|Non-Resident)\)\s*$", "", pt.strip()).strip()
-            if cn:
-                complainants.append({"qr_id": "N/A (NON-RESIDENT)", "full_name": cn})
+            if "(Non-Resident)" in pt or "(Walk-In Unregistered)" in pt:
+                cn = re.sub(r"\s*\((?:Walk-In Unregistered|Non-Resident)\)\s*$", "", pt.strip()).strip()
+                if cn:
+                    complainants.append({"qr_id": "N/A (NON-RESIDENT)", "full_name": cn.split("[")[0].strip(), "address": cn.split("[")[1].rstrip("]").strip() if "[" in cn else "Non-Resident"})
 
     return JsonResponse({
         "valid": True,
