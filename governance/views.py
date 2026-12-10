@@ -2736,8 +2736,8 @@ def api_icn_verify(request):
             barangay=active_barangay, citizen_qr_id__in=(qrs + rqrs), is_archived=False
         )
     }
-    complainants = [{"qr_id": q, "full_name": cit_map[q].full_name} for q in qrs if q in cit_map]
-    respondents = [{"qr_id": x, "full_name": cit_map[x].full_name} for x in rqrs if x in cit_map]
+    complainants = [{"qr_id": q, "full_name": cit_map[q].full_name, "address": ", ".join(v for v in [cit_map[q].address_line, cit_map[q].purok] if v) or "Barangay Resident"} for q in qrs if q in cit_map]
+    respondents = [{"qr_id": x, "full_name": cit_map[x].full_name, "address": ", ".join(v for v in [cit_map[x].address_line, cit_map[x].purok] if v) or "Barangay Resident"} for x in rqrs if x in cit_map]
 
     desc = tkt.description or ""
     if "| Respondent:" in desc:
@@ -2746,9 +2746,9 @@ def api_icn_verify(request):
             if "(Non-Resident)" in pt or "(Walk-In Unregistered)" in pt:
                 rn = re.sub(r"\s*\((?:Walk-In Unregistered|Non-Resident)\)\s*$", "", pt.strip()).strip()
                 if rn:
-                    respondents.append({"qr_id": "N/A (NON-RESIDENT)", "full_name": rn})
+                    respondents.append({"qr_id": "N/A (NON-RESIDENT)", "full_name": rn.split("[")[0].strip(), "address": rn.split("[")[1].rstrip("]").strip() if "[" in rn else "Non-Resident"})
 
-    if not complainants and "| Citizen:" in desc:
+    if "| Citizen:" in desc:
         ct = desc.split("| Citizen:", 1)[1].split("| Respondent:")[0].strip()
         for pt in ct.split(","):
             cn = re.sub(r"\s*\((?:Walk-In Unregistered|Non-Resident)\)\s*$", "", pt.strip()).strip()

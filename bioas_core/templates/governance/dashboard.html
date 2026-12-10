@@ -621,27 +621,7 @@ function openKpLastChanceModal(btn){
           </div>
 <div id="newBlotterBox" class="card" style="display:none;margin-bottom:14px;border-top:4px solid #1e3a8a;background:#f8fafc;">
             <div style="font-weight:800;color:#1e3a8a;font-size:.85rem;margin-bottom:8px;">Walk-In Front-Desk KP Blotter &amp; Incident Intake</div>
-            <form id="walkinBlotterIntakeForm" method="post" enctype="multipart/form-data" onsubmit="if(window.blotterIcnValid===false){alert('Invalid or Closed Walk-In ICN. Please enter a valid open Walk-In Blotter ICN.');return false;}" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));gap:8px;">{% csrf_token %}<input type="hidden" name="action" value="LOG_BLOTTER_CASE">
-              <select name="category"><option value="KP_CIVIL_DISPUTE">KP - Civil / Neighborhood Dispute</option><option value="KP_MINOR_OFFENSE">KP - Minor Offense</option><option value="POLICE_BLOTTER">Walk-In Incident / Blotter (ICN)</option><option value="VAWC_RA9262">VAWC (RA 9262 - Confidential Sealed)</option><option value="CHILD_PROTECTION">BCPC / Child Protection (Confidential)</option></select>
-              <div style="display:flex;align-items:center;padding:6px 10px;background:#eff6ff;border:1px solid #93c5fd;border-radius:8px;font-size:.76rem;font-weight:800;color:#1e3a8a;"><input type="hidden" name="initial_track" value="ASSESSING">Direct Route: 04A Front-Desk Pre-Assessment</div>
-              <div style="display:flex;flex-direction:column;gap:2px;">
-                <input id="blotterWalkinIcnInput" name="walkin_icn_code" list="dlOpenBlotterIcns" oninput="verifyBlotterWalkinIcn(this.value)" onchange="verifyBlotterWalkinIcn(this.value)" placeholder="Walk-In Blotter ICN *" required>
-                <span id="blotterWalkinIcnBadge" style="font-size:.69rem;font-weight:800;color:#64748b;">Enter or auto-link a valid Walk-In Blotter ICN</span>
-              </div>
-              <input type="date" name="incident_date" min="2026-12-07" max="2026-12-08" value="2026-12-08" title="Incident Date">
-              <div style="display:flex;gap:4px;align-items:center;">
-                <input id="blotterCompQrInput" readonly style="background:#f1f5f9;font-weight:800;" name="complainant_qr" list="dlBlotterNonResOnly" placeholder="Complainant 201 QR or N/A" style="flex:1;min-width:0;">
-                
-              </div>
-              <datalist id="dlBlotterNonResOnly"><option value="N/A (NON-RESIDENT)">Non-Resident / Transient (Road Accident / Passing Motorist)</option></datalist>
-              <input id="blotterCompNameInput" readonly style="background:#f1f5f9;font-weight:800;" name="complainant_name" placeholder="Complainant Full Name *" required>
-              <div style="display:flex;gap:4px;align-items:center;">
-                <input id="blotterRespQrInput" readonly style="background:#f1f5f9;font-weight:800;" name="respondent_qr" list="dlBlotterCitizens" placeholder="Respondent 201 QR or N/A" style="flex:1;min-width:0;">
-                
-              </div>
-              <input id="blotterRespNameInput" name="respondent_name" readonly style="background:#f1f5f9;font-weight:800;" placeholder="Respondent Full Name *" required>
-              <input name="incident_location" placeholder="Incident Location / Purok">
-              <div style="grid-column:1/-1;"><div id="walkinBlotterExtra" style="display:flex;flex-direction:column;gap:6px;margin-bottom:6px;"></div></div><div style="grid-column:1/-1;display:flex;flex-direction:column;gap:7px;margin-top:4px;color:#1e3a8a;">
+            <form id="walkinBlotterIntakeForm" method="post" enctype="multipart/form-data" onsubmit="if(window.blotterIcnValid===false){alert('Invalid or Closed Walk-In ICN. Please enter a valid open Walk-In Blotter ICN.');return false;}" style="display:flex;flex-direction:column;gap:12px;">{% csrf_token %}<input type="hidden" name="action" value="LOG_BLOTTER_CASE"><input type="hidden" name="initial_track" value="ASSESSING"><datalist id="dlBlotterNonResOnly"><option value="N/A (NON-RESIDENT)">Non-Resident / Transient</option></datalist><div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;align-items:start;"><div style="display:flex;flex-direction:column;gap:3px;"><label style="font-size:.69rem;font-weight:800;text-transform:uppercase;">Walk-In Blotter ICN *</label><input id="blotterWalkinIcnInput" name="walkin_icn_code" list="dlOpenBlotterIcns" oninput="verifyBlotterWalkinIcn(this.value)" onchange="verifyBlotterWalkinIcn(this.value)" placeholder="Walk-In Blotter ICN *" required style="height:36px;"><span id="blotterWalkinIcnBadge" style="font-size:.67rem;font-weight:800;color:#64748b;">Enter or link valid ICN</span></div><div style="display:flex;flex-direction:column;gap:3px;"><label style="font-size:.69rem;font-weight:800;text-transform:uppercase;">Date *</label><input type="date" name="incident_date" min="2026-12-07" max="2026-12-08" value="2026-12-08" style="height:36px;"></div><div style="display:flex;flex-direction:column;gap:3px;"><label style="font-size:.69rem;font-weight:800;text-transform:uppercase;">Routing Track</label><div style="height:36px;display:flex;align-items:center;padding:0 10px;background:#eff6ff;border:1px solid #93c5fd;border-radius:8px;font-size:.73rem;font-weight:800;">Direct Route: 04A Pre-Assessment</div></div><div style="display:flex;flex-direction:column;gap:3px;"><label style="font-size:.69rem;font-weight:800;text-transform:uppercase;">KP Category *</label><select name="category" style="height:36px;"><option value="KP_CIVIL_DISPUTE">KP - Civil / Neighborhood Dispute</option><option value="KP_MINOR_OFFENSE">KP - Minor Offense</option><option value="POLICE_BLOTTER">Walk-In Incident / Blotter (ICN)</option><option value="VAWC_RA9262">VAWC (RA 9262 - Confidential Sealed)</option><option value="CHILD_PROTECTION">BCPC / Child Protection (Confidential)</option></select></div><div style="display:flex;flex-direction:column;gap:3px;"><label style="font-size:.69rem;font-weight:800;text-transform:uppercase;">Location of Incident *</label><input name="incident_location" placeholder="Incident Location / Purok" required style="height:36px;"></div></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:stretch;"><div style="background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:8px;"><div style="display:flex;justify-content:space-between;align-items:center;"><span style="font-size:.75rem;font-weight:900;text-transform:uppercase;">1. Complainant(s)</span><span id="blotterCompTypeBadge" style="font-size:.69rem;font-weight:800;padding:2px 8px;border-radius:999px;background:#e2e8f0;">Awaiting ICN</span></div><div style="display:grid;grid-template-columns:150px 1fr;gap:6px;"><input id="blotterCompQrInput" name="complainant_qr" readonly placeholder="201 QR or N/A" style="height:36px;background:#f1f5f9;font-weight:800;"><input id="blotterCompNameInput" name="complainant_name" readonly placeholder="Complainant Full Name *" required style="height:36px;background:#f1f5f9;font-weight:800;"></div><input id="blotterCompAddrInput" readonly placeholder="Complainant Address (Auto-populated from ICN)" style="height:36px;background:#f1f5f9;font-size:.76rem;"><div id="blotterExtraComps" style="display:flex;flex-direction:column;gap:8px;"></div></div><div style="background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:8px;"><div style="display:flex;justify-content:space-between;align-items:center;"><span style="font-size:.75rem;font-weight:900;text-transform:uppercase;">2. Respondent(s)</span><span id="blotterRespTypeBadge" style="font-size:.69rem;font-weight:800;padding:2px 8px;border-radius:999px;background:#e2e8f0;">Awaiting ICN</span></div><div style="display:grid;grid-template-columns:150px 1fr;gap:6px;"><input id="blotterRespQrInput" name="respondent_qr" readonly placeholder="201 QR or N/A" style="height:36px;background:#f1f5f9;font-weight:800;"><input id="blotterRespNameInput" name="respondent_name" readonly placeholder="Respondent Full Name *" required style="height:36px;background:#f1f5f9;font-weight:800;"></div><input id="blotterRespAddrInput" readonly placeholder="Respondent Address (Auto-populated from ICN)" style="height:36px;background:#f1f5f9;font-size:.76rem;"><div id="blotterExtraResps" style="display:flex;flex-direction:column;gap:8px;"></div></div></div><div style="grid-column:1/-1;display:flex;flex-direction:column;gap:7px;margin-top:4px;color:#1e3a8a;">
   <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;color:#1e3a8a;">
     <label for="blotterNarrativeTextarea" style="font-size:.78rem;font-weight:800;color:#1e3a8a;">Official Blotter Narrative of Facts &amp; Disposition *</label>
     <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;color:#1e3a8a;">
@@ -1118,187 +1098,31 @@ window.closeBioasDupIcnModal = function(){
   }
 
   function applyParties(comps, resps){
-    var inp = document.getElementById('blotterWalkinIcnInput');
-    var badge = document.getElementById('blotterWalkinIcnBadge');
-    var cQr = document.getElementById('blotterCompQrInput');
-    var cName = document.getElementById('blotterCompNameInput');
-    var rQr = document.getElementById('blotterRespQrInput');
-    var rName = document.getElementById('blotterRespNameInput');
-    var extraBox = document.getElementById('walkinBlotterExtra');
-
+    var inp = document.getElementById('blotterWalkinIcnInput'), badge = document.getElementById('blotterWalkinIcnBadge');
+    var cQr = document.getElementById('blotterCompQrInput'), cName = document.getElementById('blotterCompNameInput'), cAddr = document.getElementById('blotterCompAddrInput'), cBdg = document.getElementById('blotterCompTypeBadge'), cBox = document.getElementById('blotterExtraComps');
+    var rQr = document.getElementById('blotterRespQrInput'), rName = document.getElementById('blotterRespNameInput'), rAddr = document.getElementById('blotterRespAddrInput'), rBdg = document.getElementById('blotterRespTypeBadge'), rBox = document.getElementById('blotterExtraResps');
     window.blotterIcnValid = true;
     if(inp){ inp.style.borderColor = '#16a34a'; inp.style.background = '#f0fdf4'; }
     if(badge){ badge.style.color = '#15803d'; badge.textContent = 'Valid ICN Matched - Parties Auto-Populated'; }
-
-    if(cQr){ cQr.value = comps.length ? (comps[0].qr_id || 'N/A (NON-RESIDENT)') : ''; cQr.readOnly = true; }
-    if(cName){ cName.value = comps.length ? (comps[0].full_name || '') : ''; cName.readOnly = true; }
-    if(rQr){
-      rQr.value = resps.length ? (resps[0].qr_id || 'N/A (NON-RESIDENT)') : '';
-      rQr.readOnly = resps.length > 0;
-      rQr.style.background = resps.length > 0 ? '#f1f5f9' : '#fff';
+    var c0 = comps[0] || {}, r0 = resps[0] || {};
+    if(cQr) cQr.value = c0.qr_id || '';
+    if(cName) cName.value = c0.full_name || '';
+    if(cAddr) cAddr.value = c0.address || (c0.qr_id && c0.qr_id !== 'N/A (NON-RESIDENT)' ? 'Barangay Resident' : '');
+    if(cBdg) cBdg.textContent = !comps.length ? 'None' : (c0.qr_id === 'N/A (NON-RESIDENT)' ? 'Non-Citizen' : 'Existing Citizen (201)') + (comps.length > 1 ? ' +' + (comps.length - 1) : '');
+    if(rQr) rQr.value = r0.qr_id || '';
+    if(rName) rName.value = r0.full_name || '';
+    if(rAddr) rAddr.value = r0.address || (r0.qr_id && r0.qr_id !== 'N/A (NON-RESIDENT)' ? 'Barangay Resident' : '');
+    if(rBdg) rBdg.textContent = !resps.length ? 'None' : (r0.qr_id === 'N/A (NON-RESIDENT)' ? 'Non-Citizen' : 'Existing Citizen (201)') + (resps.length > 1 ? ' +' + (resps.length - 1) : '');
+    function mkCard(item, roleCode, label){
+      var isNon = (item.qr_id === 'N/A (NON-RESIDENT)');
+      var d = document.createElement('div');
+      d.style.cssText = 'border-top:1px dashed #cbd5e1;padding-top:8px;display:flex;flex-direction:column;gap:6px;';
+      d.innerHTML = '<div style="display:flex;justify-content:space-between;font-size:.71rem;font-weight:800;"><span>' + label + '</span><span>' + (isNon ? 'Non-Citizen' : 'Existing Citizen (201)') + '</span></div><input type="hidden" name="extra_party_role[]" value="' + roleCode + '"><div style="display:grid;grid-template-columns:150px 1fr;gap:6px;"><input name="extra_party_qr[]" value="' + (item.qr_id || 'N/A (NON-RESIDENT)') + '" readonly style="height:34px;background:#f8fafc;font-weight:800;"><input name="extra_party_name[]" value="' + (item.full_name || '').split("'").join('&quot;') + '" readonly style="height:34px;background:#f8fafc;font-weight:800;"></div><input value="' + (item.address || '').split("'").join('&quot;') + '" readonly style="height:34px;background:#f8fafc;font-size:.75rem;">';
+      return d;
     }
-    if(rName){
-      rName.value = resps.length ? (resps[0].full_name || '') : '';
-      rName.readOnly = resps.length > 0;
-      rName.style.background = resps.length > 0 ? '#f1f5f9' : '#fff';
-    }
-
-    if(extraBox){
-      extraBox.innerHTML = '';
-      for(var i = 1; i < comps.length; i++){
-        var crow = document.createElement('div');
-        crow.style.cssText = 'display:grid;grid-template-columns:160px 160px 1fr;gap:6px;';
-        crow.innerHTML = '<input type="hidden" name="extra_party_role[]" value="CO_COMPLAINANT"><input value="Co-Complainant" readonly style="background:#ecfdf5;font-weight:800;"><input name="extra_party_qr[]" value="' + (comps[i].qr_id || 'N/A (NON-RESIDENT)') + '" readonly style="background:#ecfdf5;"><input name="extra_party_name[]" value="' + (comps[i].full_name || '') + '" readonly style="background:#ecfdf5;">';
-        extraBox.appendChild(crow);
-      }
-      for(var j = 1; j < resps.length; j++){
-        var rrow = document.createElement('div');
-        rrow.style.cssText = 'display:grid;grid-template-columns:160px 160px 1fr;gap:6px;';
-        rrow.innerHTML = '<input type="hidden" name="extra_party_role[]" value="CO_RESPONDENT"><input value="Co-Respondent" readonly style="background:#fef3c7;font-weight:800;"><input name="extra_party_qr[]" value="' + (resps[j].qr_id || 'N/A (NON-RESIDENT)') + '" readonly style="background:#fef3c7;"><input name="extra_party_name[]" value="' + (resps[j].full_name || '') + '" readonly style="background:#fef3c7;">';
-        extraBox.appendChild(rrow);
-      }
-    }
+    if(cBox){ cBox.innerHTML = ''; for(var i = 1; i < comps.length; i++){ cBox.appendChild(mkCard(comps[i], 'CO_COMPLAINANT', 'Co-Complainant #' + (i + 1))); } }
+    if(rBox){ rBox.innerHTML = ''; for(var j = 1; j < resps.length; j++){ rBox.appendChild(mkCard(resps[j], 'CO_RESPONDENT', 'Co-Respondent #' + (j + 1))); } }
   }
-
-  function parseLocalOption(opt){
-    var rawLnk = (opt.getAttribute('data-qr') || '').trim();
-    var desc = (opt.getAttribute('data-desc') || '').trim();
-    var qrs = [], rqrs = [];
-    if(rawLnk.indexOf('C:') === 0 && rawLnk.indexOf('|R:') !== -1){
-      var parts = rawLnk.split('|R:');
-      qrs = parts[0].slice(2).split(',').map(function(x){ return x.trim().toUpperCase(); }).filter(Boolean);
-      rqrs = parts[1].split(',').map(function(x){ return x.trim().toUpperCase(); }).filter(Boolean);
-    } else {
-      qrs = rawLnk.split(',').map(function(x){ return x.trim().toUpperCase(); }).filter(Boolean);
-    }
-    var comps = [], resps = [];
-    qrs.forEach(function(q){ if(CIT_MAP[q]) comps.push({ qr_id: q, full_name: CIT_MAP[q] }); });
-    rqrs.forEach(function(q){ if(CIT_MAP[q]) resps.push({ qr_id: q, full_name: CIT_MAP[q] }); });
-
-    if(desc.indexOf('| Respondent:') !== -1){
-      var rt = desc.split('| Respondent:')[1].trim();
-      rt.split(',').forEach(function(pt){
-        var clean = pt.replace(/\s*\((?:Walk-In Unregistered|Non-Resident)\)\s*$/i, '').trim();
-        if(clean && (pt.indexOf('(Non-Resident)') !== -1 || pt.indexOf('(Walk-In Unregistered)') !== -1)){
-          resps.push({ qr_id: 'N/A (NON-RESIDENT)', full_name: clean });
-        }
-      });
-    }
-    if(!comps.length && desc.indexOf('| Citizen:') !== -1){
-      var ct = desc.split('| Citizen:')[1].split('| Respondent:')[0].trim();
-      ct.split(',').forEach(function(pt){
-        var clean = pt.replace(/\s*\((?:Walk-In Unregistered|Non-Resident)\)\s*$/i, '').trim();
-        if(clean){
-          comps.push({ qr_id: 'N/A (NON-RESIDENT)', full_name: clean });
-        }
-      });
-    }
-    return { comps: comps, resps: resps };
-  }
-
-  window.verifyBlotterWalkinIcn = function(rawVal){
-    var _chkCode = (rawVal || '').trim().toUpperCase();
-    var _inpEl = document.getElementById('blotterWalkinIcnInput');
-    var _bdgEl = document.getElementById('blotterWalkinIcnBadge');
-    var _savEl = document.getElementById('btnSaveWalkinBlotter');
-    var _gBox = document.getElementById('blotterDuplicateIcnGuardBox');
-    if(!_gBox && _inpEl && _inpEl.parentElement){
-      _gBox = document.createElement('div');
-      _gBox.id = 'blotterDuplicateIcnGuardBox';
-      _gBox.style.cssText = 'display:none;margin-top:4px;padding:7px 9px;background:#fef2f2;border:1.5px solid #dc2626;border-radius:8px;color:#991b1b !important;font-size:.73rem;font-weight:800;line-height:1.4;';
-      _inpEl.parentElement.appendChild(_gBox);
-    }
-    if(_chkCode && typeof LOGGED_ICN_MAP !== 'undefined' && LOGGED_ICN_MAP[_chkCode]){
-      var ex = LOGGED_ICN_MAP[_chkCode];
-      window.blotterIcnValid = false;
-      if(_inpEl){ _inpEl.style.borderColor = '#dc2626'; _inpEl.style.background = '#fef2f2'; }
-      if(_bdgEl){ _bdgEl.style.color = '#dc2626'; _bdgEl.textContent = 'BLOCKED: Already Logged (' + ex.case_number + ')'; }
-      if(_gBox){
-        _gBox.style.display = 'block';
-        _gBox.textContent = 'GUARD BLOCKED: ICN ' + _chkCode + ' was already blottered (' + ex.case_number + ' - ' + ex.stage + ') and moved to the next tier. Re-logging or reworking is disabled.';
-      }
-      if(_savEl){ _savEl.disabled = true; _savEl.style.opacity = '0.5'; _savEl.style.cursor = 'not-allowed'; }
-      ['blotterCompQrInput','blotterCompNameInput','blotterRespQrInput','blotterRespNameInput'].forEach(function(id){
-        var el = document.getElementById(id); if(el) el.value = '';
-      });
-      var eb = document.getElementById('walkinBlotterExtra'); if(eb) eb.innerHTML = '';
-      if(window._lastAlertedDupIcn !== _chkCode){
-        window._lastAlertedDupIcn = _chkCode;
-        alert('CONFLICT GUARD: Walk-In ICN ' + _chkCode + ' has already been logged as Blotter Case ' + ex.case_number + ' (' + ex.stage + ') and moved to the next tier.\n\nYou cannot re-log or rework this ICN here.');
-      }
-      return;
-    }
-    clearTimeout(timer);
-    var inp = document.getElementById('blotterWalkinIcnInput');
-    var badge = document.getElementById('blotterWalkinIcnBadge');
-    var cQr = document.getElementById('blotterCompQrInput');
-    var cName = document.getElementById('blotterCompNameInput');
-    var rQr = document.getElementById('blotterRespQrInput');
-    var rName = document.getElementById('blotterRespNameInput');
-    var extraBox = document.getElementById('walkinBlotterExtra');
-    if(!inp || !badge) return;
-
-    var code = (rawVal || '').trim().toUpperCase();
-    if(!code){
-      window.blotterIcnValid = false;
-      inp.style.borderColor = '#cbd5e1';
-      inp.style.background = '#fff';
-      badge.style.color = '#64748b';
-      badge.textContent = 'Select or paste an active Walk-In Blotter ICN';
-      if(cQr) cQr.value = '';
-      if(cName) cName.value = '';
-      if(rQr) rQr.value = '';
-      if(rName) rName.value = '';
-      if(extraBox) extraBox.innerHTML = '';
-      return;
-    }
-
-    // Guard: Block re-logging an ICN that already has a Blotter Case / moved to next tier
-    var saveBtn = document.getElementById('btnSaveWalkinBlotter');
-    var guardBox = document.getElementById('blotterDuplicateIcnGuardBox');
-    if(!guardBox && inp && inp.parentElement){
-      guardBox = document.createElement('div');
-      guardBox.id = 'blotterDuplicateIcnGuardBox';
-      guardBox.style.cssText = 'display:none;margin-top:4px;padding:7px 9px;background:#fef2f2;border:1.5px solid #dc2626;border-radius:8px;color:#991b1b !important;font-size:.73rem;font-weight:800;line-height:1.4;';
-      inp.parentElement.appendChild(guardBox);
-    }
-    if(LOGGED_ICN_MAP && LOGGED_ICN_MAP[code]){
-      var existing = LOGGED_ICN_MAP[code];
-      window.blotterIcnValid = false;
-      inp.style.borderColor = '#dc2626';
-      inp.style.background = '#fef2f2';
-      badge.style.color = '#dc2626';
-      badge.textContent = 'BLOCKED: Already Logged (' + existing.case_number + ')';
-      if(guardBox){
-        guardBox.style.display = 'block';
-        guardBox.textContent = 'GUARD BLOCKED: ICN ' + code + ' was already blottered (' + existing.case_number + ' - ' + existing.stage + ') and moved to the next tier. Re-logging or reworking is disabled to prevent duplicate records.';
-      }
-      if(saveBtn){
-        saveBtn.disabled = true;
-        saveBtn.style.opacity = '0.5';
-        saveBtn.style.cursor = 'not-allowed';
-      }
-      if(cQr) cQr.value = '';
-      if(cName) cName.value = '';
-      if(rQr) rQr.value = '';
-      if(rName) rName.value = '';
-      if(extraBox) extraBox.innerHTML = '';
-      if(window._lastAlertedDupIcn !== code){
-        window._lastAlertedDupIcn = code;
-        alert('CONFLICT GUARD: Walk-In ICN ' + code + ' has already been logged as Blotter Case ' + existing.case_number + ' (' + existing.stage + ') and moved to the next tier.
-
-You cannot re-log or rework this ICN here.');
-      }
-      return;
-    } else {
-      window._lastAlertedDupIcn = '';
-      if(guardBox) guardBox.style.display = 'none';
-      if(saveBtn){
-        saveBtn.disabled = false;
-        saveBtn.style.opacity = '1';
-        saveBtn.style.cursor = 'pointer';
-      }
-    }
 
     // 1. Instant local match from #dlOpenBlotterIcns (0ms, zero network dependency)
     var dl = document.getElementById('dlOpenBlotterIcns');
