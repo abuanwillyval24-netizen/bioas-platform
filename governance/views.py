@@ -2643,6 +2643,7 @@ def update_staff_avatar(request):
 def api_icn_201_lookup(request):
     """Zero-leak 201 search: strictly blocked unless requesting staff holds an OPEN locked ICN."""
     from .models import WalkInIncidentTicket, BarangayStaffProfile, BarangayTenant
+    from audit_analytics.models import SystemAuditLog
     from citizens.models import CitizenProfile
     sp = BarangayStaffProfile.objects.filter(user=request.user, is_active=True).first()
     active_barangay = sp.barangay if sp else (BarangayTenant.objects.first() if request.user.is_superuser else None)
