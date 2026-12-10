@@ -631,7 +631,7 @@ function openKpLastChanceModal(btn){
     </div>
   </div>
   <div id="blotterNarrativeEditor" contenteditable="true" oninput="syncBlotterNarrativeFromEditor()" onclick="selectBlotterBracketToken(event)" style="width:100%;min-height:225px;padding:13px 15px;border:1.5px solid #93c5fd;border-radius:10px;background:#fff;color:#1e3a8a;font-family:inherit;font-size:.84rem;line-height:1.6;white-space:pre-wrap;overflow-y:auto;box-sizing:border-box;outline:none;"></div>
-  <textarea id="blotterNarrativeTextarea" name="narrative_summary" required style="display:none;"></textarea>
+  <textarea id="blotterNarrativeTextarea" name="narrative_summary" style="display:none;"></textarea>
               </div>
               <div style="grid-column:1/-1;display:flex;flex-direction:column;gap:8px;margin-top:4px;color:#1e3a8a;">
   <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
@@ -878,12 +878,53 @@ document.addEventListener('DOMContentLoaded', function(){
   var f = document.getElementById('walkinBlotterIntakeForm');
   if(f){
     window.resetWalkinBlotterIntakeForm();
-    f.addEventListener('submit', function(){
-      setTimeout(function(){
-        if(window.blotterIcnValid !== false){
-          window.resetWalkinBlotterIntakeForm();
+    f.addEventListener('submit', async function(ev){
+      ev.preventDefault();
+      syncBlotterNarrativeFromEditor();
+      var icnVal = (document.getElementById('blotterWalkinIcnInput')?.value || '').trim();
+      var compVal = (document.getElementById('blotterCompNameInput')?.value || '').trim();
+      var respVal = (document.getElementById('blotterRespNameInput')?.value || '').trim();
+      var narrVal = (document.getElementById('blotterNarrativeTextarea')?.value || '').trim();
+      if(!icnVal || window.blotterIcnValid === false){
+        alert('Please enter or select a valid Walk-In Blotter ICN before saving.');
+        document.getElementById('blotterWalkinIcnInput')?.focus();
+        return;
+      }
+      if(!compVal || !respVal){
+        alert('Complainant and Respondent details are required from the ICN before saving.');
+        return;
+      }
+      if(!narrVal){
+        alert('Please enter or click Auto-Draft Narrative from ICN before saving the Blotter case.');
+        document.getElementById('blotterNarrativeEditor')?.focus();
+        return;
+      }
+      var btn = document.getElementById('btnSaveWalkinBlotter');
+      if(btn){ btn.disabled = true; btn.style.opacity = '.65'; btn.textContent = 'Saving & Routing...'; }
+      showBlotterProgress('Validating Walk-In Blotter & ICN ' + icnVal + '...', 30);
+      try {
+        var fd = new FormData(f);
+        (window._blotterAttachedFiles || []).forEach(function(fl){ fd.append('evidence_files', fl); });
+        showBlotterProgress('Logging Formal Blotter & Routing to 04A KP Mediation...', 70);
+        var resp = await fetch(window.location.href, { method: 'POST', body: fd, credentials: 'same-origin' });
+        if(!resp.ok) throw new Error('Server returned HTTP ' + resp.status);
+        showBlotterProgress('Blotter Case Saved & Routed to 04A!', 100);
+        hideBlotterProgress(500);
+        var ackMsg = document.getElementById('blotterSaveAckMsg');
+        if(ackMsg){
+          ackMsg.innerHTML = 'Walk-In ICN <strong>' + icnVal + '</strong> (<strong>' + compVal + '</strong> vs. <strong>' + respVal + '</strong>) has been formally logged into the Barangay Blotter and routed to <strong>04A KP Case &amp; Mediation Vault</strong>.';
         }
-      }, 150);
+        var ackModal = document.getElementById('blotterSaveAckModal');
+        if(ackModal){
+          document.body.appendChild(ackModal);
+          ackModal.style.display = 'flex';
+        }
+      } catch(err){
+        hideBlotterProgress(200);
+        alert('Unable to save Walk-In Blotter case: ' + (err.message || err));
+      } finally {
+        if(btn){ btn.disabled = false; btn.style.opacity = '1'; btn.textContent = 'Save Walk-In Case & Route'; }
+      }
     });
   }
 });
@@ -1101,6 +1142,8 @@ window.closeBioasDupIcnModal = function(){
   }
 
   function applyParties(comps, resps){
+    function dedupList(arr){ var seen = {}, out = []; (arr || []).forEach(function(it){ var k = ((it.qr_id || '') + '|' + (it.full_name || '')).toUpperCase().trim(); if(k && !seen[k]){ seen[k] = true; out.push(it); } }); return out; }
+    comps = dedupList(comps); resps = dedupList(resps);
     var inp = document.getElementById('blotterWalkinIcnInput'), badge = document.getElementById('blotterWalkinIcnBadge');
     var cQr = document.getElementById('blotterCompQrInput'), cName = document.getElementById('blotterCompNameInput'), cAddr = document.getElementById('blotterCompAddrInput'), cBdg = document.getElementById('blotterCompTypeBadge'), cBox = document.getElementById('blotterExtraComps');
     var rQr = document.getElementById('blotterRespQrInput'), rName = document.getElementById('blotterRespNameInput'), rAddr = document.getElementById('blotterRespAddrInput'), rBdg = document.getElementById('blotterRespTypeBadge'), rBox = document.getElementById('blotterExtraResps');
