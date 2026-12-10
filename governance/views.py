@@ -2700,11 +2700,12 @@ def api_icn_verify(request):
     import re
     from .models import WalkInIncidentTicket, BarangayStaffProfile, BarangayTenant
     from citizens.models import CitizenProfile
+    from django.http import JsonResponse
 
     if not getattr(request.user, "is_authenticated", False):
         return JsonResponse({"valid": False, "error": "Session expired. Please refresh page."}, status=401)
 
-    sp = BarangayStaffProfile.objects.filter(user=request.user, is_active=True).select_related("barangay").first()
+    sp = BarangayStaffProfile.objects.filter(user=request.user, is_term_active=True).select_related("barangay").first()
     code = request.GET.get("icn", "").strip().upper()
     if not code:
         return JsonResponse({"valid": False, "error": "Enter or link a Walk-In Blotter ICN."})

@@ -813,7 +813,8 @@ function autoPopulateWalkinFromIcn(forceOverwrite){
   }
   var checkDupCode = (icnEl?.value || '').trim().toUpperCase();
   if(window.blotterIcnValid === false && checkDupCode){
-    alert('CONFLICT GUARD: ICN ' + checkDupCode + ' is already blottered and moved to the next tier. Cannot auto-draft or rework.');
+    var bdgMsg = (document.getElementById('blotterWalkinIcnBadge')?.textContent || '').trim();
+    alert('Cannot auto-draft narrative: ' + (bdgMsg || 'Please wait for ICN ' + checkDupCode + ' to verify first.'));
     return;
   }
   var curIcn = (icnEl?.value || '').trim().toUpperCase();
@@ -829,8 +830,10 @@ function autoPopulateWalkinFromIcn(forceOverwrite){
   var now = new Date();
   var repDate = now.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
   var repTime = now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
-  var comp = (compEl?.value || '').trim() || '[Buong Pangalan ng Nagrereklamo]';
-  var resp = (respEl?.value || '').trim() || '[Buong Pangalan ng Inirereklamo]';
+  var allC = [compEl?.value].concat(Array.from(document.querySelectorAll('#blotterExtraComps input[name="extra_party_name[]"]')).map(function(x){return x.value;})).map(function(x){return (x||'').trim();}).filter(Boolean);
+  var allR = [respEl?.value].concat(Array.from(document.querySelectorAll('#blotterExtraResps input[name="extra_party_name[]"]')).map(function(x){return x.value;})).map(function(x){return (x||'').trim();}).filter(Boolean);
+  var comp = allC.length ? allC.join(', ') : '[Buong Pangalan ng Nagrereklamo]';
+  var resp = allR.length ? allR.join(', ') : '[Buong Pangalan ng Inirereklamo]';
   var incDt = (f.querySelector('input[name="incident_date"]')?.value || '').trim() || '[Petsa ng Insidente]';
   var loc = (f.querySelector('input[name="incident_location"]')?.value || '').trim() || '[Lugar ng Pinangyarihan / Purok / Landmark]';
   var icn = (icnEl?.value || '').trim() || '[Walk-In ICN]';
