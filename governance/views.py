@@ -860,9 +860,9 @@ def command_dashboard(request):
                     party_labels = [f"{cit_map[q].full_name} ({q})" for q in ordered_qrs]
                     if unreg_name:
                         party_labels.append(f"{unreg_name} (Walk-In Unregistered)")
-                    resp_cit_obj = CitizenProfile.objects.filter(barangay=active_barangay, citizen_qr_id=resp_qr_in, is_archived=False).first() if resp_qr_in else None
+                    resp_qrs = [x.strip().upper() for x in resp_qr_in.split(',') if x.strip()]; resp_cits = list(CitizenProfile.objects.filter(barangay=active_barangay, citizen_qr_id__in=resp_qrs, is_archived=False)); resp_cit_obj = resp_cits[0] if resp_cits else None
                     resp_label = f"{resp_cit_obj.full_name} ({resp_cit_obj.citizen_qr_id})" if resp_cit_obj else (f"{unreg_resp} (Non-Resident)" if unreg_resp else "")
-                    tkt.linked_citizen_qr = (f"C:{','.join(ordered_qrs)}|R:{resp_cit_obj.citizen_qr_id if resp_cit_obj else ''}" if resp_label else ", ".join(ordered_qrs))[:240]
+                    tkt.linked_citizen_qr = (f"C:{','.join(ordered_qrs)}|R:{','.join(c.citizen_qr_id for c in resp_cits)}" if resp_label else ", ".join(ordered_qrs))[:240]
                     tkt.description = (f"{tkt.description} | Citizen: {', '.join(party_labels)}" + (f" | Respondent: {resp_label}" if resp_label else ""))[:500]
                     tkt.save(update_fields=["linked_citizen_qr", "description"])
                     request.session.pop("locked_new_icn_id", None)
@@ -2677,7 +2677,7 @@ def api_icn_201_lookup(request):
 
     return JsonResponse({
         "results": [
-            {"qr_id": c.citizen_qr_id, "full_name": c.full_name, "purok": getattr(c, "purok", "") or ""}
+            {"qr_id": c.citizen_qr_id, "full_name": c.full_name, "purok": getattr(c, "purok", "") or "", "address": ", ".join(x for x in [getattr(c, "address_line", ""), getattr(c, "purok", "")] if x)}
             for c in matches
         ]
     })
