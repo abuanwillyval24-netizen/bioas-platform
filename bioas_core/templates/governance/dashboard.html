@@ -830,20 +830,17 @@ function autoPopulateWalkinFromIcn(forceOverwrite){
   var now = new Date();
   var repDate = now.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
   var repTime = now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
-  var allC = [compEl?.value].concat(Array.from(document.querySelectorAll('#blotterExtraComps input[name="extra_party_name[]"]')).map(function(x){return x.value;})).map(function(x){return (x||'').trim();}).filter(Boolean);
-  var allR = [respEl?.value].concat(Array.from(document.querySelectorAll('#blotterExtraResps input[name="extra_party_name[]"]')).map(function(x){return x.value;})).map(function(x){return (x||'').trim();}).filter(Boolean);
-  var comp = allC.length ? allC.join(', ') : '[Buong Pangalan ng Nagrereklamo]';
-  var resp = allR.length ? allR.join(', ') : '[Buong Pangalan ng Inirereklamo]';
-  var incDt = (f.querySelector('input[name="incident_date"]')?.value || '').trim() || '[Petsa ng Insidente]';
-  var loc = (f.querySelector('input[name="incident_location"]')?.value || '').trim() || '[Lugar ng Pinangyarihan / Purok / Landmark]';
-  var icn = (icnEl?.value || '').trim() || '[Walk-In ICN]';
-  var subj = rawDesc ? rawDesc.split('| Citizen:')[0].split('| Respondent:')[0].trim() : '';
-  var detalye = subj
-    ? ('Paksa sa ICN: ' + subj + '. [Ilahad ang maikli at malinaw na detalye ng nangyari sa pagitan ng Nagrereklamo at Inirereklamo].')
-    : '[Ilahad ang maikli at malinaw na detalye ng nangyari sa pagitan ng Nagrereklamo at Inirereklamo—hal., pagtatalo, bahagyang banggaan ng sasakyan, o usapin sa ari-arian].';
-  var tpl = "SALAYSAY NG MGA PANGYAYARI (WALK-IN INTAKE RECORD):" + NL
-    + "Noong " + repDate + " bandang " + repTime + ", personal na dumulog sa Barangay Front Desk ang Nagrereklamo na si " + comp + ", nasa hustong gulang at residente ng [Tirahan / Purok ng Nagrereklamo], upang pormal na iulat ang isang insidente sa ilalim ng Walk-In Incident / Blotter (ICN) laban sa Inirereklamo na si " + resp + ", na residente ng [Tirahan / Purok ng Inirereklamo]." + NL
-    + "Ayon sa paunang salaysay ng Nagrereklamo, naganap ang insidente noong " + incDt + " bandang [Oras ng Insidente] sa " + loc + ". " + detalye + NL
+  function collectPartyProfiles(side){var out=[],isC=(side==='comp');var nm0=(document.getElementById(isC?'blotterCompNameInput':'blotterRespNameInput')?.value||'').trim(),ad0=(document.getElementById(isC?'blotterCompAddrInput':'blotterRespAddrInput')?.value||'').trim(),ag0=(document.getElementById(isC?'blotterCompAge':'blotterRespAge')?.value||'').trim(),sx0=(document.getElementById(isC?'blotterCompSex':'blotterRespSex')?.value||'').trim(),cv0=(document.getElementById(isC?'blotterCompCivil':'blotterRespCivil')?.value||'').trim(),ph0=(document.getElementById(isC?'blotterCompPhone':'blotterRespPhone')?.value||'').trim();if(nm0)out.push({name:nm0,addr:ad0,age:ag0,sex:sx0,civ:cv0,phone:ph0});var box=document.getElementById(isC?'blotterExtraComps':'blotterExtraResps');if(box){Array.from(box.children).forEach(function(card){var nm=(card.querySelector('input[name="extra_party_name[]"]')?.value||'').trim(),ad=(card.querySelector('input[readonly]:last-of-type')?.value||'').trim(),ag=(card.querySelector('.bm-age')?.value||'').trim(),sx=(card.querySelector('.bm-sex')?.value||'').trim(),cv=(card.querySelector('.bm-civ')?.value||'').trim(),ph=(card.querySelector('.bm-ph')?.value||'').trim();if(nm)out.push({name:nm,addr:ad,age:ag,sex:sx,civ:cv,phone:ph});});}return out;}
+  function formatPartyClause(list,fb){if(!list.length)return fb;return list.map(function(pt){var b=[];if(pt.age)b.push(pt.age+' taong gulang');if(pt.sex)b.push(pt.sex);if(pt.civ)b.push(pt.civ);if(pt.phone)b.push('Tel: '+pt.phone);if(pt.addr)b.push('residente ng '+pt.addr);return b.length?(pt.name+' ('+b.join(', ')+')'):pt.name;}).join('; ');}
+  var cProfiles=collectPartyProfiles('comp'),rProfiles=collectPartyProfiles('resp');
+  var comp=formatPartyClause(cProfiles,'[Buong Pangalan ng Nagrereklamo], residente ng [Tirahan / Purok ng Nagrereklamo]');
+  var resp=formatPartyClause(rProfiles,'[Buong Pangalan ng Inirereklamo], residente ng [Tirahan / Purok ng Inirereklamo]');
+  var incDt=(f.querySelector('input[name="incident_date"]')?.value||'').trim()||'[Petsa ng Insidente]';
+  var loc=(f.querySelector('input[name="incident_location"]')?.value||'').trim()||'[Lugar ng Pinangyarihan / Purok / Landmark]';
+  var icn=(icnEl?.value||'').trim()||'[Walk-In ICN]';
+  var subj=rawDesc?rawDesc.split('| Citizen:')[0].split('| Respondent:')[0].trim():'';
+  var detalye=subj?('Paksa sa ICN: '+subj+'. [Ilahad ang maikli at malinaw na detalye ng nangyari sa pagitan ng Nagrereklamo at Inirereklamo].'):'[Ilahad ang maikli at malinaw na detalye ng nangyari sa pagitan ng Nagrereklamo at Inirereklamo—hal., pagtatalo, bahagyang banggaan ng sasakyan, o usapin sa ari-arian].';
+  var tpl="SALAYSAY NG MGA PANGYAYARI (WALK-IN INTAKE RECORD):"+NL+"Noong "+repDate+" bandang "+repTime+", personal na dumulog sa Barangay Front Desk ang Nagrereklamo na si "+comp+", upang pormal na iulat ang isang insidente sa ilalim ng Walk-In Incident / Blotter (ICN) laban sa Inirereklamo na si "+resp+"."+NL+"Ayon sa paunang salaysay ng Nagrereklamo, naganap ang insidente noong " + incDt + " bandang [Oras ng Insidente] sa " + loc + ". " + detalye + NL
     + "- Pinsala / Sugat na Natamo: [Tukuyin ang pinsala sa ari-arian, pisikal na sugat, o ilagay ang \"Walang naiulat\"]." + NL
     + "- Hiling / Aksyong Nais Makamit: [Tukuyin ang areglo, bayad-pinsala, paghaharap sa Lupon, o ilagay ang \"Para sa opisyal na dokumentasyon at rekord lamang\"]." + NL + NL
     + "DISPOSISYON NG FRONT-DESK INTAKE:" + NL
