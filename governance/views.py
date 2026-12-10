@@ -853,6 +853,8 @@ def command_dashboard(request):
                 unreg_resp = request.POST.get("unregistered_respondent", "").strip()
                 if not dedup_qrs and not unreg_name:
                     action_error = "Mandatory: Tag at least one verified 201 File OR enter the walk-in citizen's full name before exiting."
+                elif set(dedup_qrs) & set([x.strip().upper() for x in resp_qr_in.split(',') if x.strip()]):
+                    action_error = "Invalid Tagging: The same citizen cannot be both Complainant and Respondent."
                 else:
                     valid_cits = list(CitizenProfile.objects.filter(barangay=active_barangay, citizen_qr_id__in=dedup_qrs, is_archived=False))
                     cit_map = {c.citizen_qr_id: c for c in valid_cits}
