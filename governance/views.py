@@ -2642,10 +2642,10 @@ def update_staff_avatar(request):
 @login_required
 def api_icn_201_lookup(request):
     """Zero-leak 201 search: strictly blocked unless requesting staff holds an OPEN locked ICN."""
-    from .models import WalkInIncidentTicket, BarangayStaffProfile, Barangay
+    from .models import WalkInIncidentTicket, BarangayStaffProfile, BarangayTenant
     from citizens.models import CitizenProfile
     sp = BarangayStaffProfile.objects.filter(user=request.user, is_active=True).first()
-    active_barangay = sp.barangay if sp else (Barangay.objects.first() if request.user.is_superuser else None)
+    active_barangay = sp.barangay if sp else (BarangayTenant.objects.first() if request.user.is_superuser else None)
     actor_name = (sp.full_name if sp else (request.user.get_full_name() or request.user.username)).strip()
 
     if not active_barangay:
@@ -2662,9 +2662,10 @@ def api_icn_201_lookup(request):
     if len(q) < 2:
         return JsonResponse({"results": []})
 
-    matches = list(CitizenProfile.objects.filter(
-        barangay=active_barangay, is_archived=False, status__in=["ACTIVE_RESIDENT", "APPROVED"]
-    ).filter(Q(citizen_qr_id__icontains=q) | Q(full_name__icontains=q))[:10])
+    qs_201 = CitizenProfile.objects.filter(barangay=active_barangay, is_archived=False, status__in=["ACTIVE_RESIDENT", "APPROVED"])
+    for tok in q.split():
+        qs_201 = qs_201.filter(Q(citizen_qr_id__icontains=tok) | Q(last_name__icontains=tok) | Q(first_name__icontains=tok) | Q(middle_name__icontains=tok) | Q(alias_nickname__icontains=tok) | Q(philsys_id__icontains=tok))
+    matches = list(qs_201.order_by("last_name", "first_name")[:10])
 
     SystemAuditLog.objects.create(
         barangay=active_barangay,
