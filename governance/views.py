@@ -2741,6 +2741,68 @@ def api_icn_verify(request):
     respondents = [{"qr_id": x, "full_name": cit_map[x].full_name, "address": ", ".join(v for v in [cit_map[x].address_line, cit_map[x].purok] if v) or "Barangay Resident"} for x in rqrs if x in cit_map]
 
     desc = tkt.description or ""
+    def _split_entries(seg):
+        items, buf, depth = [], [], 0
+        for ch in seg:
+            if ch == "[": depth += 1
+            elif ch == "]" and depth > 0: depth -= 1
+            if ch == "," and depth == 0:
+                items.append("".join(buf).strip()); buf = []
+            else:
+                buf.append(ch)
+        if buf: items.append("".join(buf).strip())
+        return [x for x in items if x]
+
+    for chunk in desc.split("|"):
+        chunk = chunk.strip()
+        for pfx, target in [("Respondent:", respondents), ("Citizen:", complainants)]:
+            if chunk.startswith(pfx):
+                for pt in _split_entries(chunk[len(pfx):]):
+                    if "(Non-Resident)" in pt or "(Walk-In Unregistered)" in pt:
+                        raw_n = pt.rsplit("(", 1)[0].strip()
+                        nm = raw_n.split("[")[0].strip()
+                        ad = raw_n.split("[")[1].rstrip("]").strip() if "[" in raw_n else "Non-Resident"
+                        if nm and not any(x["full_name"] == nm and x["qr_id"] == "N/A (NON-RESIDENT)" for x in target):
+                            target.append({"qr_id": "N/A (NON-RESIDENT)", "full_name": nm, "address": ad})
+
+    return JsonResponse({"valid": False, "error": "Session expired. Please refresh page."}, status=401)
+
+    sp = BarangayStaffProfile.objects.filter(user=request.user, is_term_active=True).select_related("barangay").first()
+    code = request.GET.get("icn", "").strip().upper()
+    if not code:
+        return JsonResponse({"valid": False, "error": "Enter or link a Walk-In Blotter ICN."})
+
+    qs = WalkInIncidentTicket.objects.select_related("barangay").filter(icn_code=code, status="OPEN")
+    if sp and sp.barangay_id and not request.user.is_superuser:
+        qs = qs.filter(barangay_id=sp.barangay_id)
+    elif not request.user.is_superuser and not sp:
+        return JsonResponse({"valid": False, "error": "No active Barangay tenant."}, status=403)
+
+    tkt = qs.first()
+    if not tkt:
+        return JsonResponse({"valid": False, "error": f"ICN '{code}' not found or already closed/used."})
+    if tkt.category != "WALKIN_BLOTTER":
+        return JsonResponse({"valid": False, "error": f"ICN '{code}' is for {tkt.category}, not Walk-In Blotter."})
+
+    active_barangay = tkt.barangay
+    raw_lnk = (tkt.linked_citizen_qr or "").strip()
+    if raw_lnk.startswith("C:") and "|R:" in raw_lnk:
+        cp, rp = raw_lnk.split("|R:", 1)
+        qrs = [x.strip().upper() for x in cp[2:].split(",") if x.strip()]
+        rqrs = [x.strip().upper() for x in rp.split(",") if x.strip()]
+    else:
+        qrs = [x.strip().upper() for x in raw_lnk.split(",") if x.strip()]
+        rqrs = []
+
+    cit_map = {
+        c.citizen_qr_id: c for c in CitizenProfile.objects.filter(
+            barangay=active_barangay, citizen_qr_id__in=(qrs + rqrs), is_archived=False
+        )
+    }
+    complainants = [{"qr_id": q, "full_name": cit_map[q].full_name, "address": ", ".join(v for v in [cit_map[q].address_line, cit_map[q].purok] if v) or "Barangay Resident"} for q in qrs if q in cit_map]
+    respondents = [{"qr_id": x, "full_name": cit_map[x].full_name, "address": ", ".join(v for v in [cit_map[x].address_line, cit_map[x].purok] if v) or "Barangay Resident"} for x in rqrs if x in cit_map]
+
+    desc = tkt.description or ""
     if "| Respondent:" in desc:
         rt = desc.split("| Respondent:", 1)[1].strip()
         for pt in rt.split(","):
