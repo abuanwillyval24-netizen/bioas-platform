@@ -2656,17 +2656,19 @@ def api_icn_201_lookup(request):
         barangay=active_barangay, id=locked_id, status="OPEN", created_by_name=actor_name
     ).first() if locked_id else None
     if not active_icn:
-        active_icn = WalkInIncidentTicket.objects.filter(
-            barangay=active_barangay, status="OPEN", linked_citizen_qr=""
-        ).order_by("-id").first()
+        qs_icn = WalkInIncidentTicket.objects.filter(status="OPEN", linked_citizen_qr="")
+        if not request.user.is_superuser:
+            qs_icn = qs_icn.filter(barangay=active_barangay)
+        active_icn = qs_icn.order_by("-id").first()
     if not active_icn:
         return JsonResponse({"error": "Generate an ICN first to unlock 201 File lookup."}, status=403)
+    target_brgy = active_icn.barangay or active_barangay
 
     q = request.GET.get("q", "").strip()
     if len(q) < 2:
         return JsonResponse({"results": []})
 
-    qs_201 = CitizenProfile.objects.filter(barangay=active_barangay, is_archived=False, status__in=["ACTIVE_RESIDENT", "APPROVED", "PENDING_PORTAL", "PENDING_APPROVAL"])
+    qs_201 = CitizenProfile.objects.filter(barangay=target_brgy, is_archived=False, status__in=["ACTIVE_RESIDENT", "APPROVED", "PENDING_PORTAL", "PENDING_APPROVAL"])
     for tok in q.split():
         qs_201 = qs_201.filter(Q(citizen_qr_id__icontains=tok) | Q(last_name__icontains=tok) | Q(first_name__icontains=tok) | Q(middle_name__icontains=tok) | Q(alias_nickname__icontains=tok) | Q(philsys_id__icontains=tok))
     matches = list(qs_201.order_by("last_name", "first_name")[:10])
