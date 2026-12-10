@@ -1128,18 +1128,57 @@ window.closeBioasDupIcnModal = function(){
   }
 
   var _icnVerifyTimer = null;
+  function parseLocalBlotterOpt(opt){
+    var desc = (opt.getAttribute('data-desc') || ''), qrRaw = (opt.getAttribute('data-qr') || '').trim();
+    var comps = [], resps = [];
+    function splitParts(seg){
+      var out = [], buf = '', d = 0;
+      for(var k = 0; k < seg.length; k++){
+        var ch = seg[k];
+        if(ch === '[') d++; else if(ch === ']' && d > 0) d--;
+        if(ch === ',' && d === 0){ if(buf.trim()) out.push(buf.trim()); buf = ''; } else { buf += ch; }
+      }
+      if(buf.trim()) out.push(buf.trim());
+      return out;
+    }
+    desc.split('|').forEach(function(chunk){
+      chunk = chunk.trim();
+      var isR = chunk.indexOf('Respondent:') === 0, isC = chunk.indexOf('Citizen:') === 0;
+      if(!isR && !isC) return;
+      var body = chunk.slice(isR ? 11 : 8).trim();
+      splitParts(body).forEach(function(pt){
+        var mQr = pt.match(/\(([A-Z0-9-]+)\)\s*$/);
+        var isNon = /\((?:Walk-In Unregistered|Non-Resident)\)\s*$/i.test(pt);
+        var clean = pt.replace(/\s*\([^)]+\)\s*$/, '').trim();
+        var nm = clean.split('[')[0].trim();
+        var ad = clean.indexOf('[') !== -1 ? clean.split('[')[1].replace(/\]$/, '').trim() : (isNon ? 'Non-Resident' : 'Barangay Resident');
+        var qr = isNon ? 'N/A (NON-RESIDENT)' : (mQr ? mQr[1] : 'N/A (NON-RESIDENT)');
+        if(nm) (isR ? resps : comps).push({ qr_id: qr, full_name: nm, address: ad });
+      });
+    });
+    return { comps: comps, resps: resps };
+  }
+
+  var _icnVerifyTimer = null;
   window.verifyBlotterWalkinIcn = function(raw){
     var inp = document.getElementById('blotterWalkinIcnInput'), badge = document.getElementById('blotterWalkinIcnBadge');
     var cQr = document.getElementById('blotterCompQrInput'), cName = document.getElementById('blotterCompNameInput'), cAddr = document.getElementById('blotterCompAddrInput'), cBdg = document.getElementById('blotterCompTypeBadge'), cBox = document.getElementById('blotterExtraComps');
     var rQr = document.getElementById('blotterRespQrInput'), rName = document.getElementById('blotterRespNameInput'), rAddr = document.getElementById('blotterRespAddrInput'), rBdg = document.getElementById('blotterRespTypeBadge'), rBox = document.getElementById('blotterExtraResps');
     var code = (raw || '').trim().toUpperCase();
     if(_icnVerifyTimer) clearTimeout(_icnVerifyTimer);
-    if(!code){
+    function resetFields(msg, isErr){
       window.blotterIcnValid = false;
-      if(inp){ inp.style.borderColor = ''; inp.style.background = ''; }
-      if(badge){ badge.style.color = '#64748b'; badge.textContent = 'Enter or link valid ICN'; }
+      if(inp){ inp.style.borderColor = isErr ? '#dc2626' : ''; inp.style.background = isErr ? '#fef2f2' : ''; }
+      if(badge){ badge.style.color = isErr ? '#dc2626' : '#64748b'; badge.textContent = msg; }
       if(cQr) cQr.value = ''; if(cName) cName.value = ''; if(cAddr) cAddr.value = ''; if(cBdg) cBdg.textContent = 'Awaiting ICN'; if(cBox) cBox.innerHTML = '';
       if(rQr) rQr.value = ''; if(rName) rName.value = ''; if(rAddr) rAddr.value = ''; if(rBdg) rBdg.textContent = 'Awaiting ICN'; if(rBox) rBox.innerHTML = '';
+    }
+    if(!code){ resetFields('Enter or link valid ICN', false); return; }
+    var localOpt = null;
+    var dl = document.getElementById('dlOpenBlotterIcns');
+    if(dl){ Array.from(dl.querySelectorAll('option')).forEach(function(o){ if((o.value || '').trim().toUpperCase() === code) localOpt = o; }); }
+    if(localOpt && (localOpt.textContent || '').indexOf('ALREADY BLOTTERED') !== -1){
+      resetFields('ICN ' + code + ' is already blottered and locked.', true);
       return;
     }
     if(badge){ badge.style.color = '#1d4ed8'; badge.textContent = 'Verifying ICN...'; }
@@ -1147,21 +1186,26 @@ window.closeBioasDupIcnModal = function(){
       fetch('/api/icn-verify/?icn=' + encodeURIComponent(code), { credentials: 'same-origin' })
         .then(function(r){ return r.json(); })
         .then(function(data){
-          if(!data.valid){
-            window.blotterIcnValid = false;
-            if(inp){ inp.style.borderColor = '#dc2626'; inp.style.background = '#fef2f2'; }
-            if(badge){ badge.style.color = '#dc2626'; badge.textContent = data.error || 'Invalid or Closed ICN'; }
-            if(cQr) cQr.value = ''; if(cName) cName.value = ''; if(cAddr) cAddr.value = ''; if(cBdg) cBdg.textContent = 'Awaiting ICN'; if(cBox) cBox.innerHTML = '';
-            if(rQr) rQr.value = ''; if(rName) rName.value = ''; if(rAddr) rAddr.value = ''; if(rBdg) rBdg.textContent = 'Awaiting ICN'; if(rBox) rBox.innerHTML = '';
+          if(data && data.valid){
+            applyParties(data.complainants || [], data.respondents || []);
             return;
           }
-          applyParties(data.complainants || [], data.respondents || []);
+          if(localOpt){
+            var parsed = parseLocalBlotterOpt(localOpt);
+            applyParties(parsed.comps, parsed.resps);
+            return;
+          }
+          resetFields((data && data.error) || 'Invalid or Closed ICN', true);
         })
         .catch(function(){
-          window.blotterIcnValid = false;
-          if(badge){ badge.style.color = '#dc2626'; badge.textContent = 'Unable to verify ICN right now'; }
+          if(localOpt){
+            var parsed = parseLocalBlotterOpt(localOpt);
+            applyParties(parsed.comps, parsed.resps);
+          } else {
+            resetFields('Unable to verify ICN right now', true);
+          }
         });
-    }, 120);
+    }, 100);
   };
 
   function poll(){
