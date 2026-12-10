@@ -2656,6 +2656,10 @@ def api_icn_201_lookup(request):
         barangay=active_barangay, id=locked_id, status="OPEN", created_by_name=actor_name
     ).first() if locked_id else None
     if not active_icn:
+        active_icn = WalkInIncidentTicket.objects.filter(
+            barangay=active_barangay, status="OPEN", created_by_name=actor_name, linked_citizen_qr=""
+        ).order_by("-id").first()
+    if not active_icn:
         return JsonResponse({"error": "Generate an ICN first to unlock 201 File lookup."}, status=403)
 
     q = request.GET.get("q", "").strip()
