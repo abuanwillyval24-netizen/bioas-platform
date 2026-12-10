@@ -1181,12 +1181,20 @@ window.closeBioasDupIcnModal = function(){
 </script>
 </div>
           <style>/* BIOAS_M04_ALL_BLUE */
-  #newBlotterBox, #newBlotterBox *:not(button),
+  #newBlotterBox input, #newBlotterBox select, #newBlotterBox textarea, #newBlotterBox [contenteditable] {
+    color: #000000 !important;
+  }
+  #newBlotterBox input::placeholder, #newBlotterBox textarea::placeholder {
+    color: #64748b !important;
+    opacity: 1;
+  }
+  #newBlotterBox label, #newBlotterBox span {
+    color: #1e3a8a;
+  }
   .doc-folder-04, .doc-folder-04 *:not(button),
   #kpAssessModal, #kpAssessModal *:not(button), #blotterSaveAckModal, #blotterSaveAckModal *:not(button), #blotterActionProgressWrap, #blotterActionProgressWrap *, #blotterEvidenceListWrap, #blotterEvidenceListWrap *:not(button) {
     color: #1e3a8a !important;
   }
-  #newBlotterBox ::placeholder,
   .doc-folder-04 ::placeholder,
   #kpAssessModal ::placeholder {
     color: #1e3a8a !important;
