@@ -1124,47 +1124,41 @@ window.closeBioasDupIcnModal = function(){
     if(rBox){ rBox.innerHTML = ''; for(var j = 1; j < resps.length; j++){ rBox.appendChild(mkCard(resps[j], 'CO_RESPONDENT', 'Co-Respondent #' + (j + 1))); } }
   }
 
-    // 1. Instant local match from #dlOpenBlotterIcns (0ms, zero network dependency)
-    var dl = document.getElementById('dlOpenBlotterIcns');
-    if(dl){
-      var opts = dl.querySelectorAll('option');
-      for(var k = 0; k < opts.length; k++){
-        if((opts[k].value || '').trim().toUpperCase() === code){
-          var parsed = parseLocalOption(opts[k]);
-          applyParties(parsed.comps, parsed.resps);
-          return;
-        }
-      }
+  var _icnVerifyTimer = null;
+  window.verifyBlotterWalkinIcn = function(raw){
+    var inp = document.getElementById('blotterWalkinIcnInput'), badge = document.getElementById('blotterWalkinIcnBadge');
+    var cQr = document.getElementById('blotterCompQrInput'), cName = document.getElementById('blotterCompNameInput'), cAddr = document.getElementById('blotterCompAddrInput'), cBdg = document.getElementById('blotterCompTypeBadge'), cBox = document.getElementById('blotterExtraComps');
+    var rQr = document.getElementById('blotterRespQrInput'), rName = document.getElementById('blotterRespNameInput'), rAddr = document.getElementById('blotterRespAddrInput'), rBdg = document.getElementById('blotterRespTypeBadge'), rBox = document.getElementById('blotterExtraResps');
+    var code = (raw || '').trim().toUpperCase();
+    if(_icnVerifyTimer) clearTimeout(_icnVerifyTimer);
+    if(!code){
+      window.blotterIcnValid = false;
+      if(inp){ inp.style.borderColor = ''; inp.style.background = ''; }
+      if(badge){ badge.style.color = '#64748b'; badge.textContent = 'Enter or link valid ICN'; }
+      if(cQr) cQr.value = ''; if(cName) cName.value = ''; if(cAddr) cAddr.value = ''; if(cBdg) cBdg.textContent = 'Awaiting ICN'; if(cBox) cBox.innerHTML = '';
+      if(rQr) rQr.value = ''; if(rName) rName.value = ''; if(rAddr) rAddr.value = ''; if(rBdg) rBdg.textContent = 'Awaiting ICN'; if(rBox) rBox.innerHTML = '';
+      return;
     }
-
-    // 2. Fallback live check if an ICN was typed manually and not yet in the datalist
-    timer = setTimeout(function(){
+    if(badge){ badge.style.color = '#1d4ed8'; badge.textContent = 'Verifying ICN...'; }
+    _icnVerifyTimer = setTimeout(function(){
       fetch('/api/icn-verify/?icn=' + encodeURIComponent(code), { credentials: 'same-origin' })
         .then(function(r){ return r.json(); })
         .then(function(data){
           if(!data.valid){
             window.blotterIcnValid = false;
-            inp.style.borderColor = '#dc2626';
-            inp.style.background = '#fef2f2';
-            badge.style.color = '#dc2626';
-            badge.textContent = 'Invalid or Closed ICN: ' + (data.error || 'Not found');
-            if(cQr) cQr.value = '';
-            if(cName) cName.value = '';
-            if(rQr) rQr.value = '';
-            if(rName) rName.value = '';
-            if(extraBox) extraBox.innerHTML = '';
+            if(inp){ inp.style.borderColor = '#dc2626'; inp.style.background = '#fef2f2'; }
+            if(badge){ badge.style.color = '#dc2626'; badge.textContent = data.error || 'Invalid or Closed ICN'; }
+            if(cQr) cQr.value = ''; if(cName) cName.value = ''; if(cAddr) cAddr.value = ''; if(cBdg) cBdg.textContent = 'Awaiting ICN'; if(cBox) cBox.innerHTML = '';
+            if(rQr) rQr.value = ''; if(rName) rName.value = ''; if(rAddr) rAddr.value = ''; if(rBdg) rBdg.textContent = 'Awaiting ICN'; if(rBox) rBox.innerHTML = '';
             return;
           }
           applyParties(data.complainants || [], data.respondents || []);
         })
         .catch(function(){
           window.blotterIcnValid = false;
-          inp.style.borderColor = '#dc2626';
-          inp.style.background = '#fef2f2';
-          badge.style.color = '#dc2626';
-          badge.textContent = 'Invalid or Closed ICN: Not found in active Blotter queue';
+          if(badge){ badge.style.color = '#dc2626'; badge.textContent = 'Unable to verify ICN right now'; }
         });
-    }, 150);
+    }, 120);
   };
 
   function poll(){
