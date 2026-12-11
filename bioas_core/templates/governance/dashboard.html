@@ -939,6 +939,29 @@ window.resetWalkinBlotterIntakeForm = function(){
   window._blotterAttachedFiles = [];
   if(typeof renderBlotterFileChips === 'function') renderBlotterFileChips();
 };
+function showModernBlotterDialog(titleTxt, msgHtml, isError){
+  var m = document.getElementById('blotterSaveAckModal');
+  var box = m ? m.firstElementChild : null;
+  var t = document.getElementById('blotterSaveAckTitle');
+  var b = document.getElementById('blotterSaveAckMsg');
+  var btns = box ? box.querySelectorAll('button') : [];
+  if(!m || !t || !b) return;
+  if(box) box.style.borderTopColor = isError ? '#dc2626' : '#1e3a8a';
+  t.style.color = isError ? '#dc2626' : '#1e3a8a';
+  t.textContent = titleTxt;
+  b.style.background = isError ? '#fef2f2' : '#eff6ff';
+  b.style.borderColor = isError ? '#fca5a5' : '#93c5fd';
+  b.style.color = isError ? '#991b1b' : '#1e3a8a';
+  b.innerHTML = msgHtml;
+  if(btns[0]) btns[0].style.display = isError ? 'none' : 'inline-block';
+  if(btns[1]){
+    btns[1].textContent = isError ? 'Close & Fix' : 'Done & View in 04A ->';
+    btns[1].style.background = isError ? '#dc2626' : '#1e3a8a';
+    btns[1].onclick = isError ? function(){ m.style.display = 'none'; } : function(){ try{sessionStorage.setItem('bioas_b04_tab','A');}catch(e){} window.location.href='/?tier=BARANGAY&module=BLOTTER'; };
+  }
+  document.body.appendChild(m);
+  m.style.display = 'flex';
+}
 document.addEventListener('DOMContentLoaded', function(){
   var f = document.getElementById('walkinBlotterIntakeForm');
   if(f){
@@ -951,16 +974,16 @@ document.addEventListener('DOMContentLoaded', function(){
       var respVal = (document.getElementById('blotterRespNameInput')?.value || '').trim();
       var narrVal = (document.getElementById('blotterNarrativeTextarea')?.value || '').trim();
       if(!icnVal || window.blotterIcnValid === false){
-        alert('Please enter or select a valid Walk-In Blotter ICN before saving.');
+        showModernBlotterDialog('Missing or Invalid Walk-In ICN', 'Please enter or select a valid Walk-In Blotter ICN before saving.', true);
         document.getElementById('blotterWalkinIcnInput')?.focus();
         return;
       }
       if(!compVal || !respVal){
-        alert('Complainant and Respondent details are required from the ICN before saving.');
+        showModernBlotterDialog('Missing Party Details', 'Complainant and Respondent details are required from the ICN before saving.', true);
         return;
       }
       if(!narrVal){
-        alert('Please enter or click Auto-Draft Narrative from ICN before saving the Blotter case.');
+        showModernBlotterDialog('Narrative Required', 'Please enter or click <strong>Auto-Draft Narrative from ICN</strong> before saving the Blotter case.', true);
         document.getElementById('blotterNarrativeEditor')?.focus();
         return;
       }
@@ -968,7 +991,7 @@ document.addEventListener('DOMContentLoaded', function(){
       if(btn){ btn.disabled = true; btn.style.opacity = '.65'; btn.textContent = 'Saving & Routing...'; }
       showBlotterProgress('Validating Walk-In Blotter & ICN ' + icnVal + '...', 30);
       try {
-        if(!validateBlotterPhoneInput(null)){ alert('Invalid Contact No.: Please enter at least 10 digits (or leave blank) on highlighted red fields before saving.'); return; }
+        if(!validateBlotterPhoneInput(null)){ showModernBlotterDialog('Invalid Contact Number', 'Please enter at least <strong>10 digits</strong> (or leave blank) on highlighted red fields before saving.', true); return; }
         document.querySelectorAll('#walkinBlotterIntakeForm input:disabled, #walkinBlotterIntakeForm select:disabled').forEach(function(el){ el.disabled = false; });
         var fd = new FormData(f);
         var extraProf = [];
@@ -992,7 +1015,7 @@ document.addEventListener('DOMContentLoaded', function(){
         }
       } catch(err){
         hideBlotterProgress(200);
-        alert('Unable to save Walk-In Blotter case: ' + (err.message || err));
+        showModernBlotterDialog('Unable to Save Walk-In Blotter', String(err.message || err), true);
       } finally {
         if(btn){ btn.disabled = false; btn.style.opacity = '1'; btn.textContent = 'Save Walk-In Case & Route'; }
       }

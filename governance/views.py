@@ -500,7 +500,7 @@ def command_dashboard(request):
             try:
                 action_error = ""
                 from django.http import JsonResponse
-                import secrets
+                import secrets, random
                 from datetime import datetime as _dt
                 from governance.models import WalkInIncidentTicket
                 cat = request.POST.get("category", "KP_CIVIL_DISPUTE").strip()
