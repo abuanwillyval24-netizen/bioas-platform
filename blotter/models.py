@@ -238,68 +238,92 @@ class BlotterCase(models.Model):
         filed_dt = timezone.localtime(self.created_at) if getattr(self, "timestamp", None) else timezone.localtime()
         filed_str = filed_dt.strftime("%B %d, %Y at %I:%M %p (PST)")
         ts_exact = filed_dt.strftime("%Y-%m-%d %H:%M:%S Asia/Manila")
+        _demo_map = {}
+        for _dl in (self.narrative_summary or "").splitlines():
+            if "[" in _dl and "]" in _dl and _dl.strip().startswith("-"):
+                _lb, _br = _dl.strip()[1:].rsplit("[", 1)
+                _kn = _lb.split(":", 1)[-1].split("[")[0].strip().upper()
+                _pts = [x.strip() for x in _br.rstrip("]").split("|") if x.strip()]
+                _demo_map[_kn] = (_pts[-1] if _pts else "", " | ".join(_pts[:-1]) if len(_pts) > 1 else "")
+        def _lookup_addr(nm, cit):
+            if cit:
+                return f"{cit.purok}, Barangay {brgy_title}, {city_raw}" if getattr(cit, "purok", "") else f"Barangay {brgy_title}, {city_raw}", ""
+            _b = nm.split("[")[0].strip().upper()
+            return _demo_map[next((k for k in _demo_map if _b == k or _b in k), "")] if any(_b == k or _b in k for k in _demo_map) else ("Walk-In / Non-Resident (Address Recorded in Salaysay)", "")
         c = self.complainant_citizen
         c_qr = c.citizen_qr_id if c else "WALK-IN / UNLINKED"
-        c_purok = (c.purok or "Unassigned Purok") if c else (self.incident_location or "N/A")
         channel = "BIOAS Citizen Portal (Multi-Party Group Blotter)" if (c and self.extra_parties_list) else ("BIOAS Citizen Portal" if c else "Barangay Front-Desk Walk-In")
-        comp_lines = [f"   1. {self.complainant_name.upper()}", f"      201 QR ID : {c_qr}", f"      Address   : {c_purok}, Barangay {brgy_title}, {city_raw}"]
-        resp_entries = [(self.respondent_name, "Primary Respondent", self.respondent_citizen)]
-        c_idx = 2
+        _c0_clean = re.sub(r"\s*\(\+\s*CO-(?:COMPLAINANTS|RESPONDENTS):[^)]*\)", "", self.complainant_name or "", flags=re.I).strip()
+        _c0_a, _c0_m = _lookup_addr(_c0_clean, c)
+        comp_entries = [(_c0_clean, "Primary Complainant", c, _c0_a, _c0_m)]
+        _cc_suff = re.search(r"\(\+\s*CO-COMPLAINANTS:\s*([^)]+)\)", self.complainant_name or "", flags=re.I)
+        if _cc_suff:
+            for _cn in [x.strip() for x in _cc_suff.group(1).split(",") if x.strip()]:
+                if not any(_cn.upper() == x[0].split("[")[0].strip().upper() for x in comp_entries):
+                    _ca, _cm = _lookup_addr(_cn, None)
+                    comp_entries.append((f"{_cn} [NON-RESIDENT / TRANSIENT]", "Co-Complainant", None, _ca, _cm))
+        _r0_clean = re.sub(r"\s*\(\+\s*CO-(?:COMPLAINANTS|RESPONDENTS):[^)]*\)", "", self.respondent_name or "", flags=re.I).strip()
+        _r0_a, _r0_m = _lookup_addr(_r0_clean, self.respondent_citizen)
+        resp_entries = [(_r0_clean, "Primary Respondent", self.respondent_citizen, _r0_a, _r0_m)]
+        _cr_suff = re.search(r"\(\+\s*CO-RESPONDENTS:\s*([^)]+)\)", self.respondent_name or "", flags=re.I)
+        if _cr_suff:
+            for _rn in [x.strip() for x in _cr_suff.group(1).split(",") if x.strip()]:
+                if not any(_rn.upper() == x[0].split("[")[0].strip().upper() for x in resp_entries):
+                    _ra, _rm = _lookup_addr(_rn, None)
+                    resp_entries.append((f"{_rn} [NON-RESIDENT / TRANSIENT]", "Co-Respondent", None, _ra, _rm))
         for ep in self.extra_parties_list:
             is_cc = "CO_COMPLAINANT" in ep.upper()
             clean_ep = re.sub(r"^(CO_RESPONDENT|CO_COMPLAINANT)\s*:\s*", "", ep, flags=re.I)
             qr_m = re.search(r"\(QR:\s*([^)]+)\)", clean_ep, flags=re.I)
-            nm = re.sub(r"\s*\(QR:[^)]*\)", "", clean_ep, flags=re.I).strip()
+            nm = re.sub(r"\(QR:[^)]*\)", "", clean_ep, flags=re.I).strip()
             hit = None
             if self.barangay_id:
                 if qr_m:
                     hit = CitizenProfile.objects.filter(barangay_id=self.barangay_id, citizen_qr_id=qr_m.group(1).strip().upper()).first()
                 if not hit and nm:
-                    parts = nm.split()
+                    parts = nm.split("[")[0].strip().split()
                     if len(parts) >= 2:
-                        hit = CitizenProfile.objects.filter(barangay_id=self.barangay_id, first_name__iexact=parts[0], last_name__iexact=parts[-1]).first()
+                        hit = CitizenProfile.objects.filter(barangay_id=self.barangay_id, first_name_iexact=parts[0], last_name_iexact=parts[-1]).first()
+            _ea, _em = _lookup_addr(nm, hit)
+            _base = nm.split("[")[0].strip().upper()
             if is_cc:
-                comp_lines.extend(["", f"   {c_idx}. {nm.upper()} (Co-Complainant)", f"      201 QR ID : {hit.citizen_qr_id if hit else 'UNREGISTERED / MANUAL'}", f"      Address   : {(hit.purok if hit and hit.purok else self.incident_location)}, Barangay {brgy_title}"])
-                c_idx += 1
+                if not any(_base == x[0].split("[")[0].strip().upper() for x in comp_entries):
+                    comp_entries.append((nm, "Co-Complainant", hit, _ea, _em))
             else:
-                resp_entries.append((nm, "Co-Respondent", hit))
-        _seen_r_qrs2 = {c.citizen_qr_id.upper() for _, _, c in resp_entries if c}
-        _narr2 = self.narrative_summary or ""
-        _extra_qrs2 = []
-        _tm2 = re.search(r"\[Tagged 201 Respondents:\s*([^\]]+)\]", _narr2, flags=re.I)
-        if _tm2:
-            _extra_qrs2.extend([q.strip().upper() for q in _tm2.group(1).split(",") if q.strip()])
-        _extra_qrs2.extend([q.strip().upper() for q in re.findall(r"\[Respondent Acknowledged Receipt[^()]*\(([A-Z0-9-]+)\)", _narr2, flags=re.I)])
-        for _eqr2 in dict.fromkeys(_extra_qrs2):
-            if _eqr2 not in _seen_r_qrs2 and self.barangay_id:
-                _ecit2 = CitizenProfile.objects.filter(barangay_id=self.barangay_id, citizen_qr_id=_eqr2).first()
-                if _ecit2:
-                    _seen_r_qrs2.add(_eqr2)
-                    resp_entries.append((_ecit2.full_name, "Co-Respondent", _ecit2))
-        _seen_r_qrs = {c.citizen_qr_id.upper() for _, _, c in resp_entries if c}
-        _narr = self.narrative_summary or ""
+                if not any(_base == x[0].split("[")[0].strip().upper() for x in resp_entries):
+                    resp_entries.append((nm, "Co-Respondent", hit, _ea, _em))
+        _full_n = self.narrative_summary or ""
+        _seen_qrs = {x[2].citizen_qr_id.upper() for x in resp_entries if x[2]}
         _extra_qrs = []
-        _tm = re.search(r"\[Tagged 201 Respondents:\s*([^\]]+)\]", _narr, flags=re.I)
-        if _tm:
-            _extra_qrs.extend([q.strip().upper() for q in _tm.group(1).split(",") if q.strip()])
-        _extra_qrs.extend([q.strip().upper() for q in re.findall(r"\[Respondent Acknowledged Receipt[^()]*\(([A-Z0-9-]+)\)", _narr, flags=re.I)])
+        if "[Tagged 201 Respondents:" in _full_n:
+            _raw_t = _full_n.split("[Tagged 201 Respondents:", 1)[1].split("]", 1)[0]
+            _extra_qrs.extend([x.strip().upper() for x in _raw_t.split(",") if x.strip()])
+        for _part in _full_n.split("[Respondent Acknowledged Receipt")[1:]:
+            if "(" in _part and ")" in _part:
+                _extra_qrs.append(_part.split("(", 1)[1].split(")", 1)[0].strip().upper())
         for _eqr in dict.fromkeys(_extra_qrs):
-            if _eqr not in _seen_r_qrs and self.barangay_id:
+            if _eqr not in _seen_qrs and self.barangay_id:
                 _ecit = CitizenProfile.objects.filter(barangay_id=self.barangay_id, citizen_qr_id=_eqr).first()
                 if _ecit:
-                    _seen_r_qrs.add(_eqr)
-                    resp_entries.append((_ecit.full_name, "Co-Respondent", _ecit))
+                    _ear, _emr = _lookup_addr(_ecit.full_name, _ecit)
+                    resp_entries.append((_ecit.full_name, "Co-Respondent", _ecit, _ear, _emr))
+        comp_lines = []
+        for idx, (c_nm, c_role, c_cit, c_addr, c_meta) in enumerate(comp_entries, start=1):
+            _rsfx = f" ({c_role})" if idx > 1 else ""
+            _cqr_txt = c_cit.citizen_qr_id if c_cit else "WALK-IN / UNLINKED"
+            comp_lines.extend([f"   {idx}. {c_nm.upper()}{_rsfx}", f"      201 QR ID : {_cqr_txt}", f"      Address   : {c_addr}" + (f" ({c_meta})" if c_meta else ""), ""])
         hold_tag = "201 MATCHED — CLEARANCE HOLD" if self.blocks_clearance else "201 MATCHED — PENDING INTAKE"
         resp_lines = []
-        for idx, (r_nm, r_role, r_cit) in enumerate(resp_entries, start=1):
+        for idx, (r_nm, r_role, r_cit, r_addr, r_meta) in enumerate(resp_entries, start=1):
             if not r_cit and self.barangay_id and r_nm:
-                ps = r_nm.split()
+                ps = r_nm.split("[")[0].strip().split()
                 if len(ps) >= 2:
-                    r_cit = CitizenProfile.objects.filter(barangay_id=self.barangay_id, first_name__iexact=ps[0], last_name__iexact=ps[-1]).first()
+                    r_cit = CitizenProfile.objects.filter(barangay_id=self.barangay_id, first_name_iexact=ps[0], last_name_iexact=ps[-1]).first()
             qr_line = f"{r_cit.citizen_qr_id} [{hold_tag}]" if r_cit else "UNREGISTERED / MANUAL SUMMONS REQUIRED"
-            addr_line = f"{r_cit.purok or self.incident_location}, Barangay {brgy_title}" if r_cit else f"{self.incident_location}, Barangay {brgy_title}"
+            addr_line = (f"{r_cit.purok or 'Barangay Resident'}, Barangay {brgy_title}" if r_cit else r_addr) + (f" ({r_meta})" if r_meta and not r_cit else "")
             resp_lines.extend([f"   {idx}. {r_nm.upper()} ({r_role})", f"      201 QR ID : {qr_line}", f"      Address   : {addr_line}", ""])
-        total_str = f"{c_idx-1} Complainant" + ("s" if c_idx > 2 else "") + f" vs. {len(resp_entries)} Respondent" + ("s" if len(resp_entries) != 1 else "")
+        total_str = f"{len(comp_entries)} Complainant" + ("s" if len(comp_entries) != 1 else "") + f" vs. {len(resp_entries)} Respondent" + ("s" if len(resp_entries) != 1 else "")
+        sec1_hdr = "I. COMPLAINANT(S) (FIRST PARTY — AUTO-FILLED FROM 201 MASTER PROFILE)" if c else "I. COMPLAINANT(S) (FIRST PARTY — WALK-IN / UNLINKED INTAKE)"
         audit_hash = hashlib.sha256(f"{self.case_number}|{self.complainant_name}|{ts_exact}".encode()).hexdigest()[:12].upper()
         officer = self.presiding_officer or "Barangay Secretary / Lupon Secretary"
         out = [
