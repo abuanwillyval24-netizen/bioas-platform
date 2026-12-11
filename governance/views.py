@@ -878,8 +878,8 @@ def command_dashboard(request):
             if tkt:
                 if tkt.is_stale_for_captain and not is_captain_or_sec:
                     action_error = "Stale ICN (>1 Hour No Movement): Escalated for Punong Barangay / Secretary review and archive."
-                elif tkt.category in ("WALKIN_BLOTTER", "BLOTTER_PRE_ASSESS") and not tkt.is_stale_for_captain:
-                    action_error = "Blotter ICNs auto-close only when the linked Blotter case is completed or moved to Archive."
+                elif tkt.category in ("WALKIN_BLOTTER", "BLOTTER_PRE_ASSESS", "WALKIN_201_SIGNUP", "WALKIN_CERT_REQUEST", "WALKIN_DOC_UPDATE", "WALKIN_RECOVERY") and not tkt.is_stale_for_captain:
+                    action_error = "Transaction-bound ICNs auto-close only when their linked transaction is completed or archived."
                 else:
                     tkt.status = "CLOSED_ARCHIVED"
                     tkt.closed_at = timezone.now()
