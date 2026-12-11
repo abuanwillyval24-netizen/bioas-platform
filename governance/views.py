@@ -587,9 +587,9 @@ def command_dashboard(request):
                             except Exception:
                                 pass
                     if icn_code: WalkInIncidentTicket.objects.filter(barangay=active_barangay, icn_code=icn_code).exclude(status="CLOSED_ARCHIVED").update(status="CLOSED_ARCHIVED", resolution_note=f"Converted to Walk-In Blotter {c_no} ({init_track})"[:240], closed_at=timezone.now())
+                    SystemAuditLog.objects.create(barangay=active_barangay, action_type="BLOTTER_CASE_LOGGED", actor_name=actor_name, actor_role=actor_role, reference_code=c_no, details=f"Logged Walk-In {bc_new.get_category_display()} ({c_no}) [{init_track}]: {comp_name} vs. {resp_name}.")
                     if request.headers.get("X-Requested-With") == "XMLHttpRequest":
                         return JsonResponse({"ok": True, "case_number": c_no, "stage": init_track, "icn_code": icn_code})
-                    SystemAuditLog.objects.create(barangay=active_barangay, action_type="BLOTTER_CASE_LOGGED", actor_name=actor_name, actor_role=actor_role, reference_code=c_no, details=f"Logged Walk-In {bc_new.get_category_display()} ({c_no}) [{init_track}]: {comp_name} vs. {resp_name}.")
                     if init_track == "SUMMONS_ISSUED": request.session["open_esummon_blt"] = c_no
                     action_notice = f"Logged Walk-In Blotter {c_no} ({comp_name} vs. {resp_name}) -> {bc_new.get_stage_display()}."
             except Exception as _blt_ex:
