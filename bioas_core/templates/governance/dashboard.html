@@ -1458,8 +1458,6 @@ function printKpForm7FromBtn(btn){
             <table><thead><tr><th>Tracking Code</th><th>Category &amp; Landmark</th><th>Details</th><th>Status &amp; Reply</th></tr></thead><tbody>{% for ar in anon_reports %}<tr><td><strong>{{ ar.tracking_code }}</strong></td><td>{{ ar.get_report_type_display }} &bull; {{ ar.location_landmark }}</td><td>{{ ar.details }}</td><td><form method="post" style="display:flex;gap:4px;">{% csrf_token %}<input type="hidden" name="action" value="UPDATE_ANON_REPORT"><input type="hidden" name="anon_id" value="{{ ar.id }}"><select name="status" style="padding:4px;font-size:.74rem;"><option value="RECEIVED" {% if ar.status == "RECEIVED" %}selected{% endif %}>Received</option><option value="DISPATCHED" {% if ar.status == "DISPATCHED" %}selected{% endif %}>Dispatched</option><option value="RESOLVED" {% if ar.status == "RESOLVED" %}selected{% endif %}>Resolved</option></select><input name="official_response" value="{{ ar.official_response }}" placeholder="Public reply..." style="padding:4px 7px;font-size:.74rem;"><button type="submit" style="background:#0f766e;color:#fff;border:0;border-radius:6px;padding:4px 8px;font-size:.74rem;font-weight:700;cursor:pointer;">Update</button></form></td></tr>{% empty %}<tr><td colspan="4">No anonymous community reports yet.</td></tr>{% endfor %}</tbody></table>
             <div style="margin-top:10px;font-size:.78rem;color:#334155;"><strong>Recent QR Feedback ({{ qr_feedbacks|length }}):</strong> {% for fb in qr_feedbacks %}<span style="display:inline-block;background:#f1f5f9;padding:3px 8px;border-radius:999px;margin:2px;">{{ fb.event_or_service }}: <strong>{{ fb.rating }}</strong>{% if fb.comment %} ({{ fb.comment }}){% endif %}</span>{% empty %}None yet.{% endfor %}</div>
             </div>
-            </div>
-          </div>
           <div id="b04PaneG" style="display:none;padding:16px;background:#fff;color:#1e3a8a;">
   <div style="font-weight:800;color:#1e3a8a;font-size:.92rem;margin-bottom:8px;">04G. Road / Non-Resident Blotter &amp; Mandatory PNP Referral Vault</div>
   <table id="b04RoadTbl" style="color:#1e3a8a;">
@@ -1478,6 +1476,8 @@ function printKpForm7FromBtn(btn){
     </tbody>
   </table>
 </div>
+            </div>
+          </div>
 <script>
           function openBlotterFolderTab(t,ev){
             if(ev){ev.preventDefault();ev.stopPropagation();}
@@ -1498,7 +1498,9 @@ function printKpForm7FromBtn(btn){
             var sp=new URLSearchParams(window.location.search);var urlTab=sp.get('b04_tab')||sp.get('kp_tab');var saved=(urlTab&&['A','B','R','C','D','E','F','G'].indexOf(urlTab)!==-1)?urlTab:'A';
             if(['A','B','R','C','D','E','F','G'].indexOf(saved)!==-1)openBlotterFolderTab(saved);
           });
-          </script>
+          
+          setTimeout(function(){ openBlotterFolderTab('A'); }, 60);
+</script>
         {% elif module == "REGISTRY_SERVICE" %}
           <div class="section-title"><span>05. Citizen ID, Move-Out &amp; Account Security Requests</span><a href="/citizen-home/" target="_blank">Open Citizen Portal ↗</a></div>
           {% include "governance/_inbound_service_tickets_box.html" with tickets=citizen_service_tickets filter_group="REGISTRY_ACCOUNT" box_title="Inbound Citizen Registry, Barangay ID & Account Security Requests" %}
