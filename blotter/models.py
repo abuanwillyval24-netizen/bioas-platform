@@ -283,7 +283,7 @@ class BlotterCase(models.Model):
                 if not hit and nm:
                     parts = nm.split("[")[0].strip().split()
                     if len(parts) >= 2:
-                        hit = CitizenProfile.objects.filter(barangay_id=self.barangay_id, first_name_iexact=parts[0], last_name_iexact=parts[-1]).first()
+                        hit = CitizenProfile.objects.filter(barangay_id=self.barangay_id, first_name__iexact=parts[0], last_name__iexact=parts[-1]).first()
             _ea, _em = _lookup_addr(nm, hit)
             _base = nm.split("[")[0].strip().upper()
             if is_cc:
@@ -318,7 +318,7 @@ class BlotterCase(models.Model):
             if not r_cit and self.barangay_id and r_nm:
                 ps = r_nm.split("[")[0].strip().split()
                 if len(ps) >= 2:
-                    r_cit = CitizenProfile.objects.filter(barangay_id=self.barangay_id, first_name_iexact=ps[0], last_name_iexact=ps[-1]).first()
+                    r_cit = CitizenProfile.objects.filter(barangay_id=self.barangay_id, first_name__iexact=ps[0], last_name__iexact=ps[-1]).first()
             qr_line = f"{r_cit.citizen_qr_id} [{hold_tag}]" if r_cit else "UNREGISTERED / MANUAL SUMMONS REQUIRED"
             addr_line = (f"{r_cit.purok or 'Barangay Resident'}, Barangay {brgy_title}" if r_cit else r_addr) + (f" ({r_meta})" if r_meta and not r_cit else "")
             resp_lines.extend([f"   {idx}. {r_nm.upper()} ({r_role})", f"      201 QR ID : {qr_line}", f"      Address   : {addr_line}", ""])
