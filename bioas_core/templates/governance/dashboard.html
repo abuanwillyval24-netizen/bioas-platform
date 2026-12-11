@@ -1046,31 +1046,30 @@ async function printWalkinBlotterDraft(){
   syncBlotterNarrativeFromEditor();
   var f = document.getElementById('walkinBlotterIntakeForm');
   var icn = (document.getElementById('blotterWalkinIcnInput')?.value || '').trim() || 'PENDING-ICN';
-  var comp = (document.getElementById('blotterCompNameInput')?.value || '').trim() || 'N/A';
-  var resp = (document.getElementById('blotterRespNameInput')?.value || '').trim() || 'N/A';
+  var allC = [document.getElementById('blotterCompNameInput')?.value].concat(Array.from(document.querySelectorAll('#blotterExtraComps input[name="extra_party_name[]"]')).map(function(x){return x.value;})).map(function(x){return (x||'').trim();}).filter(Boolean);
+  var allR = [document.getElementById('blotterRespNameInput')?.value].concat(Array.from(document.querySelectorAll('#blotterExtraResps input[name="extra_party_name[]"]')).map(function(x){return x.value;})).map(function(x){return (x||'').trim();}).filter(Boolean);
+  var comp = allC.length ? allC.join(', ') : 'N/A';
+  var resp = allR.length ? allR.join(', ') : 'N/A';
   var dt = (f?.querySelector('input[name="incident_date"]')?.value || '').trim() || 'N/A';
   var loc = (f?.querySelector('input[name="incident_location"]')?.value || '').trim() || 'N/A';
   var narr = (document.getElementById('blotterNarrativeTextarea')?.value || '').trim() || 'No narrative entered.';
   var files = window._blotterAttachedFiles || [];
-  var imgBlocks = [], docItems = [];
-  for(var i = 0; i < files.length; i++){
-    var fl = files[i];
+  var annexBlocks = [];
+  for(var idx = 0; idx < files.length; idx++){
+    var fl = files[idx];
+    var safeName = (fl.name || 'Attachment').replace(/</g, '&lt;');
+    var hdr = '<div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #1e3a8a;padding-bottom:6px;margin-bottom:10px;color:#1e3a8a;flex-shrink:0;"><span style="font-weight:900;font-size:12px;">ANNEX ' + (idx+1) + ' OF ' + files.length + ' &mdash; ' + safeName + '</span><span style="font-size:11px;font-weight:700;">ICN: ' + icn + '</span></div>';
     if(/^image\//i.test(fl.type || '') || /\.(jpe?g|png|webp)$/i.test(fl.name || '')){
       var dUrl = await compressImgToDataUrl(fl);
-      if(dUrl) imgBlocks.push('<div style="page-break-before:always;padding-top:6px;"><div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #1e3a8a;padding-bottom:6px;margin-bottom:12px;color:#1e3a8a;"><span style="font-weight:900;font-size:13px;">ANNEX ' + (i+1) + ' OF ' + files.length + ' &mdash; ' + fl.name.replace(/</g,'&lt;') + '</span><span style="font-size:11px;font-weight:700;">ICN: ' + icn + '</span></div><div style="border:1.5px solid #93c5fd;border-radius:10px;padding:12px;background:#f8fafc;text-align:center;"><img src="' + dUrl + '" style="max-width:100%;max-height:830px;object-fit:contain;display:block;margin:0 auto;border-radius:6px;"></div></div>');
+      if(dUrl) annexBlocks.push('<div class="annex-page">' + hdr + '<div style="flex:1;display:flex;align-items:center;justify-content:center;border:1.5px solid #93c5fd;border-radius:8px;padding:10px;background:#f8fafc;overflow:hidden;"><img src="' + dUrl + '" style="max-width:100%;max-height:8.6in;width:auto;height:auto;object-fit:contain;display:block;"></div></div>');
     } else {
-      docItems.push('<div style="page-break-before:always;padding-top:6px;"><div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #1e3a8a;padding-bottom:6px;margin-bottom:12px;color:#1e3a8a;"><span style="font-weight:900;font-size:13px;">ANNEX ' + (i+1) + ' OF ' + files.length + ' &mdash; SUPPORTING DOCUMENT</span><span style="font-size:11px;font-weight:700;">ICN: ' + icn + '</span></div><div style="border:1.5px solid #93c5fd;border-radius:10px;padding:24px;background:#f8fafc;color:#1e3a8a;font-size:13px;"><strong>Attached File:</strong> ' + fl.name.replace(/</g,'&lt;') + ' (' + Math.max(1, Math.round(fl.size/1024)) + ' KB &mdash; External PDF/Document Attachment)</div></div>');
+      annexBlocks.push('<div class="annex-page">' + hdr + '<div style="flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;border:1.5px solid #93c5fd;border-radius:8px;padding:28px;background:#f8fafc;color:#1e3a8a;font-size:13px;text-align:center;"><div style="font-weight:900;font-size:15px;margin-bottom:6px;">SUPPORTING DOCUMENT ATTACHMENT</div><div><strong>File Name:</strong> ' + safeName + '</div><div style="margin-top:4px;"><strong>File Size:</strong> ' + Math.max(1, Math.round(fl.size/1024)) + ' KB (External PDF / Document)</div></div></div>');
     }
   }
-  var annexHtml = imgBlocks.join('') + docItems.join('');
-  var w = window.open('', '_blank', 'width=900,height=780');
+  var w = window.open('', '_blank', 'width=850,height=1050');
   if(!w) return;
   var escNarr = narr.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\n/g,'<br>');
-  w.document.write('<!doctype html><html><head><title>Official Walk-In Blotter Packet - ' + icn + '</title><style>body{font-family:Segoe UI,Arial,sans-serif;color:#1e3a8a;padding:28px;line-height:1.55;}@media print{body{padding:12px;}}</style></head><body>'
-    + '<div style="text-align:center;border-bottom:2.5px solid #1e3a8a;padding-bottom:10px;margin-bottom:16px;"><div style="font-size:11px;font-weight:800;letter-spacing:1px;">REPUBLIC OF THE PHILIPPINES &bull; KATARUNGANG PAMBARANGAY</div><div style="font-size:18px;font-weight:900;margin-top:2px;">OFFICIAL FORMAL BLOTTER &amp; WALK-IN INTAKE RECORD</div><div style="font-size:12px;font-weight:700;">Reference ICN: ' + icn + '</div></div>'
-    + '<table style="width:100%;border-collapse:collapse;font-size:12.5px;margin-bottom:16px;"><tr><td style="border:1px solid #93c5fd;padding:7px 10px;width:50%;"><strong>Complainant:</strong> ' + comp + '</td><td style="border:1px solid #93c5fd;padding:7px 10px;"><strong>Respondent:</strong> ' + resp + '</td></tr><tr><td style="border:1px solid #93c5fd;padding:7px 10px;"><strong>Incident Date:</strong> ' + dt + '</td><td style="border:1px solid #93c5fd;padding:7px 10px;"><strong>Location:</strong> ' + loc + '</td></tr></table>'
-    + '<div style="border:1.5px solid #93c5fd;border-radius:10px;padding:14px 16px;font-size:13px;background:#fff;">' + escNarr + '</div>'
-    + annexHtml + '<script>setTimeout(function(){window.print();},350);<\/script></body></html>');
+  w.document.write('<!doctype html><html><head><title>Official Walk-In Blotter Packet - ' + icn + '</title><style>@page{size:letter portrait;margin:0.45in;}*{box-sizing:border-box;}body{font-family:Segoe UI,Arial,sans-serif;color:#0f172a;margin:0;padding:0;line-height:1.55;width:100%;}.main-page{width:100%;min-height:9.6in;display:flex;flex-direction:column;}.annex-page{page-break-before:always;break-before:page;width:100%;height:9.85in;display:flex;flex-direction:column;overflow:hidden;}</style></head><body><div class="main-page"><div style="text-align:center;border-bottom:2.5px solid #1e3a8a;padding-bottom:10px;margin-bottom:14px;color:#1e3a8a;"><div style="font-size:10.5px;font-weight:800;letter-spacing:1px;">REPUBLIC OF THE PHILIPPINES &bull; KATARUNGANG PAMBARANGAY</div><div style="font-size:17px;font-weight:900;margin-top:2px;">OFFICIAL FORMAL BLOTTER &amp; WALK-IN INTAKE RECORD</div><div style="font-size:12px;font-weight:700;">Reference ICN: ' + icn + '</div></div><table style="width:100%;border-collapse:collapse;font-size:12px;margin-bottom:14px;"><tr><td style="border:1px solid #93c5fd;padding:8px 10px;width:50%;vertical-align:top;"><strong style="color:#1e3a8a;">Complainant(s):</strong> ' + comp + '</td><td style="border:1px solid #93c5fd;padding:8px 10px;width:50%;vertical-align:top;"><strong style="color:#1e3a8a;">Respondent(s):</strong> ' + resp + '</td></tr><tr><td style="border:1px solid #93c5fd;padding:8px 10px;"><strong style="color:#1e3a8a;">Incident Date:</strong> ' + dt + '</td><td style="border:1px solid #93c5fd;padding:8px 10px;"><strong style="color:#1e3a8a;">Location:</strong> ' + loc + '</td></tr></table><div style="flex:1;border:1.5px solid #93c5fd;border-radius:8px;padding:16px 18px;font-size:12.5px;background:#fff;line-height:1.65;">' + escNarr + '</div><div style="margin-top:24px;display:flex;justify-content:space-between;font-size:11.5px;color:#1e3a8a;padding-top:12px;"><div style="width:45%;border-top:1px solid #1e3a8a;padding-top:4px;text-align:center;font-weight:700;">Signature Over Printed Name of Complainant</div><div style="width:45%;border-top:1px solid #1e3a8a;padding-top:4px;text-align:center;font-weight:700;">Receiving Barangay Officer / Desk Clerk</div></div></div>' + annexBlocks.join('') + '<script>setTimeout(function(){window.print();},350);<\/script></body></html>');
   w.document.close();
 }
 </script>
