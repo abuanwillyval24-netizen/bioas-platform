@@ -527,7 +527,9 @@ def command_dashboard(request):
                 if resp_is_nonres and "[Non-Resident" not in resp_name:
                     resp_name = f"{resp_name} [Non-Resident / Transient]"
                 loc, narr = request.POST.get("incident_location", "").strip() or active_barangay.name, request.POST.get("narrative_summary", "").strip()
-                icn_ticket = WalkInIncidentTicket.objects.filter(barangay=active_barangay, icn_code=icn_code, status="OPEN").first() if icn_code else None
+                icn_ticket = (WalkInIncidentTicket.objects.filter(icn_code=icn_code, status="OPEN").first() if request.user.is_superuser else WalkInIncidentTicket.objects.filter(barangay=active_barangay, icn_code=icn_code, status="OPEN").first()) if icn_code else None
+                if icn_ticket and icn_ticket.barangay:
+                    active_barangay = icn_ticket.barangay
                 ex_qrs = [q.strip().upper() for q in request.POST.getlist("extra_party_qr[]") if q.strip()]
                 if not icn_code or not icn_ticket:
                     action_error = "Enforced Sequence: Every Walk-In Blotter requires an active, unused Walk-In Blotter ICN from the ICN Desk first."

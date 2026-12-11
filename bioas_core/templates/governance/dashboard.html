@@ -943,8 +943,8 @@ document.addEventListener('DOMContentLoaded', function(){
         if(extraProf.length && narrVal.indexOf('PARTY DEMOGRAPHICS:') === -1){ fd.set('narrative_summary', narrVal + '\n\nPARTY DEMOGRAPHICS:\n- ' + extraProf.join('\n- ')); }
         (window._blotterAttachedFiles || []).forEach(function(fl){ fd.append('evidence_files', fl); });
         showBlotterProgress('Logging Formal Blotter & Routing to 04A KP Mediation...', 70);
-        var resp = await fetch(window.location.href, { method: 'POST', body: fd, credentials: 'same-origin' });
-        if(!resp.ok) throw new Error('Server returned HTTP ' + resp.status);
+        var resp = await fetch(window.location.href, { method: 'POST', body: fd, headers: { 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' });
+        if(!resp.ok){ var errData = await resp.json().catch(function(){ return {}; }); throw new Error(errData.error || ('Server returned HTTP ' + resp.status)); }
         showBlotterProgress('Blotter Case Saved & Routed to 04A!', 100);
         hideBlotterProgress(500);
         window._sessionUsedIcns = window._sessionUsedIcns || {}; window._sessionUsedIcns[icnVal.toUpperCase()] = true; var dlOpt = document.querySelector('#dlOpenBlotterIcns option[value="' + icnVal + '"]'); if(dlOpt) dlOpt.remove(); var ackMsg = document.getElementById('blotterSaveAckMsg');
