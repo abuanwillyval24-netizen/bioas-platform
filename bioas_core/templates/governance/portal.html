@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
+  <title>Citizen Registration &mdash; {{ active_barangay.name|default:"BIOAS Portal" }}</title>
+  <style>
+    *{box-sizing:border-box;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif}
+    body{margin:0;min-height:100vh;background:linear-gradient(135deg,#0f172a 0%,#1e3a8a 55%,#0f766e 100%);color:#0f172a;padding:24px 14px}
+    .shell{max-width:680px;margin:0 auto}
+    .brand-bar{display:flex;justify-content:space-between;align-items:center;color:#fff;margin-bottom:16px;flex-wrap:wrap;gap:10px}
+    .brand-bar h1{margin:0;font-size:1.25rem;font-weight:800}
+    .brand-bar a{color:#fbbf24;text-decoration:none;font-size:.82rem;font-weight:700}
+    .card{background:#fff;border-radius:16px;padding:26px 28px;box-shadow:0 24px 54px rgba(15,23,42,.35);border-top:5px solid #1e3a8a}
+    .stepper{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:22px}
+    .step-pill{background:#f1f5f9;border-radius:10px;padding:8px 10px;text-align:center;font-size:.72rem;font-weight:800;color:#64748b;border:1px solid #e2e8f0}
+    .step-pill.active{background:#dbeafe;color:#1e3a8a;border-color:#1e3a8a}
+    .step-pill.done{background:#dcfce7;color:#166534;border-color:#16a34a}
+    .sec-hdr{font-size:.78rem;text-transform:uppercase;letter-spacing:.06em;color:#1e3a8a;font-weight:800;margin:18px 0 8px;padding-bottom:5px;border-bottom:1px solid #e2e8f0}
+    .grid-2{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
+    .grid-3{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
+    label{display:block;font-size:.77rem;font-weight:700;color:#334155;margin-bottom:4px}
+    input,select{width:100%;padding:10px 12px;border:1px solid #cbd5e1;border-radius:9px;font-size:.88rem;background:#f8fafc;color:#0f172a}
+    input:focus,select:focus{outline:none;border-color:#1e3a8a;background:#fff;box-shadow:0 0 0 3px rgba(30,58,138,.12)}
+    .btn{width:100%;margin-top:16px;padding:12px;background:#1e3a8a;color:#fff;border:0;border-radius:10px;font-size:.92rem;font-weight:800;cursor:pointer}
+    .btn:hover{background:#1d4ed8}
+    .btn-sec{background:#e2e8f0;color:#0f172a}
+    .chk-list{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;margin-top:7px;font-size:.74rem;font-weight:700}
+    .chk-item{color:#64748b}.chk-item.ok{color:#16a34a}
+    .file-box{display:flex;align-items:center;gap:8px;border:1px solid #cbd5e1;border-radius:9px;padding:6px 10px;background:#f8fafc}
+    .x-btn{display:none;background:#fee2e2;color:#dc2626;border:0;width:24px;height:24px;border-radius:6px;font-weight:900;cursor:pointer;align-items:center;justify-content:center;flex-shrink:0}
+    @keyframes pHgFlip{0%,35%{transform:rotate(0deg)}50%,85%{transform:rotate(180deg)}100%{transform:rotate(360deg)}}
+    @keyframes pBarSlide{0%{transform:translateX(-100%)}100%{transform:translateX(250%)}}
+    .p-hg{display:inline-block;font-size:2.3rem;margin-bottom:8px;animation:pHgFlip 3.2s ease-in-out infinite}
+    .p-track{height:7px;width:100%;background:#e2e8f0;border-radius:999px;overflow:hidden;margin-top:14px}
+    .p-fill{height:100%;width:42%;background:linear-gradient(90deg,#1e3a8a,#16a34a);border-radius:999px;animation:pBarSlide 1.8s ease-in-out infinite}
+  </style>
+<style id="bioas-portal-mob">@media(max-width:900px){html,body{overscroll-behavior-y:contain!important;-webkit-tap-highlight-color:transparent!important}input,select,textarea{font-size:16px!important}}</style><style>*{touch-action:manipulation}</style></head>
+<body>
+<div class="shell">
+  <div class="brand-bar">
+    <div><h1>{{ active_barangay.name|default:"Barangay Lagare" }} &bull; Citizen Sign-Up</h1><small style="color:#cbd5e1;">Official Resident Digital Onboarding</small></div>
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+      <span id="devDetectBadge" style="background:rgba(255,255,255,.14);color:#e2e8f0;padding:4px 9px;border-radius:999px;font-size:.72rem;font-weight:700;"></span>
+      <button type="button" id="viewToggleBtn" onclick="togglePortalView()" style="background:rgba(255,255,255,.18);color:#fff;border:1px solid rgba(255,255,255,.35);padding:5px 10px;border-radius:7px;font-size:.74rem;font-weight:800;cursor:pointer;">Mobile View</button>
+      <a href="/login/?role=CITIZEN">&larr; Back to Unified Sign-In</a>
+    </div>
+  </div>
+
+  {% if ack_notice %}
+  <div id="ackPopup" style="position:fixed;inset:0;background:rgba(15,23,42,.58);backdrop-filter:blur(2px);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px;">
+    <div style="background:#fff;max-width:430px;width:100%;border-radius:16px;padding:24px;box-shadow:0 24px 48px rgba(15,23,42,.3);border-top:5px solid #16a34a;text-align:center;">
+      <div style="width:48px;height:48px;border-radius:50%;margin:0 auto 12px;background:#dcfce7;color:#16a34a;display:flex;align-items:center;justify-content:center;font-size:1.4rem;font-weight:900;">&#10003;</div>
+      <h3 style="margin:0 0 8px;font-size:1.06rem;font-weight:800;">Step Acknowledged</h3>
+      <p style="margin:0 0 18px;font-size:.86rem;line-height:1.5;color:#475569;">{{ ack_notice }}</p>
+      <button type="button" onclick="document.getElementById('ackPopup').remove()" class="btn" style="margin:0;">Continue &rarr;</button>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if error %}
+  <div id="errPopup" style="position:fixed;inset:0;background:rgba(15,23,42,.58);backdrop-filter:blur(2px);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px;">
+    <div style="background:#fff;max-width:430px;width:100%;border-radius:16px;padding:24px;box-shadow:0 24px 48px rgba(15,23,42,.3);border-top:5px solid #dc2626;text-align:center;">
+      <div style="width:48px;height:48px;border-radius:50%;margin:0 auto 12px;background:#fee2e2;color:#dc2626;display:flex;align-items:center;justify-content:center;font-size:1.4rem;font-weight:900;">!</div>
+      <h3 style="margin:0 0 8px;font-size:1.06rem;font-weight:800;">Action Required</h3>
+      <p style="margin:0 0 18px;font-size:.86rem;line-height:1.5;color:#475569;">{{ error }}</p>
+      <button type="button" onclick="document.getElementById('errPopup').remove()" class="btn" style="margin:0;">Fix &amp; Retry</button>
+    </div>
+  </div>
+  {% endif %}
+
+  <div id="confirmBox" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,.58);backdrop-filter:blur(2px);z-index:9999;align-items:center;justify-content:center;padding:16px;">
+    <div style="background:#fff;max-width:430px;width:100%;border-radius:16px;padding:24px;box-shadow:0 24px 48px rgba(15,23,42,.3);border-top:5px solid #d97706;text-align:center;">
+      <div style="width:48px;height:48px;border-radius:50%;margin:0 auto 12px;background:#fef3c7;color:#d97706;display:flex;align-items:center;justify-content:center;font-size:1.4rem;font-weight:900;">?</div>
+      <h3 id="cBoxTitle" style="margin:0 0 8px;font-size:1.06rem;font-weight:800;">Confirm Action</h3>
+      <p id="cBoxMsg" style="margin:0 0 18px;font-size:.86rem;line-height:1.5;color:#475569;"></p>
+      <div style="display:flex;gap:10px;"><button type="button" id="cBoxNo" class="btn btn-sec" style="margin:0;">Cancel</button><button type="button" id="cBoxYes" class="btn" style="margin:0;">Yes, Proceed</button></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="stepper">
+      <div class="step-pill {% if wizard_step == 'STEP1' %}active{% else %}done{% endif %}">1. Account &amp; Info</div>
+      <div class="step-pill {% if wizard_step == 'STEP2A' %}active{% elif wizard_step == 'STEP2B' or wizard_step == 'STEP2C' %}done{% endif %}">2A. Email OTP</div>
+      <div class="step-pill {% if wizard_step == 'STEP2B' %}active{% elif wizard_step == 'STEP2C' %}done{% endif %}">2B. Photo &amp; Docs</div>
+      <div class="step-pill {% if wizard_step == 'STEP2C' %}active{% endif %}">2C. Reference ID</div>
+    </div>
+
+    {% if wizard_step == "STEP1" %}
+    <form id="step1Form" method="post">
+      {% csrf_token %}<input type="hidden" name="wizard_action" value="STEP1_SEND_OTP">
+      <div class="sec-hdr" style="margin-top:0;">Personal Information</div>
+      <div class="grid-3">
+        <div>
+          <div style="display:flex;align-items:center;height:20px;margin-bottom:4px;"><label style="margin:0;">Last Name *</label></div>
+          <input name="last_name" value="{{ draft.last_name }}" required>
+        </div>
+        <div>
+          <div style="display:flex;align-items:center;height:20px;margin-bottom:4px;"><label style="margin:0;">First Name *</label></div>
+          <input name="first_name" value="{{ draft.first_name }}" required>
+        </div>
+        <div>
+          <div style="display:flex;align-items:center;gap:6px;height:20px;margin-bottom:4px;white-space:nowrap;">
+            <label style="margin:0;">Middle Name</label>
+            <label style="margin:0;font-size:.66rem;font-weight:700;color:#475569;display:inline-flex;align-items:center;gap:3px;cursor:pointer;"><input type="checkbox" id="noMidChk" onchange="toggleIdleField('noMidChk','midNameInp')" style="width:12px;height:12px;margin:0;"> No middle name</label>
+          </div>
+          <input id="midNameInp" name="middle_name" value="{{ draft.middle_name }}">
+        </div>
+      </div>
+      <div class="grid-3" style="margin-top:10px;">
+        <div>
+          <div style="display:flex;align-items:center;gap:6px;height:20px;margin-bottom:4px;white-space:nowrap;">
+            <label style="margin:0;">Suffix</label>
+            <label style="margin:0;font-size:.66rem;font-weight:700;color:#475569;display:inline-flex;align-items:center;gap:3px;cursor:pointer;"><input type="checkbox" id="sufNaChk" style="width:13px;height:13px;" onchange="const s=document.getElementById('sufSel');s.disabled=this.checked;s.style.background=this.checked?'#e2e8f0':'';if(this.checked)s.value='';"> Not applicable</label>
+          </div>
+          <select id="sufSel" name="suffix" onchange="const c=document.getElementById('sufNaChk');if(c){c.disabled=!!this.value;if(this.value)c.checked=false;}"><option value="">None</option><option value="Jr.">Jr.</option><option value="Sr.">Sr.</option><option value="II">II</option><option value="III">III</option><option value="IV">IV</option><option value="V">V</option><option value="VI">VI</option><option value="VII">VII</option><option value="VIII">VIII</option><option value="IX">IX</option><option value="X">X</option></select>
+        </div>
+        <div>
+          <div style="display:flex;align-items:center;height:20px;margin-bottom:4px;"><label style="margin:0;">Alias / Palayaw</label></div>
+          <input name="alias_nickname" value="{{ draft.alias_nickname }}">
+        </div>
+        <div>
+          <div style="display:flex;align-items:center;height:20px;margin-bottom:4px;"><label style="margin:0;">Sex / Gender *</label></div>
+          <select name="sex" required><option value="MALE" {% if draft.sex == "MALE" %}selected{% endif %}>Male</option><option value="FEMALE" {% if draft.sex == "FEMALE" %}selected{% endif %}>Female</option></select>
+        </div>
+      </div>
+      <div class="grid-2" style="margin-top:10px;">
+        <div><label>Civil Status *</label><select name="civil_status"><option value="SINGLE" {% if draft.civil_status == "SINGLE" %}selected{% endif %}>Single</option><option value="MARRIED" {% if draft.civil_status == "MARRIED" %}selected{% endif %}>Married</option><option value="WIDOWED" {% if draft.civil_status == "WIDOWED" %}selected{% endif %}>Widowed</option><option value="SEPARATED" {% if draft.civil_status == "SEPARATED" %}selected{% endif %}>Separated</option></select></div>
+        <div><label>Birthdate *</label><input type="date" name="birth_date" value="{{ draft.birth_date }}" required></div>
+      </div>
+
+      <div class="sec-hdr">Contact &amp; Residency Details</div>
+      <div class="grid-2">
+        <div><label>Barangay *</label><select name="barangay_id" onchange="syncCurAddr()">{% for b in barangays %}<option value="{{ b.id }}" {% if draft.barangay_id == b.id %}selected{% endif %}>{{ b.name }}</option>{% endfor %}</select></div>
+        <div><label>Purok / Zone *</label><input name="purok" value="{{ draft.purok }}" placeholder="e.g., Purok I" oninput="syncCurAddr()" required></div>
+      </div>
+      <div style="margin-top:10px;"><label>Permanent Barangay Address (House / Street) *</label><input id="permAddrInp" name="address_line" value="{{ draft.address_line }}" placeholder="e.g., Blk 2 Lot 5 Rizal St." oninput="syncCurAddr()" required></div>
+      <div style="margin-top:10px;">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;flex-wrap:wrap;">
+          <label style="margin:0;">Current Address (If residing outside Barangay for work/study)</label>
+          <label style="margin:0;font-size:.69rem;font-weight:700;color:#1e3a8a;display:inline-flex;align-items:center;gap:4px;cursor:pointer;"><input type="checkbox" id="sameAddrChk" onchange="syncCurAddr()" style="width:13px;height:13px;margin:0;"> Same as permanent address</label>
+        </div>
+        <input id="curAddrInp" name="current_address" value="{{ draft.current_address }}" placeholder="e.g., Apt 4B Makati City or check if same">
+      </div>
+      <div class="grid-2" style="margin-top:10px;">
+        <div><label>Email Address (For OTP &amp; Activation) *</label><input type="email" name="email_address" value="{{ draft.email_address }}" placeholder="name@example.com" required></div>
+        <div><label>Mobile Number *</label><input name="mobile_number" value="{{ draft.mobile_number }}" placeholder="09XX-XXX-XXXX" required></div>
+      </div>
+
+      <div class="sec-hdr">Account Credentials</div><input type="text" name="_decoy_u" style="display:none" tabindex="-1" autocomplete="off"><input type="password" name="_decoy_p" style="display:none" tabindex="-1" autocomplete="new-password">
+      <div><label>Portal Username * <span id="uAvailBadge" style="margin-left:6px;font-weight:800;"></span></label><input id="portalUserInp" name="portal_username" autocomplete="off" readonly onfocus="this.removeAttribute('readonly')" value="{{ draft.portal_username }}" placeholder="Start with a letter (e.g., abuan24)" oninput="checkUserAvail(this.value)" required></div>
+      <div class="grid-2" style="margin-top:10px;">
+        <div><label>Password *</label><input type="password" id="pwInp" name="portal_password" autocomplete="new-password" readonly onfocus="this.removeAttribute('readonly')" placeholder="Create strong password" oninput="checkPwRules()" required></div>
+        <div><label>Confirm Password * <span id="pwMatchTag" style="margin-left:4px;"></span></label><input type="password" id="pwConfInp" name="confirm_password" autocomplete="new-password" readonly onfocus="this.removeAttribute('readonly')" placeholder="Re-enter password" oninput="checkPwRules()" required></div>
+      </div>
+      <div class="chk-list"><div id="rLen" class="chk-item">&#9675; Min. 8 characters</div><div id="rUp" class="chk-item">&#9675; 1 uppercase letter (A-Z)</div><div id="rNum" class="chk-item">&#9675; 1 number (0-9)</div><div id="rSpec" class="chk-item">&#9675; 1 special character (!@#$%)</div></div>
+      <div style="display:flex;align-items:center;gap:8px;margin-top:16px;font-size:.82rem;color:#1e293b;">
+        <input type="checkbox" id="consentChk" name="agree_terms_privacy" onclick="openPrivacyModal();return false;" style="width:18px;height:18px;cursor:pointer;" required>
+        <span>I agree to the <a href="javascript:void(0)" onclick="openPrivacyModal()" style="color:#1e3a8a;font-weight:800;text-decoration:underline;">Data Privacy Policy and Terms of Use</a>.</span>
+      </div>
+      <div id="privacyModal" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,.62);backdrop-filter:blur(2px);z-index:9999;align-items:center;justify-content:center;padding:16px;">
+        <div style="background:#fff;max-width:520px;width:100%;border-radius:16px;padding:24px;box-shadow:0 24px 50px rgba(15,23,42,.32);border-top:5px solid #1e3a8a;">
+          <h3 style="margin:0 0 8px;font-size:1.05rem;font-weight:800;color:#1e3a8a;">{{ privacy_policy_tpl.title|default:"Barangay Data Privacy Policy & Terms of Use (RA 10173)" }}</h3>
+          <div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:14px;max-height:240px;overflow:auto;font-size:.8rem;line-height:1.55;color:#334155;white-space:pre-wrap;margin-bottom:14px;">{{ privacy_policy_tpl.body_template|default:"Your personal information and documents are collected exclusively for official Barangay 201 Registry, clearances, health, social welfare, and disaster response purposes under RA 10173 (Data Privacy Act of 2012)." }}</div>
+          <div style="display:flex;gap:18px;align-items:center;flex-wrap:wrap;padding:10px 12px;background:#eff6ff;border-radius:9px;margin-bottom:14px;">
+            <label style="margin:0;display:inline-flex;align-items:center;gap:6px;font-size:.82rem;font-weight:800;color:#166534;cursor:pointer;"><input type="radio" name="priv_choice" id="privAgreeRadio" value="AGREE" style="width:16px;height:16px;margin:0;"> I agree and consent</label>
+            <label style="margin:0;display:inline-flex;align-items:center;gap:6px;font-size:.82rem;font-weight:700;color:#991b1b;cursor:pointer;"><input type="radio" name="priv_choice" id="privDeclineRadio" value="DECLINE" style="width:16px;height:16px;margin:0;"> I do not agree</label>
+          </div>
+          <button type="button" onclick="applyPrivacyChoice()" class="btn" style="margin:0;">Done</button>
+        </div>
+      </div>
+      <button type="button" onclick="confirmStep1()" class="btn">Next: Send Verification OTP &rarr;</button>
+    </form>
+    {% elif wizard_step == "STEP2A" %}
+    <h2 style="margin:0 0 6px;font-size:1.15rem;color:#1e3a8a;">Step 2A: Email OTP Verification</h2>
+    <p style="margin:0 0 14px;font-size:.85rem;color:#475569;">Enter the 6-digit verification code sent to <strong>{{ draft.email_address }}</strong>.</p>
+    <form id="step2AForm" method="post">{% csrf_token %}<input type="hidden" name="wizard_action" value="STEP2A_VERIFY_OTP">
+      <label>6-Digit One-Time Password (OTP) *</label><input name="otp_code" maxlength="6" placeholder="000000" style="font-size:1.25rem;letter-spacing:.28em;text-align:center;font-weight:800;" required autofocus>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;font-size:.8rem;color:#475569;"><span>Resend available in: <strong id="otpTimer" style="color:#1e3a8a;">01:59</strong></span><button type="button" id="resendOtpBtn" disabled onclick="submitResendOtp()" style="background:none;border:0;color:#94a3b8;font-weight:800;cursor:not-allowed;padding:0;">Resend Code</button></div>
+      <button type="button" onclick="askConfirm('Verify OTP Code','Confirm your 6-digit verification code and proceed to Photo & Document upload?',()=>document.getElementById('step2AForm').submit())" class="btn">Verify OTP &amp; Continue &rarr;</button>
+    </form>
+    <form id="resendOtpForm" method="post" style="display:none;">{% csrf_token %}<input type="hidden" name="wizard_action" value="STEP2A_RESEND_OTP"></form>
+    <form method="post" style="margin-top:8px;">{% csrf_token %}<input type="hidden" name="wizard_action" value="STEP1_BACK"><button type="submit" class="btn btn-sec" style="margin-top:0;">&larr; Edit Personal / Email Details</button></form>
+
+    {% elif wizard_step == "STEP2B" %}
+    <h2 style="margin:0 0 6px;font-size:1.15rem;color:#1e3a8a;">Step 2B: Residency 2x2 Photo &amp; Supporting Documents</h2>
+    <p style="margin:0 0 14px;font-size:.84rem;color:#475569;">Upload a clear 2x2 ID photo and valid proof of residency (Government ID, Barangay Billing, or Lease).</p>
+    <form id="step2BForm" method="post" enctype="multipart/form-data">{% csrf_token %}<input type="hidden" name="wizard_action" value="STEP2B_COMPLETE_SIGNUP">
+      <label>Official 2x2 Profile Photo (.jpg, .png) *</label>
+      <div class="file-box"><input type="file" id="p2x2Inp" name="photo" accept=".png,.jpg,.jpeg,.webp" onchange="toggleX('p2x2Inp','p2x2X')" required style="border:0;background:transparent;padding:2px;"><button type="button" id="p2x2X" class="x-btn" title="Remove photo" onclick="clearFile('p2x2Inp','p2x2X')">&#10005;</button></div>
+      <label style="margin-top:14px;">Supporting Document / Valid ID / Proof of Residency *</label>
+      <div class="file-box"><input type="file" id="sDocInp" name="supporting_document" accept=".pdf,.png,.jpg,.jpeg,.webp" multiple onchange="toggleX('sDocInp','sDocX')" required style="border:0;background:transparent;padding:2px;"><button type="button" id="sDocX" class="x-btn" title="Remove document" onclick="clearFile('sDocInp','sDocX')">&#10005;</button></div>
+      <button type="button" onclick="submitStep2B()" class="btn" style="background:#16a34a;">Submit Registration &amp; Generate Reference ID &rarr;</button>
+    </form>
+    {% elif wizard_step == "STEP2C" and submitted_citizen %}
+    <div style="text-align:center;padding:8px 0;">
+      <div style="width:56px;height:56px;border-radius:50%;margin:0 auto 12px;background:#dcfce7;color:#16a34a;display:flex;align-items:center;justify-content:center;font-size:1.7rem;font-weight:900;">&#10003;</div>
+      <h2 style="margin:0 0 4px;font-size:1.25rem;color:#0f172a;">Registration Submitted &amp; Staged!</h2>
+      <p style="margin:0 0 16px;font-size:.85rem;color:#475569;">Save your <strong>System-Generated Reference Number</strong> below. You will also receive an official email once verified by the Barangay Secretary.</p>
+      <div style="background:#f8fafc;border:2px dashed #1e3a8a;border-radius:12px;padding:16px;margin-bottom:16px;">
+        <div style="font-size:.72rem;text-transform:uppercase;color:#64748b;font-weight:800;">System-Generated Reference Number</div>
+        <div style="font-size:1.45rem;font-weight:900;color:#1e3a8a;letter-spacing:.04em;margin:4px 0;">{{ submitted_citizen.citizen_qr_id }}</div>
+        <div style="font-size:.82rem;color:#334155;">Portal Username: <strong>{{ submitted_citizen.portal_username }}</strong> &bull; Status: <strong>Pending Official Verification</strong></div>
+      </div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;">
+        <a href="/login/?role=CITIZEN" class="btn" style="text-decoration:none;flex:1;margin:0;">Go to Unified Sign-In &rarr;</a>
+        <a href="/portal/?reset=1" class="btn btn-sec" style="text-decoration:none;flex:1;margin:0;">Register Another Resident</a>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+</div>
+<script>
+  let isMobileView=false;
+  function applyPortalView(mob){
+    isMobileView=mob;
+    const sh=document.querySelector('.shell'), btn=document.getElementById('viewToggleBtn'), bdg=document.getElementById('devDetectBadge');
+    if(sh) sh.style.maxWidth=mob?'430px':'680px';
+    document.querySelectorAll('.grid-2,.grid-3').forEach(g=>{g.style.gridTemplateColumns=mob?'1fr':'';});
+    if(btn) btn.textContent=mob?'Switch to Desktop View':'Switch to Mobile View';
+    if(bdg) bdg.textContent=mob?'View: Mobile (430px)':'View: Desktop (680px)';
+  }
+  function togglePortalView(){applyPortalView(!isMobileView);}
+  window.addEventListener('DOMContentLoaded',()=>{
+    const autoMob=(window.innerWidth<=640)||/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+    applyPortalView(autoMob);
+  });
+  function toggleIdleField(chkId,inpId){const c=document.getElementById(chkId).checked,i=document.getElementById(inpId);if(c){i.value='';i.disabled=true;i.style.background='#e2e8f0';}else{i.disabled=false;i.style.background='#f8fafc';}}
+  function syncCurAddr(){const chk=document.getElementById('sameAddrChk'),cur=document.getElementById('curAddrInp'),perm=document.getElementById('permAddrInp');if(!chk||!cur||!perm)return;if(chk.checked){const brgy=document.querySelector('[name=barangay_id]')?.selectedOptions?.text||'';const prk=document.querySelector('[name=purok]')?.value||'';cur.value=[perm.value.trim(),prk.trim(),brgy.trim()].filter(Boolean).join(', ');cur.readOnly=true;cur.style.background='#e2e8f0';}else{cur.readOnly=false;cur.style.background='#f8fafc';}}
+  let uTimer=null, uAvailable=true;
+  function checkUserAvail(val){const b=document.getElementById('uAvailBadge'),u=val.trim();if(u.length<4){b.textContent='';uAvailable=false;return;}clearTimeout(uTimer);uTimer=setTimeout(()=>{fetch('/portal/?check_username='+encodeURIComponent(u)).then(r=>r.json()).then(d=>{uAvailable=d.available;b.style.color=d.available?'#16a34a':'#dc2626';b.textContent=d.available?'? Username Available':'? '+(d.message||'Unavailable');b.dataset.msg=d.message||'Username is unavailable.';});},250);}
+  function checkPwRules(){const p=document.getElementById('pwInp')?.value||'',c=document.getElementById('pwConfInp')?.value||'';const setR=(id,ok)=>{const el=document.getElementById(id);if(el){el.className='chk-item'+(ok?' ok':'');el.innerHTML=(ok?'&#10003; ':'&#9675; ')+el.innerHTML.slice(2);}};setR('rLen',p.length>=8);setR('rUp',/[A-Z]/.test(p));setR('rNum',/[0-9]/.test(p));setR('rSpec',/[^A-Za-z0-9]/.test(p));const mt=document.getElementById('pwMatchTag');if(mt){mt.style.color=(c&&p===c)?'#16a34a':'#dc2626';mt.textContent=c?(p===c?'? Match':'? Mismatch'):'';}}
+  function askConfirm(title,msg,onYes){const box=document.getElementById('confirmBox');document.getElementById('cBoxTitle').textContent=title;document.getElementById('cBoxMsg').textContent=msg;box.style.display='flex';document.getElementById('cBoxNo').onclick=()=>{box.style.display='none';};document.getElementById('cBoxYes').onclick=()=>{box.innerHTML='<div style="background:#fff;max-width:410px;width:100%;border-radius:16px;padding:26px;text-align:center;box-shadow:0 24px 48px rgba(15,23,42,.3);border-top:5px solid #1e3a8a;"><div class="p-hg">&#9203;</div><h3 style="margin:0 0 6px;font-size:1.05rem;color:#1e3a8a;">Processing Request...</h3><p style="margin:0;font-size:.84rem;color:#475569;">Please wait while BIOAS verifies your details and sends your update.</p><div class="p-track"><div class="p-fill"></div></div></div>';onYes();};}
+  function confirmStep1(){const f=document.getElementById('step1Form');if(!f.reportValidity())return;if(!uAvailable){alert(document.getElementById('uAvailBadge').dataset.msg||'Please enter a valid available username.');return;}const p=document.getElementById('pwInp').value,c=document.getElementById('pwConfInp').value;if(p.length<8||!/[A-Z]/.test(p)||!/[a-z]/.test(p)||!/[0-9]/.test(p)||!/[^A-Za-z0-9]/.test(p)){alert('Please satisfy all password security requirements.');return;}if(p!==c){alert('Passwords do not match.');return;}askConfirm('Send Verification Code','Send a 6-digit verification OTP to your email address now?',()=>f.submit());}
+  function toggleX(inpId,xId){document.getElementById(xId).style.display=document.getElementById(inpId).files.length?'inline-flex':'none';}
+  function clearFile(inpId,xId){document.getElementById(inpId).value='';document.getElementById(xId).style.display='none';}
+  function submitStep2B(){const f=document.getElementById('step2BForm');if(!f.reportValidity())return;askConfirm('Submit Application','Confirm your 2x2 photo and supporting documents are clear and submit your registration?',()=>f.submit());}
+  const tEl=document.getElementById('otpTimer');if(tEl){let sec=119;const iv=setInterval(()=>{sec--;if(sec<=0){clearInterval(iv);tEl.textContent='00:00';const rb=document.getElementById('resendOtpBtn');rb.disabled=false;rb.style.color='#1e3a8a';rb.style.cursor='pointer';}else{tEl.textContent=String(Math.floor(sec/60)).padStart(2,'0')+':'+String(sec%60).padStart(2,'0');}},1000);}
+  function openPrivacyModal(){document.getElementById('privacyModal').style.display='flex';}
+  function applyPrivacyChoice(){
+    const ok=document.getElementById('privAgreeRadio').checked;
+    const dec=document.getElementById('privDeclineRadio').checked;
+    if(!ok&&!dec){alert('Please select either "I agree and consent" or "I do not agree" before clicking Done.');return;}
+    document.getElementById('consentChk').checked=ok;
+    document.getElementById('privacyModal').style.display='none';
+  }
+  function submitResendOtp(){askConfirm('Resend OTP','Send a fresh 6-digit verification code to your email?',()=>document.getElementById('resendOtpForm').submit());}
+</script>
+</body>
+</html>
