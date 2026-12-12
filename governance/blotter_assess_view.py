@@ -279,7 +279,7 @@ def blotter_assess_page(request, blotter_id):
                 _raw_b = f_item.read()
                 f_item.seek(0)
                 BlotterInternalAnnex.objects.create(blotter_case=bc, title=f"{w_ref} ? Signed Walk-In Interview ({f_item.name})", file=f_item, file_data=_raw_b, content_type=getattr(f_item, "content_type", "application/octet-stream") or "application/octet-stream", uploaded_by=f"{actor_name} ({actor_role})")
-            SystemAuditLog.objects.create(barangay=brgy, action_type="BLOTTER_WALKIN_INTERVIEW_LOGGED", actor_name=actor_name, actor_role=actor_role, reference_code=w_ref, details=f"Logged in-person walk-in interview {w_ref} for {bc.case_number} (scans attached: {len(w_files)}).")
+            SystemAuditLog.objects.create(barangay=brgy, action_type="BLOTTER_WALKIN_INTERVIEW", actor_name=actor_name, actor_role=actor_role, reference_code=w_ref, details=f"Logged in-person walk-in interview {w_ref} for {bc.case_number} (scans attached: {len(w_files)}).")
             request.session["bioas_blotter_assess_notice"] = f"Walk-in interview logged ({w_ref}) & reflected in Section 3! Citizen Portal online prompt locked."
             return redirect(request.get_full_path())
 
