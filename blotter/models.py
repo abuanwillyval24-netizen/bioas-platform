@@ -363,7 +363,7 @@ class BlotterCase(models.Model):
             "--------------------------------------------------------------------------------",
             "Filed & Digitally Attested By:",
             "",
-            f"   {self.complainant_name.upper()}",
+            f"   {_c0_clean.upper()}",
             "   Complainant Printed Name (Auto-Stamped From 201 Masterlist)",
             f"   201 Ref ID : {c_qr}",
             f"   Timestamp  : {ts_exact}",
