@@ -744,18 +744,25 @@ def command_dashboard(request):
                 SystemAuditLog.objects.create(barangay=active_barangay, action_type="VAWC_MISCLASSIFIED_CLOSED_ICN", actor_name=actor_name, actor_role=actor_role, reference_code=icn, details=f"Closed misclassified VAWC entry {vc.case_number} via {icn}: {rsn}")
                 action_notice = f"Closed misclassified VAWC record {vc.case_number} via {icn}. Clearance hold lifted; citizen notified to file a new regular KP Blotter."
         elif act == "CREATE_VAWC_BPO" and active_barangay and ("VAWC" in visible_modules):
-            import secrets
-            v_code = f"VAWC-{timezone.now().year}-{secrets.randbelow(9000)+1000}-{secrets.token_hex(2).upper()}"
-            BlotterCase.objects.create(
-                barangay=active_barangay, case_number=v_code, category="VAWC_RA9262", is_vawc_confidential=True,
-                complainant_name=request.POST.get("victim_name", "").strip(),
-                respondent_name=request.POST.get("respondent_name", "").strip(),
-                incident_location=request.POST.get("incident_location", "").strip(),
-                narrative_summary=request.POST.get("narrative", "").strip(),
+            from .models import WalkInIncidentTicket
+            v_icn = (request.POST.get("vawc_icn_code") or str()).strip().upper()
+            v_tkt = WalkInIncidentTicket.objects.filter(barangay=active_barangay, icn_code=v_icn, status="OPEN").first() if v_icn else None
+            if not v_tkt or v_tkt.category != "WALKIN_VAWC":
+                action_error = "Blocked: Valid OPEN Walk-In VAWC ICN (WALKIN_VAWC) is required before logging a sealed VAWC / BPO record."
+            else:
+                v_tkt.status = "CLOSED_ARCHIVED"; v_tkt.closed_at = timezone.now(); v_tkt.resolution_note = "Logged into VAWC Desk"; v_tkt.save()
+                import secrets
+                v_code = f"VAWC-{timezone.now().year}-{secrets.randbelow(9000)+1000}-{secrets.token_hex(2).upper()}"
+                BlotterCase.objects.create(
+                    barangay=active_barangay, case_number=v_code, category="VAWC_RA9262", is_vawc_confidential=True,
+                    complainant_name=request.POST.get("victim_name", "").strip(),
+                    respondent_name=request.POST.get("respondent_name", "").strip(),
+                    incident_location=request.POST.get("incident_location", "").strip(),
+                    narrative_summary=request.POST.get("narrative", "").strip(),
                 presiding_officer=actor_name,
-            )
-            SystemAuditLog.objects.create(barangay=active_barangay, action_type="PORTAL_SYNC_APPROVED", actor_name=actor_name, actor_role=actor_role, reference_code=v_code, details="Confidential RA 9262 VAWC / BPO case logged (identity sealed).")
-            action_notice = f"Confidential RA 9262 VAWC / BPO Record {v_code} logged and sealed."
+                )
+                SystemAuditLog.objects.create(barangay=active_barangay, action_type="PORTAL_SYNC_APPROVED", actor_name=actor_name, actor_role=actor_role, reference_code=v_code, details="Confidential RA 9262 VAWC / BPO case logged (identity sealed).")
+                action_notice = f"Confidential RA 9262 VAWC / BPO Record {v_code} logged and sealed."
         elif act == "UPDATE_ANON_REPORT" and active_barangay:
             from .models import AnonymousCommunityReport
             ar = AnonymousCommunityReport.objects.filter(barangay=active_barangay, id=request.POST.get("anon_id")).first()
