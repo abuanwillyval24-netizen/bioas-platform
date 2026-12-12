@@ -94,7 +94,15 @@ def blotter_assess_page(request, blotter_id):
             bc.respondent_citizen = _m1
     _tag_m = _re.search(r"\[Tagged 201 Respondents:\s*([^\]]+)\]", bc.narrative_summary or "", flags=_re.I)
     _tagged_qr_list = list(dict.fromkeys([q.strip().upper() for q in _tag_m.group(1).split(",") if q.strip()])) if _tag_m else []
-    _raw_rnames = [x.strip() for x in _re.split(r"[,;\n]+", bc.respondent_name or "") if x.strip()] or [bc.respondent_name or ""]
+    _c0 = (bc.complainant_name or str()).split(chr(40)+chr(43))[0].strip()
+    complainant_rows = [dict(idx=1, role=chr(80)+chr(114)+chr(105)+chr(109)+chr(97)+chr(114)+chr(121)+chr(32)+chr(67)+chr(111)+chr(109)+chr(112)+chr(108)+chr(97)+chr(105)+chr(110)+chr(97)+chr(110)+chr(116), raw_name=_c0, matched=bc.complainant_citizen)]
+    _seen_cn = {_c0.split(chr(91))[0].strip().lower()}
+    if chr(40)+chr(43)+chr(32)+chr(67)+chr(79)+chr(45)+chr(67)+chr(79)+chr(77)+chr(80)+chr(76)+chr(65)+chr(73)+chr(78)+chr(65)+chr(78)+chr(84)+chr(83)+chr(58) in (bc.complainant_name or str()).upper():
+        for _cn in [x.strip() for x in (bc.complainant_name or str()).split(chr(58), 1)[1].rstrip(chr(41)+chr(32)).split(chr(44)) if x.strip()]:
+            if _cn.lower() not in _seen_cn:
+                _seen_cn.add(_cn.lower())
+                complainant_rows.append(dict(idx=len(complainant_rows)+1, role=chr(67)+chr(111)+chr(45)+chr(67)+chr(111)+chr(109)+chr(112)+chr(108)+chr(97)+chr(105)+chr(110)+chr(97)+chr(110)+chr(116), raw_name=_cn+chr(32)+chr(91)+chr(78)+chr(111)+chr(110)+chr(45)+chr(82)+chr(101)+chr(115)+chr(105)+chr(100)+chr(101)+chr(110)+chr(116)+chr(32)+chr(47)+chr(32)+chr(84)+chr(114)+chr(97)+chr(110)+chr(115)+chr(105)+chr(101)+chr(110)+chr(116)+chr(93), matched=None))
+    _raw_rnames = [x.strip() for x in _re.split(r"[,;\n]+", (bc.respondent_name or str()).split(chr(40)+chr(43))[0].strip()) if x.strip()] or [(bc.respondent_name or str()).split(chr(40)+chr(43))[0].strip()]
     _p1_name = bc.respondent_citizen.full_name if bc.respondent_citizen else _raw_rnames[0]
     party_rows = [{"idx": 1, "role": "Primary Respondent", "raw_name": _p1_name, "matched": bc.respondent_citizen}]
     _seen_qrs = {bc.respondent_citizen.citizen_qr_id.upper()} if bc.respondent_citizen else set()
@@ -125,6 +133,11 @@ def blotter_assess_page(request, blotter_id):
         if _matched:
             _seen_qrs.add(_matched.citizen_qr_id.upper())
         _seen_names.add(_nm.lower())
+        if _is_cocomp:
+            if _nm.split(chr(91))[0].strip().lower() not in _seen_cn:
+                _seen_cn.add(_nm.split(chr(91))[0].strip().lower())
+                complainant_rows.append(dict(idx=len(complainant_rows)+1, role=_role, raw_name=_nm, matched=_matched))
+            continue
         party_rows.append({"idx": len(party_rows) + 1, "role": _role, "raw_name": _nm, "matched": _matched})
 
     for _tqr in _tagged_qr_list:
@@ -582,7 +595,7 @@ def blotter_assess_page(request, blotter_id):
         "bc": bc, "brgy": brgy, "actor_name": actor_name, "actor_role": actor_role, "is_decision_official": is_decision_official, "is_front_desk": is_front_desk, "is_endorsed_next_tier": is_endorsed_next_tier,
         "annexes": list(bc.internal_annexes.all()), "issued_summons": list(bc.summons.select_related("recipient_citizen").order_by("id")), "issued_summons": list(bc.summons.select_related("recipient_citizen").order_by("id")),
         "is_case_locked": bc.stage in ("SETTLED_MEDIATION", "SETTLED_CONCILIATION", "CFA_ISSUED", "DISMISSED", "CLOSED_ARCHIVED"),
-        "notice": notice, "err_msg": err_msg, "residents": residents, "residents_json": residents_json, "comp_photo_src": ((getattr(bc.complainant_citizen, "photo_data_uri", "") or (bc.complainant_citizen.photo.url if bc.complainant_citizen and bc.complainant_citizen.photo else "")) if bc.complainant_citizen else ""), "summons_list": summons_list, "today_iso": timezone.localtime(timezone.now()).strftime("%Y-%m-%d"), "can_reschedule_now": (lambda _s, _p: (True if (not _s or not _s.hearing_date or not _p(_s.hearing_date, _s.hearing_time)) else timezone.localtime(timezone.now()) >= _p(_s.hearing_date, _s.hearing_time)))(bc.summons.filter(attempt_number=bc.current_attempt_number).first(), __import__("governance.kp_reschedule_flow", fromlist=["_parse_local_dt"])._parse_local_dt), "active_hearing_label": (lambda _s, _p: (_p(_s.hearing_date, _s.hearing_time).strftime("%b %d, %Y %I:%M %p") if (_s and _s.hearing_date and _p(_s.hearing_date, _s.hearing_time)) else ""))(bc.summons.filter(attempt_number=bc.current_attempt_number).first(), __import__("governance.kp_reschedule_flow", fromlist=["_parse_local_dt"])._parse_local_dt), "party_rows": party_rows, "stmt_revisions_json": _json.dumps([{"rev": i+1, "header": m.group(1), "body": m.group(2).strip()} for i, m in enumerate(_re.finditer(r"\[(Complainant Interview Statement[^\]]+)\]:\s*(.*?)(?=\n\n\[|$)", bc.clean_narrative or "", flags=_re.S))]),
+        "notice": notice, "err_msg": err_msg, "residents": residents, "residents_json": residents_json, "comp_photo_src": ((getattr(bc.complainant_citizen, "photo_data_uri", "") or (bc.complainant_citizen.photo.url if bc.complainant_citizen and bc.complainant_citizen.photo else "")) if bc.complainant_citizen else ""), "summons_list": summons_list, "today_iso": timezone.localtime(timezone.now()).strftime("%Y-%m-%d"), "can_reschedule_now": (lambda _s, _p: (True if (not _s or not _s.hearing_date or not _p(_s.hearing_date, _s.hearing_time)) else timezone.localtime(timezone.now()) >= _p(_s.hearing_date, _s.hearing_time)))(bc.summons.filter(attempt_number=bc.current_attempt_number).first(), __import__("governance.kp_reschedule_flow", fromlist=["_parse_local_dt"])._parse_local_dt), "active_hearing_label": (lambda _s, _p: (_p(_s.hearing_date, _s.hearing_time).strftime("%b %d, %Y %I:%M %p") if (_s and _s.hearing_date and _p(_s.hearing_date, _s.hearing_time)) else ""))(bc.summons.filter(attempt_number=bc.current_attempt_number).first(), __import__("governance.kp_reschedule_flow", fromlist=["_parse_local_dt"])._parse_local_dt), "complainant_rows": complainant_rows, "party_rows": party_rows, "stmt_revisions_json": _json.dumps([{"rev": i+1, "header": m.group(1), "body": m.group(2).strip()} for i, m in enumerate(_re.finditer(r"\[(Complainant Interview Statement[^\]]+)\]:\s*(.*?)(?=\n\n\[|$)", bc.clean_narrative or "", flags=_re.S))]),
     })
 
 from django.views.decorators.clickjacking import xframe_options_sameorigin
