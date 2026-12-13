@@ -137,3 +137,46 @@
 <script>function detectMobileHw(){var ua=(navigator.userAgent||'')+' '+(navigator.platform||'');if(/Android|iPhone|iPad|iPod|Mobile|armv8|aarch64/i.test(ua))return true;if(navigator.userAgentData&&navigator.userAgentData.mobile)return true;if(Math.max(screen.width||0,screen.height||0)<1024)return true;if((navigator.maxTouchPoints||0)>1&&!/Win32|Win64|MacIntel/i.test(navigator.platform||''))return true;if(Math.min(screen.width||9999,screen.height||9999)<720)return true;try{var c=document.createElement('canvas'),g=c.getContext('webgl');if(g){var d=g.getExtension('WEBGL_debug_renderer_info');if(d&&/Adreno|Mali|PowerVR|Apple GPU|Immortalis/i.test(g.getParameter(d.UNMASKED_RENDERER_WEBGL)||''))return true;}}catch(e){}return false;}function checkMobOfficial(){var r=document.getElementById('roleSelector'),b=document.getElementById('mobOffWarn'),hw=document.getElementById('desktopHwVerifiedInp'),btn=document.querySelector('form button[type=submit]');var isMob=detectMobileHw();if(hw)hw.value=isMob?'0':'DESKTOP_VERIFIED';var block=(isMob&&r&&r.value==='OFFICIAL');if(b)b.style.display=block?'block':'none';if(btn){btn.disabled=block;btn.style.opacity=block?'0.45':'1';btn.style.cursor=block?'not-allowed':'pointer';}}document.addEventListener('DOMContentLoaded',checkMobOfficial);</script>
 <div style="text-align:center;margin:8px 0 14px"><button type="button" onclick="openBioasPwaModal()" style="background:linear-gradient(135deg,#0f172a,#1e3a8a);color:#fff;border:1.5px solid #f59e0b;border-radius:999px;padding:9px 18px;font-size:.82rem;font-weight:900;cursor:pointer;box-shadow:0 4px 14px rgba(15,23,42,.18)">&#128241; Install BIOAS Mobile App (iPhone &bull; Android &bull; Huawei)</button></div><div id="bioasPwaModal" onclick="if(event.target===this)this.style.display='none'" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,.72);z-index:10090;align-items:center;justify-content:center;padding:16px"><div style="background:#fff;border-radius:18px;max-width:460px;width:100%;padding:20px;box-shadow:0 20px 50px rgba(0,0,0,.35);text-align:center;position:relative"><button type="button" onclick="document.getElementById('bioasPwaModal').style.display='none'" style="position:absolute;top:12px;right:12px;border:0;background:#f1f5f9;border-radius:50%;width:30px;height:30px;font-weight:900;cursor:pointer">&times;</button><h3 style="margin:0 0 4px;color:#1e3a8a;font-size:1.05rem">&#128241; Install BIOAS Official Phone App</h3><p style="margin:0 0 12px;font-size:.78rem;color:#475569">Scan this QR code from Desktop/Kiosk with your phone camera, or tap Install below:</p><img src="/pwa-install-qr.png" alt="Install BIOAS QR" style="width:180px;height:180px;border:2px solid #cbd5e1;border-radius:12px;padding:6px;background:#fff"><div style="margin:12px 0"><button type="button" id="bioasNativeInstallBtn" onclick="triggerBioasNativeInstall()" style="display:none;width:100%;background:#0f766e;color:#fff;border:0;border-radius:10px;padding:11px;font-size:.88rem;font-weight:900;cursor:pointer">&#11015; Install App Directly Now</button></div><div style="text-align:left;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:10px 12px;font-size:.75rem;color:#334155;line-height:1.55"><div><strong>Android &amp; Huawei:</strong> Tap <em>Install App Directly Now</em> above (or browser menu <b>&vellip;</b> &rarr; <b>Install App / Add to Home Screen</b>).</div><div style="margin-top:6px"><strong>iPhone / iPad (Safari):</strong> Tap the <b>Share (&uarr;)</b> button at the bottom &rarr; <b>Add to Home Screen</b>.</div></div></div></div><script>var _bioasDeferredPrompt=null;if('serviceWorker' in navigator){navigator.serviceWorker.register('/service-worker.js').catch(function(){});}window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();_bioasDeferredPrompt=e;var b=document.getElementById('bioasNativeInstallBtn');if(b)b.style.display='block';});function openBioasPwaModal(){var m=document.getElementById('bioasPwaModal');if(m)m.style.display='flex';}function triggerBioasNativeInstall(){if(_bioasDeferredPrompt){_bioasDeferredPrompt.prompt();_bioasDeferredPrompt.userChoice.finally(function(){_bioasDeferredPrompt=null;});}}if(location.search.indexOf('install_app=1')!==-1){window.addEventListener('load',function(){setTimeout(openBioasPwaModal,350);});}</script>
 </body></html>
+<style id="bioas-login-mob-opt">
+@media (max-width: 768px) {
+  .hero-stage { padding: 16px 14px 18px !important; min-height: auto !important; gap: 14px !important; }
+  .top-row { gap: 14px !important; }
+  .brand h1 { font-size: 1.25rem !important; }
+  .brand p { font-size: .8rem !important; }
+  .seal, .seal-fallback { width: 48px !important; height: 48px !important; }
+  .login-card { width: 100% !important; padding: 18px 16px !important; }
+  .login-card input, .login-card select { font-size: 16px !important; min-height: 44px !important; }
+  .login-card button[type="submit"] { min-height: 46px !important; font-size: .95rem !important; }
+  footer .bioas-acc-hdr {
+    display: flex !important; justify-content: space-between !important; align-items: center !important;
+    cursor: pointer !important; padding: 10px 0 !important; margin: 0 !important;
+    border-bottom: 1px solid rgba(255,255,255,.15) !important; user-select: none;
+  }
+  footer .bioas-acc-hdr::after { content: "+"; font-size: 1.1rem; font-weight: 900; color: #fbbf24; }
+  footer .bioas-acc-hdr.open::after { content: "−"; }
+  footer .bioas-acc-body { display: none !important; padding-top: 8px !important; }
+  footer .bioas-acc-hdr.open + .bioas-acc-body { display: block !important; }
+  .tier2-grid { grid-template-columns: 1fr !important; gap: 10px !important; }
+}
+</style>
+<script>
+document.addEventListener('DOMContentLoaded', function(){
+  var ft = document.querySelector('footer');
+  if(!ft) return;
+  ft.querySelectorAll('h4, h5').forEach(function(h){
+    var txt = (h.textContent || '').trim();
+    if(/Republic of the Philippines/i.test(txt)) return;
+    var wrap = document.createElement('div');
+    wrap.className = 'bioas-acc-body';
+    var nxt = h.nextElementSibling;
+    while(nxt){
+      var after = nxt.nextElementSibling;
+      wrap.appendChild(nxt);
+      nxt = after;
+    }
+    h.parentNode.appendChild(wrap);
+    h.classList.add('bioas-acc-hdr');
+    h.addEventListener('click', function(){ h.classList.toggle('open'); });
+  });
+});
+</script>
