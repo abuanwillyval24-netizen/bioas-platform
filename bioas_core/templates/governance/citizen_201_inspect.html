@@ -31,6 +31,15 @@
       .val { font-size: .75rem; font-weight: 800; color: #000000; margin-top: 1px; line-height: 1.2; }
       .sys-footer { margin-top: 5px; padding: 4px; font-size: .6rem; }
     }
+    @media screen and (max-width: 900px) {
+      html, body { max-width: 100%; overflow-x: hidden; }
+      .wrap { max-width: 100%; margin: 12px auto; padding: 0 10px 96px; }
+      .card { padding: 14px 12px; border-radius: 10px; }
+      .sec-title { font-size: .8rem; flex-wrap: wrap; gap: 4px; }
+      .grid-3 { grid-template-columns: 1fr !important; gap: 9px; }
+      .item { padding: 9px 11px; min-width: 0; }
+      .val { font-size: .92rem; overflow-wrap: anywhere; word-break: normal; }
+    }
   </style>
 </head>
 <body>
