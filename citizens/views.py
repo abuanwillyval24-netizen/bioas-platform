@@ -1412,6 +1412,7 @@ th{background:#f8fafc;color:#475569;font-size:.74rem;text-transform:uppercase}
 input{width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:6px}
 button{background:{{ p_col }};color:#fff;border:0;padding:9px 16px;border-radius:6px;font-weight:700;cursor:pointer}
 .x-del-btn{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:999px;background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5;font-size:.76rem;font-weight:900;cursor:pointer;transition:all .16s ease;margin-left:6px;padding:0;vertical-align:middle}.x-del-btn:hover{background:#dc2626;color:#fff;transform:scale(1.14);box-shadow:0 3px 8px rgba(220,38,38,.32)}
+@media screen and (max-width:900px){html,body{max-width:100%;overflow-x:hidden}.top{padding:12px 14px;flex-wrap:wrap;gap:8px}.wrap{margin:12px auto;padding:0 10px 96px}.card{padding:14px 12px}table,thead,tbody,th,td,tr{display:block;width:100%}thead{display:none}tr{background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:10px 12px;margin-bottom:10px}td{border:0;padding:3px 0;font-size:.82rem;word-break:break-word}td:first-child{font-size:.9rem;font-weight:800;color:#0f172a;margin-bottom:4px}td:last-child{margin-top:8px;padding-top:6px;border-top:1px dashed #cbd5e1}}
 </style></head><body>
 <div class="top">
   <div><strong>201 Supporting Documents Repository</strong> &mdash; {{ citizen.barangay.name }}</div>
