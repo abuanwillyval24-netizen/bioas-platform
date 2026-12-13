@@ -1,3 +1,5 @@
+from governance.supervisory_auth import supervisory_login, activate_official_invite, download_inter_tier_vault
+from citizens.views import protected_citizen_media_serve
 from bioas_core.pwa_views import pwa_manifest, pwa_service_worker, pwa_icon, pwa_install_qr
 from django.contrib import admin
 from django.urls import path, re_path
@@ -10,7 +12,6 @@ from governance.views import command_dashboard, theme_settings, staff_login, sta
 from governance.cert_assess_view import certificate_assess_page
 from governance.blotter_assess_view import blotter_assess_page, blotter_annex_serve, blotter_print_page, blotter_merged_pdf, blotter_summon_pdf, blotter_cfa_pdf, blotter_settlement_pdf, blotter_resolution_pdf
 from governance.template_studio import template_studio_page
-from governance.supervisory_auth import supervisory_login, activate_official_invite, download_inter_tier_vault
 from governance.portal_info import portal_info
 from governance.staff_turnover import staff_roster_and_turnover, approve_staff_account, download_term_archive
 from citizens.views import citizen_portal, citizen_home, approve_citizen, review_citizen_photo, update_report_status, citizen_docs_repository, citizen_201_inspect, citizen_proof_pdf, citizen_live_sync_api, citizen_account_recovery, citizen_reveal_secret_answer_api, citizen_verify_current_pw_api
@@ -27,7 +28,6 @@ urlpatterns = [
     path("login/", staff_login, name="staff_login"),
     path("supervisory-login/", supervisory_login, name="supervisory_login"),
     path("activate-official/<str:token>/", activate_official_invite, name="activate_official_invite"),
-    path("inter-tier-vault/<int:dreq_id>/", download_inter_tier_vault, name="download_inter_tier_vault"),
     path("logout/", staff_logout, name="staff_logout"),
     path("portal-info/", portal_info, name="portal_info"),
     path("", command_dashboard, name="command_dashboard"),
@@ -40,6 +40,9 @@ urlpatterns = [
     path("anonymous-report/", public_anonymous_report, name="public_anonymous_report"),
     path('recover-account/', citizen_account_recovery, name='citizen_account_recovery'),
     path("citizen-home/", citizen_home, name="citizen_home"),
+    path("citizen/vault/upload/", citizen_vault_upload, name="citizen_vault_upload"),
+    path("citizen/vault/serve/<int:item_id>/<str:side>/", citizen_vault_serve, name="citizen_vault_serve"),
+    path("citizen/vault/delete/<int:item_id>/", citizen_vault_delete, name="citizen_vault_delete"),
     path("citizen/api/reveal-secret-answer/", citizen_reveal_secret_answer_api, name="citizen_reveal_secret_answer_api"),
     path("citizen/api/verify-current-password/", citizen_verify_current_pw_api, name="citizen_verify_current_pw_api"),
     path("citizen/api/live-sync/", citizen_live_sync_api, name="citizen_live_sync_api"),
@@ -67,5 +70,6 @@ urlpatterns = [
     path("api/hybrid-sync/pull/", hybrid_sync_pull, name="hybrid_sync_pull"),
     path("api/icn-201-lookup/", api_icn_201_lookup, name="api_icn_201_lookup"),
     path("api/icn-verify/", api_icn_verify, name="api_icn_verify"),
-    re_path(r"^media/(?!inter_tier_vault/)(?P<path>.*)$", serve, {"document_root": settings.MEDIA_ROOT}),
+    re_path(r"^media/(?P<path>(?:citizen_201|citizens/repository_docs|citizen_docs|citizen_vault)/.*)$", protected_citizen_media_serve, name="protected_citizen_media_serve"),
+    re_path(r"^media/(?!inter_tier_vault/|citizen_201/|citizens/repository_docs/|citizen_docs/|citizen_vault/)(?P<path>.*)$", serve, {"document_root": settings.MEDIA_ROOT}),
 ]

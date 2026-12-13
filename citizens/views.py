@@ -459,13 +459,13 @@ def citizen_home(request):
             request.session["citizen_otp_code"] = code
             request.session["citizen_otp_cids"] = [c.id for c in cands]
             request.session["citizen_otp_choices"] = [{"qr": c.citizen_qr_id, "user": c.portal_username or "", "name": c.full_name} for c in cands]
-            request.session["citizen_otp_expires"] = int(time.time()) + 600
+            request.session["citizen_otp_expires"] = int(time.time()) + 300
             request.session["citizen_otp_attempts"] = 0
             acct_txt = chr(10).join(f"- {c.full_name} | Ref: {c.citizen_qr_id} | User: {c.portal_username}" for c in cands)
             try:
                 from django.core.mail import send_mail
                 from django.conf import settings as djs
-                send_mail(f"[{cands[0].barangay.name}] Account Recovery OTP: {code}", f"Accounts:{chr(10)}{acct_txt}{chr(10)}OTP (10 mins): {code}", getattr(djs, "DEFAULT_FROM_EMAIL", None), [rec_email], fail_silently=False)
+                send_mail(f"[{cands[0].barangay.name}] Account Recovery OTP: {code}", f"Accounts:{chr(10)}{acct_txt}{chr(10)}OTP (5 mins): {code}", getattr(djs, "DEFAULT_FROM_EMAIL", None), [rec_email], fail_silently=False)
             except Exception as me:
                 print("OTP_MAIL_ERR:", repr(me))
         notice = "6-digit OTP and account credentials sent to your email! Enter the OTP and your new password below."
@@ -479,7 +479,7 @@ def citizen_home(request):
         t_ref = re.sub(r"[\u2010-\u2015\s]+", "-", request.POST.get("target_ref_or_user", "").strip()).strip("-").upper()
         new_pw = request.POST.get("new_password", "").strip()
         if not request.session.get("citizen_otp_code") or time.time() > exp_t:
-            error, otp_stage = "Your 6-digit OTP expired (10-minute limit). Please request a new OTP.", "VERIFY"
+            error, otp_stage = "Your 6-digit OTP expired (5-minute limit). Please request a new OTP.", "VERIFY"
         elif att_n >= 5:
             error, otp_stage = "Maximum 5 OTP attempts exceeded. Please request a new OTP.", "VERIFY"
         elif request.POST.get("otp_code", "").strip() != request.session.get("citizen_otp_code"):
@@ -1738,6 +1738,9 @@ def citizen_account_recovery(request):
     from django.core.cache import cache
     from governance.models import TrustedLoginDevice
     from audit_analytics.models import SystemAuditLog
+    if request.GET.get('reset') == '1':
+        for k in ('citizen_otp_code','citizen_otp_cids','citizen_otp_choices','citizen_otp_expires','citizen_otp_attempts','citizen_otp_pending','sqa_verified_cid'): request.session.pop(k, None)
+        return redirect('/recover-account/')
     _rn = request.session.pop('rec_flash_notice', '')
     otp_stage, notice, error = ('VERIFY' if (request.method == 'GET' and (request.session.get('citizen_otp_code') or request.session.get('citizen_otp_pending')) and time.time() < request.session.get('citizen_otp_expires', 0)) else ('SECRET_QA_RESET' if (request.method == 'GET' and request.session.get('sqa_verified_cid')) else '')), _rn, ''
     rec_email = (request.POST.get('rec_email') or '').strip()
@@ -1750,18 +1753,18 @@ def citizen_account_recovery(request):
             code = str(random.randint(100000, 999999))
             request.session['citizen_otp_code'] = code
             request.session['citizen_otp_cids'] = [c.id for c in cands]
-            request.session['citizen_otp_choices'] = [{'qr': c.citizen_qr_id, 'user': c.portal_username or '', 'name': c.full_name} for c in cands]
-            request.session['citizen_otp_expires'] = int(time.time()) + 600
+            request.session['citizen_otp_choices'] = [{'qr': c.citizen_qr_id, 'user': c.portal_username or '', 'name': ' '.join((w[:2]+'*'*max(1,len(w)-3)+w[-1] if len(w)>3 else (w[0]+'*'*(len(w)-1) if len(w)>1 else w)) for w in c.full_name.split()), 'masked_qr': (c.citizen_qr_id[:8]+'***'+c.citizen_qr_id[-4:]) if len(c.citizen_qr_id)>12 else c.citizen_qr_id} for c in cands]
+            request.session['citizen_otp_expires'] = int(time.time()) + 300
             request.session['citizen_otp_attempts'] = 0
             acct_txt = chr(10).join(f'- {c.full_name} | Ref: {c.citizen_qr_id} | User: {c.portal_username}' for c in cands)
             try:
                 from django.core.mail import send_mail
                 from django.conf import settings as djs
-                send_mail(f'[{cands[0].barangay.name}] Account Recovery OTP: {code}', f'Accounts:{chr(10)}{acct_txt}{chr(10)}OTP (10 mins): {code}', getattr(djs, 'DEFAULT_FROM_EMAIL', None), [rec_email], fail_silently=False)
+                send_mail(f'[{cands[0].barangay.name}] Account Recovery OTP: {code}', f'Accounts:{chr(10)}{acct_txt}{chr(10)}OTP (5 mins): {code}', getattr(djs, 'DEFAULT_FROM_EMAIL', None), [rec_email], fail_silently=False)
             except Exception as me:
                 print('OTP_MAIL_ERR:', repr(me))
         request.session['citizen_otp_pending'] = True
-        request.session['citizen_otp_expires'] = int(time.time()) + 600
+        request.session['citizen_otp_expires'] = int(time.time()) + 300
         request.session['rec_flash_notice'] = '6-digit OTP and account credentials sent to your email! Enter the OTP and your new password below.'
         return redirect('/recover-account/')
     elif top_act == 'RESET_PASSWORD_OTP':
@@ -1774,7 +1777,7 @@ def citizen_account_recovery(request):
         if new_pw != cfm_pw:
             error, otp_stage = 'New password and confirmation password do not match.', 'VERIFY'
         elif not request.session.get('citizen_otp_code') or time.time() > exp_t:
-            error, otp_stage = 'Your 6-digit OTP expired (10-minute limit). Please request a new OTP.', 'VERIFY'
+            error, otp_stage = 'Your 6-digit OTP expired (5-minute limit). Please request a new OTP.', 'VERIFY'
         elif att_n >= 5:
             error, otp_stage = 'Maximum 5 OTP attempts exceeded. Please request a new OTP.', 'VERIFY'
         elif request.POST.get('otp_code', '').strip() != request.session.get('citizen_otp_code'):
@@ -1946,3 +1949,46 @@ def citizen_vault_delete(request, item_id):
             os.remove(item.back_file.path)
         item.delete()
     return JsonResponse({"ok": True})
+
+
+def protected_citizen_media_serve(request, path):
+    import os, mimetypes
+    from django.conf import settings
+    from django.http import FileResponse, Http404, HttpResponseForbidden
+    from django.utils._os import safe_join
+    from audit_analytics.models import SystemAuditLog
+    norm = (path or '').lstrip('/').replace('\\', '/')
+    prefixes = ('citizen_201/', 'citizens/repository_docs/', 'citizen_docs/', 'citizen_vault/')
+    if not any(norm.startswith(p) for p in prefixes):
+        raise Http404('Invalid protected media path.')
+    cit_auth_id = request.session.get('citizen_auth_id')
+    is_staff = bool(getattr(request, 'user', None) and request.user.is_authenticated)
+    if not cit_auth_id and not is_staff:
+        return HttpResponseForbidden('RA 10173 Protected Media: Authentication required.')
+    full_path = safe_join(settings.MEDIA_ROOT, norm)
+    if not os.path.isfile(full_path):
+        raise Http404('Protected media file not found.')
+    parts = norm.split('/')
+    owner_id = int(parts[1]) if (len(parts) > 2 and parts[0] == 'citizen_vault' and parts[1].isdigit()) else None
+    if not is_staff:
+        if owner_id is not None and int(cit_auth_id) != owner_id:
+            return HttpResponseForbidden('RA 10173 Access Denied: You may only access your own vault files.')
+        if owner_id is None:
+            c_obj = CitizenProfile.objects.filter(id=cit_auth_id).first()
+            if not c_obj:
+                return HttpResponseForbidden('RA 10173 Access Denied.')
+            rel_matches = [str(f or '') for f in (getattr(c_obj, 'photo_2x2', ''), getattr(c_obj, 'supporting_document', '')) if f]
+            repo_matches = [str(d.file or '') for d in c_obj.repository_docs.all() if getattr(d, 'file', None)]
+            if norm not in rel_matches and norm not in repo_matches:
+                return HttpResponseForbidden('RA 10173 Access Denied: File ownership not verified.')
+    else:
+        brgy = getattr(request, 'active_barangay', None)
+        if not brgy:
+            c_ref = CitizenProfile.objects.filter(id=owner_id).first() if owner_id else None
+            brgy = c_ref.barangay if c_ref else None
+        if brgy:
+            SystemAuditLog.objects.create(barangay=brgy, action_type='RA10173_PROTECTED_MEDIA_VIEW', actor_name=(request.user.get_full_name() or request.user.username), actor_role='Barangay Official / Staff', reference_code=f'CIT-{owner_id}' if owner_id else '201-MEDIA', details=f'Accessed protected media file: {norm[:180]}')
+    ctype, _ = mimetypes.guess_type(full_path)
+    resp = FileResponse(open(full_path, 'rb'), content_type=ctype or 'application/octet-stream')
+    resp['Cache-Control'] = 'private, no-store, max-age=0'
+    return resp
