@@ -40,6 +40,15 @@
       .item { padding: 9px 11px; min-width: 0; }
       .val { font-size: .92rem; overflow-wrap: anywhere; word-break: normal; }
     }
+  
+    @media screen and (max-width: 900px) {
+      .top { padding: 11px 12px; gap: 8px; }
+      .top-dev-badge, .top-act-btns { display: none !important; }
+      .id-hero-card { text-align: center; }
+      .id-hero-card > div { flex-direction: column !important; align-items: center !important; text-align: center !important; width: 100%; }
+      .id-hero-card .no-print { margin-left: 0 !important; width: 100%; }
+      .id-hero-card .no-print a { display: block !important; width: 100%; text-align: center; margin-top: 8px; }
+    }
   </style>
 </head>
 <body>
@@ -350,5 +359,6 @@
     </div>
   </div>
 <script class="no-print">setInterval(async function(){if(document.hidden)return;try{var r=await fetch(location.href);if(!r.ok)return;var d=new DOMParser().parseFromString(await r.text(),'text/html');var cw=document.querySelector('.wrap'),nw=d.querySelector('.wrap');if(cw&&nw&&cw.innerHTML!==nw.innerHTML&&!document.querySelector('#walkinRecoveryDrawer[style*=block]'))cw.innerHTML=nw.innerHTML;}catch(e){}},5000);</script>
+<script>if(window.innerWidth<=900){var t=document.querySelector('.top');if(t){t.querySelectorAll('span').forEach(function(sp){if(sp.textContent.indexOf('Detected:')!==-1)sp.classList.add('top-dev-badge');});if(t.children[1])t.children[1].classList.add('top-act-btns');}var fc=document.querySelector('.wrap > .card');if(fc)fc.classList.add('id-hero-card');}</script>
 </body>
 </html>
