@@ -1982,6 +1982,8 @@ def protected_citizen_media_serve(request, path):
             if norm not in rel_matches and norm not in repo_matches:
                 return HttpResponseForbidden('RA 10173 Access Denied: File ownership not verified.')
     else:
+        if norm.startswith('citizen_vault/'):
+            return HttpResponseForbidden('RA 10173 Privacy Lock: Personal Citizen Vault files belong exclusively to the Citizen owner and cannot be viewed by Barangay staff.')
         brgy = getattr(request, 'active_barangay', None)
         if not brgy:
             c_ref = CitizenProfile.objects.filter(id=owner_id).first() if owner_id else None
