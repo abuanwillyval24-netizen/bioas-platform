@@ -1195,9 +1195,23 @@ def citizen_home(request):
         my_blotter_cases = []
         respondent_blotters = []
 
+    vault_items = list(CitizenPersonalVaultItem.objects.filter(citizen=citizen)) if citizen else []
+    vault_photos = {v.category: v for v in vault_items if v.category in ("PHOTO_2X2", "PHOTO_1X1", "PHOTO_WHOLE_BODY")}
+    vault_docs = [v for v in vault_items if v.category == "SCANNED_DOC"]
+   
+
+    vault_ids = {v.id_type: v for v in vault_items if v.category == "VALID_ID"}
+    vault_id_choices = [c for c in CitizenPersonalVaultItem.ID_TYPE_CHOICES if c[0] != "NONE"]
+
     html_path = Path(__file__).resolve().parent.parent / "bioas_core" / "templates" / "governance" / "citizen_home.html"
     tpl = engines["django"].from_string(html_path.read_text(encoding="utf-8"))
     resp = HttpResponse(tpl.render({
+                "vault_photos": vault_photos,
+        "vault_docs": vault_docs,
+        "vault_ids": vault_ids,
+        "vault_id_choices": vault_id_choices,
+        "vault_id_count": len(vault_ids),
+
         "citizen": citizen, "qr_id": qr_id, "notice": notice, "error": error,
         "citizen_qr_uri": citizen_qr_uri, "family_members": family_members,
         "recent_certs": recent_certs, "recent_reports": recent_reports, "my_blotter_cases": my_blotter_cases, "respondent_blotters": respondent_blotters, "unacked_respondent_blotters_count": sum(1 for _x in respondent_blotters if not getattr(_x, "is_acked_by_me", False)), "my_service_tickets": (list(__import__("governance.models", fromlist=["CitizenServiceTicket"]).CitizenServiceTicket.objects.filter(__import__("django.db.models", fromlist=["Q"]).Q(citizen=citizen) | __import__("django.db.models", fromlist=["Q"]).Q(id__in=request.session.get("my_anon_ticket_ids", []))).order_by("-id")[:25]) if citizen else []), "profile_201_unlocked": bool(request.session.get("bioas_201_unlocked")), "staging_unlocked": bool(request.session.get(f"stg_unlocked_{citizen.id}")) if citizen else False, "my_summons": ([_s for _s in __import__("blotter.models",fromlist=["LuponSummonNotice"]).LuponSummonNotice.objects.select_related("blotter_case","recipient_citizen").filter(__import__("django.db.models",fromlist=["Q"]).Q(recipient_citizen=citizen)|__import__("django.db.models",fromlist=["Q"]).Q(recipient_citizen__barangay=citizen.barangay,recipient_citizen__first_name__iexact=citizen.first_name,recipient_citizen__last_name__iexact=citizen.last_name)).distinct().order_by("-attempt_number","-id")[:40] if _s.attempt_number == _s.blotter_case.current_attempt_number] if citizen else []), "my_reservations": list(citizen.facility_reservations.all()[:15]) if citizen else [], "active_sk_seat": __import__("sk_youth.models", fromlist=["SKOfficialSeat"]).SKOfficialSeat.objects.filter(citizen=citizen, term_status="ACTIVE").first() if citizen else None, "social_assistance_records": next((list(m.objects.filter(citizen=citizen).order_by("-id")[:15]) for m in __import__("django.apps", fromlist=["apps"]).apps.get_models() if "Social" in m.__name__ or "Aid" in m.__name__ or "Welfare" in m.__name__), []) if citizen else [], "blast_advisories": list(__import__("governance.models", fromlist=["BarangayBlastAdvisory"]).BarangayBlastAdvisory.objects.filter(barangay=citizen.barangay, target_purok__in=["ALL", citizen.purok])[:15]) if citizen else [], "theme": (citizen.barangay.get_active_theme() if (citizen and citizen.barangay and hasattr(citizen.barangay, "get_active_theme")) else None), "cascaded_directives": list(__import__("governance.models", fromlist=["HierarchicalAnnouncement"]).HierarchicalAnnouncement.objects.filter(cascade_to_citizens=True)[:10]) if citizen else [], "login_username": login_username, "rec_qr_id": rec_qr_id, "rec_email": rec_email, "otp_stage": otp_stage, "active_tab": active_tab, "is_flash_notice": is_flash_notice, "citizen_otp_choices": request.session.get("citizen_otp_choices", []), "security_question_choices": CitizenProfile.SECURITY_QUESTION_CHOICES, "saved_security_answer": (citizen.get_security_answer() if citizen else ""), "recovery_email_usage_count": (CitizenProfile.objects.filter(__import__("django.db.models",fromlist=["Q"]).Q(email_address__iexact=citizen.recovery_email)|__import__("django.db.models",fromlist=["Q"]).Q(recovery_email__iexact=citizen.recovery_email)).count() if (citizen and citizen.recovery_email) else 0), "last_pw_changed_at": (__import__("audit_analytics.models", fromlist=["SystemAuditLog"]).SystemAuditLog.objects.filter(reference_code=citizen.citizen_qr_id, action_type__in=["CITIZEN_PASSWORD_CHANGED", "CITIZEN_ACCOUNT_RECOVERED"]).order_by("-id").values_list("timestamp", flat=True).first() if citizen else None), "available_transfer_barangays": (list(__import__("governance.models", fromlist=["BarangayTenant"]).BarangayTenant.objects.exclude(status="SUSPENDED").exclude(id=citizen.barangay_id).select_related("city_municipality","city_municipality__province").order_by("city_municipality__province__name","city_municipality__name","name")) if citizen else []), "pending_blotter_interviews_count": (__import__("blotter.models", fromlist=["BlotterCase"]).BlotterCase.objects.filter(complainant_citizen=citizen, reopen_reason__startswith="[Interview Requested]").count() if citizen else 0), "active_blotter_holds_count": (__import__("blotter.models", fromlist=["BlotterCase"]).BlotterCase.objects.filter(barangay=citizen.barangay, respondent_citizen=citizen, blocks_clearance=True).count() if citizen else 0), "inplace_reset_open": bool(request.session.pop("inplace_reset_open", False)), "show_pw_session_choice": bool(request.session.pop("show_pw_session_choice", False)),
@@ -1861,3 +1875,74 @@ def citizen_verify_current_pw_api(request):
     pw = request.POST.get('current_password') or ''
     ok = bool(cit and pw and (check_password(pw, cit.portal_password_hash or '') or check_password(pw.strip(), cit.portal_password_hash or '')))
     return JsonResponse({'ok': True, 'matched': ok})
+import os
+from django.http import FileResponse, Http404, JsonResponse
+from django.views.decorators.http import require_POST
+from .models import CitizenProfile, CitizenPersonalVaultItem
+
+
+def _get_authed_citizen(request):
+    cid = request.session.get("citizen_auth_id")
+    if not cid:
+        return None
+    return CitizenProfile.objects.filter(id=cid).first()
+
+
+@require_POST
+def citizen_vault_upload(request):
+    citizen = _get_authed_citizen(request)
+    if not citizen:
+        return JsonResponse({"ok": False, "error": "Unauthorized"}, status=403)
+    category = (request.POST.get("category") or "").strip()
+    id_type = (request.POST.get("id_type") or "NONE").strip()
+    title = (request.POST.get("title") or "").strip() or category
+    id_number = (request.POST.get("id_number") or "").strip()
+    expiry_date = (request.POST.get("expiry_date") or "").strip() or None
+    front_file = request.FILES.get("front_file")
+    back_file = request.FILES.get("back_file")
+    if not front_file or category not in dict(CitizenPersonalVaultItem.CATEGORY_CHOICES):
+        return JsonResponse({"ok": False, "error": "Invalid file or category"}, status=400)
+    if category in ("PHOTO_2X2", "PHOTO_1X1", "PHOTO_WHOLE_BODY"):
+        for old in CitizenPersonalVaultItem.objects.filter(citizen=citizen, category=category):
+            if old.front_file and os.path.exists(old.front_file.path):
+                os.remove(old.front_file.path)
+            old.delete()
+    item = CitizenPersonalVaultItem.objects.create(
+        citizen=citizen,
+        category=category,
+        id_type=id_type,
+        title=title,
+        id_number=id_number,
+        expiry_date=expiry_date,
+        front_file=front_file,
+        back_file=back_file,
+    )
+    return JsonResponse({"ok": True, "id": item.id})
+
+
+def citizen_vault_serve(request, item_id, side="front"):
+    citizen = _get_authed_citizen(request)
+    if not citizen:
+        raise Http404()
+    item = CitizenPersonalVaultItem.objects.filter(id=item_id, citizen=citizen).first()
+    if not item:
+        raise Http404()
+    target = item.back_file if (side == "back" and item.back_file) else item.front_file
+    if not target or not os.path.exists(target.path):
+        raise Http404()
+    return FileResponse(open(target.path, "rb"))
+
+
+@require_POST
+def citizen_vault_delete(request, item_id):
+    citizen = _get_authed_citizen(request)
+    if not citizen:
+        return JsonResponse({"ok": False, "error": "Unauthorized"}, status=403)
+    item = CitizenPersonalVaultItem.objects.filter(id=item_id, citizen=citizen).first()
+    if item:
+        if item.front_file and os.path.exists(item.front_file.path):
+            os.remove(item.front_file.path)
+        if item.back_file and os.path.exists(item.back_file.path):
+            os.remove(item.back_file.path)
+        item.delete()
+    return JsonResponse({"ok": True})

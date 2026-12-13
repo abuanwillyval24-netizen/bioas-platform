@@ -412,3 +412,48 @@ def archive_citizen_supporting_doc(sender, instance, **kwargs):
                 file=instance.supporting_document.name,
                 uploaded_by="Citizen Portal" if source == "PORTAL_SIGNUP" else "Barangay Staff",
             )
+class CitizenPersonalVaultItem(models.Model):
+    CATEGORY_CHOICES = [
+        ("PHOTO_2X2", "2x2 ID Picture"),
+        ("PHOTO_1X1", "1x1 ID Picture"),
+        ("PHOTO_WHOLE_BODY", "Whole Body Picture"),
+        ("SCANNED_DOC", "Scanned Civil/PSA Document"),
+        ("VALID_ID", "Philippine Valid ID"),
+    ]
+    ID_TYPE_CHOICES = [
+        ("NONE", "Not Applicable (Photo / Document)"),
+        ("PHILSYS", "PhilSys National ID (ePhilID / Card)"),
+        ("PASSPORT", "Philippine Passport"),
+        ("DRIVERS_LICENSE", "LTO Driver's License"),
+        ("UMID_SSS", "UMID / SSS ID"),
+        ("PRC", "PRC Professional ID"),
+        ("POSTAL", "Philippine Postal ID"),
+        ("VOTERS", "COMELEC Voter's ID / Certificate"),
+        ("PHILHEALTH", "PhilHealth ID"),
+        ("TIN", "BIR TIN ID"),
+        ("SENIOR_CITIZEN", "OSCA Senior Citizen ID"),
+        ("PWD", "NCDA / LGU PWD ID"),
+        ("OTHER_GOV_ID", "Other Philippine Government ID"),
+    ]
+
+    def vault_upload_path(instance, filename):
+        import os, uuid
+        ext = os.path.splitext(filename)[1].lower() or ".jpg"
+        return f"citizen_vault/{instance.citizen_id}/{instance.category.lower()}_{uuid.uuid4().hex[:12]}{ext}"
+
+    citizen = models.ForeignKey(CitizenProfile, on_delete=models.CASCADE, related_name="personal_vault_items")
+    category = models.CharField(max_length=25, choices=CATEGORY_CHOICES)
+    id_type = models.CharField(max_length=25, choices=ID_TYPE_CHOICES, default="NONE")
+    title = models.CharField(max_length=120)
+    id_number = models.CharField(max_length=80, blank=True, default="")
+    expiry_date = models.DateField(null=True, blank=True)
+    front_file = models.FileField(upload_to=vault_upload_path)
+    back_file = models.FileField(upload_to=vault_upload_path, null=True, blank=True)
+    uploaded_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-updated_at"]
+
+    def __str__(self):
+        return f"{self.citizen_id} - {self.get_category_display()} ({self.title})"

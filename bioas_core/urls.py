@@ -14,6 +14,7 @@ from governance.supervisory_auth import supervisory_login, activate_official_inv
 from governance.portal_info import portal_info
 from governance.staff_turnover import staff_roster_and_turnover, approve_staff_account, download_term_archive
 from citizens.views import citizen_portal, citizen_home, approve_citizen, review_citizen_photo, update_report_status, citizen_docs_repository, citizen_201_inspect, citizen_proof_pdf, citizen_live_sync_api, citizen_account_recovery, citizen_reveal_secret_answer_api, citizen_verify_current_pw_api
+from citizens.views import citizen_vault_upload, citizen_vault_serve, citizen_vault_delete
 from documents.views import issue_certificate_counter, print_certificate
 from treasury.views import export_treasury_excel, issue_or_and_unlock
 

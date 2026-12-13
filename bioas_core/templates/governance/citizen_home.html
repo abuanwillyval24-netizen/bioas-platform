@@ -165,6 +165,8 @@
             <button type="button" class="tab-btn" onclick="openCitTab('tabBlotter',this)"><span>⚖ My Blotter &amp; KP Cases</span>{% if pending_blotter_interviews_count %}<span class="badge" style="background:#dc2626;color:#fff;font-weight:900;">{{ pending_blotter_interviews_count }}</span>{% else %}<span class="badge">{{ my_blotter_cases|length }}</span>{% endif %}</button>
             <button type="button" class="tab-btn" onclick="openCitTab('tabBlotterNotices',this)"><span>&#9878; Blotter Notices Against Me</span>{% if unacked_respondent_blotters_count %}<span class="badge" style="background:#dc2626;color:#fff;font-weight:900;">{{ unacked_respondent_blotters_count }}</span>{% else %}<span class="badge">0</span>{% endif %}</button>
             <button type="button" class="tab-btn" onclick="openCitTab('tabSummons',this)"><span>&#9878; Verified e-Summon Inbox</span><span class="badge">{{ my_summons|length }}</span></button>
+            <button type="button" class="tab-btn" onclick="openCitTab('tabVault',this)"><span>🪪 My Digital Vault (IDs &amp; Photos)</span></button>
+
 <button type="button" class="tab-btn" onclick="openCitTab('tabSettings',this)"><span>&#9881; Account &amp; Theme Settings</span><span class="badge">&bull;</span></button>
           </nav>
         <div id="citMobHomeCompact" style="display:flex;align-items:center;gap:10px;padding:6px 2px 10px"><button type="button" onclick="openBioasDrawer()" aria-label="Open Profile Drawer" data-drawer-trigger="1" style="width:44px;height:44px;border-radius:50%;border:2px solid #1e3a8a;background:#eff6ff;padding:0;overflow:hidden;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:1.25rem;cursor:pointer;box-shadow:0 3px 10px rgba(30,58,138,.16)">{% if citizen.photo_data_uri or citizen.photo %}<img src="{% if citizen.photo_data_uri %}{{ citizen.photo_data_uri }}{% else %}{{ citizen.photo.url }}{% endif %}" style="width:100%;height:100%;object-fit:cover">{% else %}👤{% endif %}</button><div style="position:relative;flex:1;min-width:0"><div style="position:relative;display:flex;align-items:center;background:#fff;border:1.5px solid #cbd5e1;border-radius:999px;height:44px;padding:0 14px;box-shadow:0 2px 8px rgba(15,23,42,.05)"><span style="font-size:.95rem;margin-right:8px;opacity:.65">🔍</span><div style="position:relative;flex:1;min-width:0;height:100%;display:flex;align-items:center"><span id="citSearchGhost" style="position:absolute;left:0;right:0;color:#94a3b8;font-size:.86rem;pointer-events:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></span><input id="citGlobalSearch" type="text" autocomplete="off" placeholder="Search certificates, blotter, 201..." style="position:relative;z-index:2;width:100%;border:0!important;background:transparent!important;padding:0!important;font-size:.86rem!important;color:#0f172a!important;outline:none!important"></div><button id="citSearchClear" type="button" onclick="clearCitSearch()" style="display:none;background:#e2e8f0;color:#475569;border:0;width:22px;height:22px;border-radius:50%;font-size:.75rem;font-weight:900;cursor:pointer;flex-shrink:0">✕</button></div><div id="citSearchDrop" style="display:none;position:absolute;top:50px;left:0;right:0;background:#fff;border:1px solid #cbd5e1;border-radius:16px;box-shadow:0 14px 32px rgba(15,23,42,.18);max-height:58svh;overflow-y:auto;z-index:100035;padding:6px"></div></div></div></aside>
@@ -522,7 +524,132 @@ function chkCitNewPwLive(){var a=document.getElementById(String.fromCharCode(99,
           </div>
         
           </div></div></div>
-        
+        <div id="tabVault" class="panel" style="display:none;">
+  <div class="card" style="border-left:4px solid #1e3a8a;margin-bottom:14px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+      <div>
+        <h3 style="margin:0;color:#1e3a8a;">🪪 My Personal Digital Vault</h3>
+        <p style="margin:4px 0 0;font-size:.82rem;color:#475569;">Strictly owned by you (RA 10173 Protected). Store your 2x2, 1x1, Whole Body photos, scanned PSA certificates, and Philippine Valid IDs for instant reuse.</p>
+      </div>
+      <span class="badge" style="background:#dbeafe;color:#1e3a8a;font-weight:800;">Valid IDs: {{ vault_id_count }} / {{ vault_id_choices|length }}</span>
+    </div>
+  </div>
+
+  <!-- 1. CITIZEN PHOTO VAULT (2x2, 1x1, WHOLE BODY) -->
+  <div class="card" style="margin-bottom:14px;">
+    <h3 style="margin:0 0 10px;color:#0f172a;">📸 1. Citizen Photo Vault (2x2, 1x1 &amp; Whole Body)</h3>
+    <div class="grid-3">
+      <!-- 2x2 -->
+      <div style="border:1px solid #cbd5e1;border-radius:12px;padding:12px;background:#f8fafc;text-align:center;">
+        <strong style="display:block;color:#1e3a8a;margin-bottom:6px;">2x2 ID Picture</strong>
+        {% if vault_photos.PHOTO_2X2 %}
+          <img src="/citizen-vault/file/{{ vault_photos.PHOTO_2X2.id }}/front/" alt="2x2" style="width:110px;height:110px;object-fit:cover;border-radius:8px;border:2px solid #1e3a8a;margin-bottom:8px;">
+          <div style="display:flex;gap:6px;justify-content:center;">
+            <button type="button" onclick="openVaultCropper('PHOTO_2X2','2x2 ID Picture',1)" style="min-height:40px;padding:6px 10px;border-radius:8px;border:0;background:#1e3a8a;color:#fff;font-weight:700;cursor:pointer;">Replace</button>
+            <button type="button" onclick="deleteVaultItem({{ vault_photos.PHOTO_2X2.id }})" style="min-height:40px;padding:6px 10px;border-radius:8px;border:1px solid #fca5a5;background:#fef2f2;color:#dc2626;font-weight:700;cursor:pointer;">Delete</button>
+          </div>
+        {% else %}
+          <div style="width:110px;height:110px;margin:0 auto 8px;border:2px dashed #94a3b8;border-radius:8px;display:flex;align-items:center;justify-content:center;color:#64748b;font-size:.78rem;">No 2x2 Yet</div>
+          <button type="button" onclick="openVaultCropper('PHOTO_2X2','2x2 ID Picture',1)" style="width:100%;min-height:44px;border-radius:8px;border:0;background:#1e3a8a;color:#fff;font-weight:700;cursor:pointer;">+ Camera / Upload 2x2</button>
+        {% endif %}
+      </div>
+
+      <!-- 1x1 -->
+      <div style="border:1px solid #cbd5e1;border-radius:12px;padding:12px;background:#f8fafc;text-align:center;">
+        <strong style="display:block;color:#1e3a8a;margin-bottom:6px;">1x1 ID Picture</strong>
+        {% if vault_photos.PHOTO_1X1 %}
+          <img src="/citizen-vault/file/{{ vault_photos.PHOTO_1X1.id }}/front/" alt="1x1" style="width:110px;height:110px;object-fit:cover;border-radius:8px;border:2px solid #1e3a8a;margin-bottom:8px;">
+          <div style="display:flex;gap:6px;justify-content:center;">
+            <button type="button" onclick="openVaultCropper('PHOTO_1X1','1x1 ID Picture',1)" style="min-height:40px;padding:6px 10px;border-radius:8px;border:0;background:#1e3a8a;color:#fff;font-weight:700;cursor:pointer;">Replace</button>
+            <button type="button" onclick="deleteVaultItem({{ vault_photos.PHOTO_1X1.id }})" style="min-height:40px;padding:6px 10px;border-radius:8px;border:1px solid #fca5a5;background:#fef2f2;color:#dc2626;font-weight:700;cursor:pointer;">Delete</button>
+          </div>
+        {% else %}
+          <div style="width:110px;height:110px;margin:0 auto 8px;border:2px dashed #94a3b8;border-radius:8px;display:flex;align-items:center;justify-content:center;color:#64748b;font-size:.78rem;">No 1x1 Yet</div>
+          <button type="button" onclick="openVaultCropper('PHOTO_1X1','1x1 ID Picture',1)" style="width:100%;min-height:44px;border-radius:8px;border:0;background:#1e3a8a;color:#fff;font-weight:700;cursor:pointer;">+ Camera / Upload 1x1</button>
+        {% endif %}
+      </div>
+
+      <!-- Whole Body -->
+      <div style="border:1px solid #cbd5e1;border-radius:12px;padding:12px;background:#f8fafc;text-align:center;">
+        <strong style="display:block;color:#1e3a8a;margin-bottom:6px;">Whole Body Picture</strong>
+        {% if vault_photos.PHOTO_WHOLE_BODY %}
+          <img src="/citizen-vault/file/{{ vault_photos.PHOTO_WHOLE_BODY.id }}/front/" alt="Whole Body" style="width:82px;height:110px;object-fit:cover;border-radius:8px;border:2px solid #1e3a8a;margin-bottom:8px;">
+          <div style="display:flex;gap:6px;justify-content:center;">
+            <button type="button" onclick="openVaultCropper('PHOTO_WHOLE_BODY','Whole Body Picture',0.6)" style="min-height:40px;padding:6px 10px;border-radius:8px;border:0;background:#1e3a8a;color:#fff;font-weight:700;cursor:pointer;">Replace</button>
+            <button type="button" onclick="deleteVaultItem({{ vault_photos.PHOTO_WHOLE_BODY.id }})" style="min-height:40px;padding:6px 10px;border-radius:8px;border:1px solid #fca5a5;background:#fef2f2;color:#dc2626;font-weight:700;cursor:pointer;">Delete</button>
+          </div>
+        {% else %}
+          <div style="width:82px;height:110px;margin:0 auto 8px;border:2px dashed #94a3b8;border-radius:8px;display:flex;align-items:center;justify-content:center;color:#64748b;font-size:.75rem;">No Full Photo</div>
+          <button type="button" onclick="openVaultCropper('PHOTO_WHOLE_BODY','Whole Body Picture',0.6)" style="width:100%;min-height:44px;border-radius:8px;border:0;background:#1e3a8a;color:#fff;font-weight:700;cursor:pointer;">+ Camera / Upload Full</button>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. SMART DOCS SCANNER (CAMSCANNER-STYLE EDGE REMOVAL & ENHANCEMENT) -->
+  <div class="card" style="margin-bottom:14px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+      <div>
+        <h3 style="margin:0;color:#0f172a;">📄 2. Smart Doc Scanner (PSA Birth Cert, Marriage Contract, etc.)</h3>
+        <span style="font-size:.78rem;color:#64748b;">Auto-trims background edges &amp; sharpens document text like CamScanner.</span>
+      </div>
+      <button type="button" onclick="openSmartDocScanner()" style="min-height:44px;padding:8px 14px;border-radius:10px;border:0;background:#059669;color:#fff;font-weight:800;cursor:pointer;">📷 Scan / Upload Document</button>
+    </div>
+    {% if vault_docs %}
+      <div class="grid-2">
+        {% for d in vault_docs %}
+        <div style="border:1px solid #e2e8f0;border-radius:10px;padding:10px;background:#f8fafc;display:flex;justify-content:space-between;align-items:center;gap:8px;">
+          <div style="min-width:0;">
+            <strong style="display:block;font-size:.86rem;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ d.title }}</strong>
+            <span style="font-size:.74rem;color:#64748b;">Saved {{ d.updated_at|date:"M d, Y" }}</span>
+          </div>
+          <div style="display:flex;gap:6px;flex-shrink:0;">
+            <button type="button" onclick="openCitDocViewer('/citizen-vault/file/{{ d.id }}/front/','{{ d.title|escapejs }}')" style="min-height:38px;padding:6px 10px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;font-weight:700;cursor:pointer;">View</button>
+            <button type="button" onclick="deleteVaultItem({{ d.id }})" style="min-height:38px;padding:6px 10px;border-radius:8px;border:1px solid #fca5a5;background:#fef2f2;color:#dc2626;font-weight:700;cursor:pointer;">Delete</button>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div style="padding:14px;border:1px dashed #cbd5e1;border-radius:10px;text-align:center;color:#64748b;font-size:.84rem;">No scanned documents saved yet. Tap <strong>Scan / Upload Document</strong> to capture your PSA Birth Certificate, Marriage Contract, or Cedula.</div>
+    {% endif %}
+  </div>
+
+  <!-- 3. COMPLETE MY VALID IDs (PHILIPPINE ID CHECKLIST) -->
+  <div class="card">
+    <h3 style="margin:0 0 6px;color:#0f172a;">🆔 3. Complete My Valid IDs (Philippine ID Wallet)</h3>
+    <p style="margin:0 0 12px;font-size:.8rem;color:#64748b;">Tap any Philippine government ID below to scan or upload front &amp; back copies.</p>
+    <div class="grid-2">
+      {% for code, label in vault_id_choices %}
+      <div style="border:1px solid #e2e8f0;border-radius:12px;padding:12px;background:#fff;display:flex;flex-direction:column;justify-content:space-between;gap:8px;">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+          <strong style="font-size:.86rem;color:#0f172a;">{{ label }}</strong>
+          {% if code in vault_ids %}
+            <span style="background:#dcfce7;color:#166534;font-size:.72rem;font-weight:800;padding:3px 8px;border-radius:999px;">✓ Stored</span>
+          {% else %}
+            <span style="background:#f1f5f9;color:#64748b;font-size:.72rem;font-weight:700;padding:3px 8px;border-radius:999px;">Missing</span>
+          {% endif %}
+        </div>
+        {% for k, item in vault_ids.items %}{% if k == code %}
+          <div style="font-size:.76rem;color:#475569;">ID #: <strong>{{ item.id_number|default:"—" }}</strong> {% if item.expiry_date %}• Exp: {{ item.expiry_date }}{% endif %}</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" onclick="openCitDocViewer('/citizen-vault/file/{{ item.id }}/front/','{{ label|escapejs }} (Front)')" style="min-height:38px;padding:6px 10px;border-radius:8px;border:1px solid #cbd5e1;background:#f8fafc;font-weight:700;cursor:pointer;">Front</button>
+            {% if item.back_file %}
+              <button type="button" onclick="openCitDocViewer('/citizen-vault/file/{{ item.id }}/back/','{{ label|escapejs }} (Back)')" style="min-height:38px;padding:6px 10px;border-radius:8px;border:1px solid #cbd5e1;background:#f8fafc;font-weight:700;cursor:pointer;">Back</button>
+            {% endif %}
+            <button type="button" onclick="openValidIdModal('{{ code }}','{{ label|escapejs }}')" style="min-height:38px;padding:6px 10px;border-radius:8px;border:0;background:#1e3a8a;color:#fff;font-weight:700;cursor:pointer;">Update</button>
+            <button type="button" onclick="deleteVaultItem({{ item.id }})" style="min-height:38px;padding:6px 10px;border-radius:8px;border:1px solid #fca5a5;background:#fef2f2;color:#dc2626;font-weight:700;cursor:pointer;">Delete</button>
+          </div>
+        {% endif %}{% endfor %}
+        {% if code not in vault_ids %}
+          <button type="button" onclick="openValidIdModal('{{ code }}','{{ label|escapejs }}')" style="width:100%;min-height:42px;border-radius:8px;border:1px dashed #1e3a8a;background:#eff6ff;color:#1e3a8a;font-weight:700;cursor:pointer;">+ Add {{ label }}</button>
+        {% endif %}
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
         </main>
       </div>
     {% elif otp_stage == "SECRET_QA_RESET" %}
@@ -780,5 +907,193 @@ function openCitWithdrawModal(btn){
 <script>window._citZoom=1;window._citTx=0;window._citTy=0;function getCitActiveEl(){var im=document.getElementById('citDocImg'),f=document.getElementById('citDocFrame');return(im&&im.style.display!=='none')?im:((f&&f.style.display!=='none')?f:null);}function clampCitPan(el,z,tx,ty){var vp=el.parentElement;if(!vp)return[0,0];var vw=vp.clientWidth,vh=vp.clientHeight,ew=el.offsetWidth||vw,eh=el.offsetHeight||vh;var minX=Math.min(0,vw-ew*z),minY=Math.min(0,vh-eh*z);return[Math.max(minX,Math.min(0,tx)),Math.max(minY,Math.min(0,ty))];}function applyCitDocZoom(){var z=window._citZoom||1,pct=document.getElementById('citZoomPct'),el=getCitActiveEl();if(pct)pct.textContent=Math.round(z*100)+'%';if(!el)return;var vp=el.parentElement;if(vp){vp.style.overflow='hidden';vp.style.touchAction='none';}var c=clampCitPan(el,z,window._citTx||0,window._citTy||0);window._citTx=c[0];window._citTy=c[1];el.style.width='100%';if(el.id==='citDocFrame')el.style.height='100%';el.style.transformOrigin='0 0';el.style.transform='translate3d('+c[0]+'px,'+c[1]+'px,0) scale('+z+')';}function zoomAtPoint(nz,cx,cy){var el=getCitActiveEl();if(!el)return;var oz=window._citZoom||1;nz=Math.max(1,Math.min(4,Math.round(nz*100)/100));var r=el.parentElement.getBoundingClientRect();var px=cx-r.left,py=cy-r.top;window._citTx=px-(px-(window._citTx||0))*(nz/oz);window._citTy=py-(py-(window._citTy||0))*(nz/oz);window._citZoom=nz;applyCitDocZoom();var zb=document.getElementById('citZoomBar');if(zb){zb.style.setProperty('display','flex','important');zb.style.opacity='0.96';clearTimeout(window._zbFade);window._zbFade=setTimeout(function(){zb.style.opacity='0.22';},2200);}}window.citDocZoomStep=function(d){var el=getCitActiveEl();if(!el)return;var r=el.parentElement.getBoundingClientRect();zoomAtPoint((window._citZoom||1)+d,r.left+r.width/2,r.top+r.height/2);};window.citDocZoomReset=function(){window._citZoom=1;window._citTx=0;window._citTy=0;applyCitDocZoom();};document.addEventListener('DOMContentLoaded',function(){var zb=document.getElementById('citZoomBar');if(zb)zb.style.zIndex='100420';var f=document.getElementById('citDocFrame'),vp=f?f.parentElement:null;if(!vp)return;var g={mode:'',d0:0,z0:1,tx0:0,ty0:0,x0:0,y0:0,lastTap:0};vp.addEventListener('touchstart',function(e){if(e.touches.length===2){g.mode='pinch';var t1=e.touches[0],t2=e.touches[1];g.d0=Math.hypot(t2.clientX-t1.clientX,t2.clientY-t1.clientY)||1;g.z0=window._citZoom||1;}else if(e.touches.length===1){var now=Date.now();if(now-g.lastTap<280){e.preventDefault();var t=e.touches[0];if((window._citZoom||1)>1.05)window.citDocZoomReset();else zoomAtPoint(2.2,t.clientX,t.clientY);g.lastTap=0;return;}g.lastTap=now;if((window._citZoom||1)>1){g.mode='pan';g.x0=e.touches[0].clientX;g.y0=e.touches[0].clientY;g.tx0=window._citTx||0;g.ty0=window._citTy||0;}}},{passive:false});vp.addEventListener('touchmove',function(e){if(g.mode==='pinch'&&e.touches.length===2){e.preventDefault();var t1=e.touches[0],t2=e.touches[1];var d=Math.hypot(t2.clientX-t1.clientX,t2.clientY-t1.clientY)||1;var mx=(t1.clientX+t2.clientX)/2,my=(t1.clientY+t2.clientY)/2;zoomAtPoint(g.z0*(d/g.d0),mx,my);}else if(g.mode==='pan'&&e.touches.length===1&&(window._citZoom||1)>1){e.preventDefault();window._citTx=g.tx0+(e.touches[0].clientX-g.x0);window._citTy=g.ty0+(e.touches[0].clientY-g.y0);applyCitDocZoom();}},{passive:false});vp.addEventListener('touchend',function(e){if(e.touches.length===0)g.mode='';});});</script>
 <script>function copyCitRefId(btn){var txt='{{ citizen.citizen_qr_id|escapejs }}';var done=function(){btn.style.background='#16a34a';btn.innerHTML='<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8"><polyline points="20 6 9 17 4 12"/></svg>';var el=document.getElementById('bioasMiniCopyPill');if(!el){el=document.createElement('div');el.id='bioasMiniCopyPill';el.style.cssText='position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(15,23,42,.58);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);color:#fff;padding:6px 14px;border-radius:999px;font-size:.74rem;font-weight:700;letter-spacing:.02em;z-index:100600;pointer-events:none;border:1px solid rgba(255,255,255,.22);box-shadow:0 4px 16px rgba(0,0,0,.22);transition:opacity .22s ease';document.body.appendChild(el);}el.textContent='Copied';el.style.opacity='1';clearTimeout(window._bioasMiniCopyTm);window._bioasMiniCopyTm=setTimeout(function(){el.style.opacity='0';},1400);setTimeout(function(){btn.style.background='rgba(255,255,255,.22)';btn.innerHTML='<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';},1500);};if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(txt).then(done).catch(function(){var ta=document.createElement('textarea');ta.value=txt;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove();done();});}else{var ta=document.createElement('textarea');ta.value=txt;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove();done();}}</script>
 <script>document.addEventListener('click',function(e){if(window.innerWidth>900)return;var a=e.target.closest('a[href*="/blotter-cfa-pdf/"], a[href*="/blotter-summon-pdf/"], a[href*="/certificate/"], a[href*="/citizen-proof/"], a[href*="/citizen-docs/"]');if(!a)return;var u=a.getAttribute('href');if(!u||u==='#')return;e.preventDefault();e.stopPropagation();var lbl=(a.textContent||'Official Document').replace(/[↗📄⚖️]/g,'').trim()||'Official Document';if(typeof openCitDocViewer==='function')openCitDocViewer(u,lbl);},true);</script>
+<!-- CITIZEN VAULT MODAL (PHOTO CROPPER / SMART DOC SCANNER / VALID ID UPLOADER) -->
+<div id="vaultActionModal" onclick="if(event.target===this)closeVaultModal()" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,.68);z-index:100005;align-items:center;justify-content:center;padding:12px;">
+  <div style="background:#fff;width:100%;max-width:500px;max-height:92svh;overflow-y:auto;border-radius:16px;padding:16px;box-shadow:0 20px 40px rgba(0,0,0,.3);">
+    <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #e2e8f0;padding-bottom:10px;margin-bottom:12px;">
+      <strong id="vaultModalTitle" style="font-size:1rem;color:#0f172a;">Upload to Vault</strong>
+      <button type="button" onclick="closeVaultModal()" style="width:36px;height:36px;border-radius:50%;border:0;background:#f1f5f9;font-size:1.1rem;cursor:pointer;">✕</button>
+    </div>
+    <form id="vaultUploadForm" onsubmit="return submitVaultForm(event)">
+      {% csrf_token %}
+      <input type="hidden" id="vCat" name="category">
+      <input type="hidden" id="vIdType" name="id_type" value="NONE">
+
+      <div id="vTitleWrap" style="margin-bottom:10px;">
+        <label style="display:block;font-size:.8rem;font-weight:700;margin-bottom:4px;">Document / ID Title</label>
+        <input type="text" id="vTitle" name="title" style="width:100%;min-height:42px;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:16px;">
+      </div>
+
+      <div id="vIdMetaWrap" style="display:none;margin-bottom:10px;">
+        <div class="grid-2">
+          <div>
+            <label style="display:block;font-size:.8rem;font-weight:700;margin-bottom:4px;">ID Number (Optional)</label>
+            <input type="text" id="vIdNum" name="id_number" placeholder="e.g. 1234-5678-9012" style="width:100%;min-height:42px;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:16px;">
+          </div>
+          <div>
+            <label style="display:block;font-size:.8rem;font-weight:700;margin-bottom:4px;">Expiry Date (If Any)</label>
+            <input type="date" id="vExpiry" name="expiry_date" style="width:100%;min-height:42px;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:16px;">
+          </div>
+        </div>
+      </div>
+
+      <div style="margin-bottom:10px;">
+        <label id="vFrontLabel" style="display:block;font-size:.8rem;font-weight:700;margin-bottom:4px;">Take Photo or Select File</label>
+        <input type="file" id="vFrontInput" accept="image/*" capture="environment" onchange="previewAndProcessVaultImage(this)" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:8px;font-size:16px;">
+      </div>
+
+      <div id="vScannerControls" style="display:none;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px;padding:10px;margin-bottom:10px;">
+        <strong style="display:block;font-size:.8rem;color:#166534;margin-bottom:6px;">✨ Smart Doc Scanner Auto-Clean</strong>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" onclick="applyDocEnhance('trim')" style="min-height:38px;padding:6px 10px;border-radius:8px;border:1px solid #16a34a;background:#fff;color:#166534;font-weight:700;cursor:pointer;">✂️ Auto-Trim Edges</button>
+          <button type="button" onclick="applyDocEnhance('bw')" style="min-height:38px;padding:6px 10px;border-radius:8px;border:1px solid #16a34a;background:#fff;color:#166534;font-weight:700;cursor:pointer;">🖨️ Crisp B&amp;W Scan</button>
+          <button type="button" onclick="applyDocEnhance('reset')" style="min-height:38px;padding:6px 10px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;color:#475569;font-weight:700;cursor:pointer;">↺ Original</button>
+        </div>
+      </div>
+
+      <div id="vPreviewWrap" style="display:none;text-align:center;margin-bottom:10px;background:#0f172a;padding:8px;border-radius:10px;">
+        <canvas id="vPreviewCanvas" style="max-width:100%;max-height:280px;border-radius:6px;"></canvas>
+      </div>
+
+      <div id="vBackWrap" style="display:none;margin-bottom:12px;">
+        <label style="display:block;font-size:.8rem;font-weight:700;margin-bottom:4px;">Back Side of ID (Optional)</label>
+        <input type="file" id="vBackInput" accept="image/*" capture="environment" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:8px;font-size:16px;">
+      </div>
+
+      <button type="submit" id="vSubmitBtn" style="width:100%;min-height:46px;border-radius:10px;border:0;background:#1e3a8a;color:#fff;font-size:.95rem;font-weight:800;cursor:pointer;">Save to My Personal Vault</button>
+    </form>
+  </div>
+</div>
+
+<script>
+var _vOrigImg = null, _vAspect = null, _vProcessedBlob = null;
+function openVaultModal(){ document.getElementById('vaultActionModal').style.display='flex'; }
+function closeVaultModal(){ document.getElementById('vaultActionModal').style.display='none'; _vOrigImg=null; _vProcessedBlob=null; }
+
+function openVaultCropper(cat, label, aspect){
+  document.getElementById('vaultUploadForm').reset();
+  document.getElementById('vPreviewWrap').style.display='none';
+  document.getElementById('vScannerControls').style.display='none';
+  document.getElementById('vIdMetaWrap').style.display='none';
+  document.getElementById('vBackWrap').style.display='none';
+  document.getElementById('vTitleWrap').style.display='none';
+  document.getElementById('vCat').value = cat;
+  document.getElementById('vIdType').value = 'NONE';
+  document.getElementById('vTitle').value = label;
+  document.getElementById('vaultModalTitle').textContent = '📸 ' + label;
+  var inp = document.getElementById('vFrontInput');
+  inp.setAttribute('capture', cat === 'PHOTO_WHOLE_BODY' ? 'environment' : 'user');
+  _vAspect = aspect;
+  openVaultModal();
+}
+
+function openSmartDocScanner(){
+  document.getElementById('vaultUploadForm').reset();
+  document.getElementById('vPreviewWrap').style.display='none';
+  document.getElementById('vScannerControls').style.display='block';
+  document.getElementById('vIdMetaWrap').style.display='none';
+  document.getElementById('vBackWrap').style.display='none';
+  document.getElementById('vTitleWrap').style.display='block';
+  document.getElementById('vCat').value = 'SCANNED_DOC';
+  document.getElementById('vIdType').value = 'NONE';
+  document.getElementById('vTitle').value = '';
+  document.getElementById('vTitle').placeholder = 'e.g. PSA Birth Certificate, Marriage Contract';
+  document.getElementById('vaultModalTitle').textContent = '📄 Smart Document Scanner';
+  document.getElementById('vFrontInput').setAttribute('capture', 'environment');
+  _vAspect = null;
+  openVaultModal();
+}
+
+function openValidIdModal(code, label){
+  document.getElementById('vaultUploadForm').reset();
+  document.getElementById('vPreviewWrap').style.display='none';
+  document.getElementById('vScannerControls').style.display='block';
+  document.getElementById('vIdMetaWrap').style.display='block';
+  document.getElementById('vBackWrap').style.display='block';
+  document.getElementById('vTitleWrap').style.display='none';
+  document.getElementById('vCat').value = 'VALID_ID';
+  document.getElementById('vIdType').value = code;
+  document.getElementById('vTitle').value = label;
+  document.getElementById('vaultModalTitle').textContent = '🆔 ' + label;
+  document.getElementById('vFrontInput').setAttribute('capture', 'environment');
+  _vAspect = null;
+  openVaultModal();
+}
+
+function previewAndProcessVaultImage(input){
+  if(!input.files || !input.files[0]) return;
+  var reader = new FileReader();
+  reader.onload = function(e){
+    var img = new Image();
+    img.onload = function(){
+      _vOrigImg = img;
+      renderVaultCanvas(img, _vAspect, false, false);
+      document.getElementById('vPreviewWrap').style.display='block';
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(input.files[0]);
+}
+
+function renderVaultCanvas(img, aspect, autoTrim, bwEnhance){
+  var c = document.getElementById('vPreviewCanvas'), ctx = c.getContext('2d');
+  var sx = 0, sy = 0, sw = img.width, sh = img.height;
+  if(aspect){
+    var cur = sw / sh;
+    if(cur > aspect){ sw = sh * aspect; sx = (img.width - sw) / 2; }
+    else { sh = sw / aspect; sy = (img.height - sh) / 2; }
+  } else if(autoTrim){
+    var trimX = sw * 0.06, trimY = sh * 0.06;
+    sx += trimX; sy += trimY; sw -= trimX * 2; sh -= trimY * 2;
+  }
+  var maxDim = 1400, scale = Math.min(1, maxDim / Math.max(sw, sh));
+  c.width = Math.round(sw * scale); c.height = Math.round(sh * scale);
+  ctx.drawImage(img, sx, sy, sw, sh, 0, 0, c.width, c.height);
+  if(bwEnhance){
+    var idata = ctx.getImageData(0, 0, c.width, c.height), d = idata.data;
+    for(var i = 0; i < d.length; i += 4){
+      var v = 0.299*d[i] + 0.587*d[i+1] + 0.114*d[i+2];
+      v = v > 145 ? Math.min(255, v * 1.15) : Math.max(0, v * 0.78);
+      d[i] = d[i+1] = d[i+2] = v;
+    }
+    ctx.putImageData(idata, 0, 0);
+  }
+  c.toBlob(function(blob){ _vProcessedBlob = blob; }, 'image/jpeg', 0.88);
+}
+
+function applyDocEnhance(mode){
+  if(!_vOrigImg) return;
+  if(mode === 'trim') renderVaultCanvas(_vOrigImg, null, true, false);
+  else if(mode === 'bw') renderVaultCanvas(_vOrigImg, null, true, true);
+  else renderVaultCanvas(_vOrigImg, _vAspect, false, false);
+}
+
+async function submitVaultForm(e){
+  e.preventDefault();
+  var btn = document.getElementById('vSubmitBtn');
+  var fInp = document.getElementById('vFrontInput');
+  if(!fInp.files || !fInp.files[0]){ alert('Please take a photo or select a file first.'); return false; }
+  btn.disabled = true; btn.textContent = 'Saving securely...';
+  var fd = new FormData(document.getElementById('vaultUploadForm'));
+  if(_vProcessedBlob){ fd.set('front_file', _vProcessedBlob, 'vault_capture.jpg'); }
+  try {
+    var r = await fetch('/citizen-vault/upload/', { method: 'POST', body: fd });
+    var j = await r.json();
+    if(j.ok){ location.reload(); }
+    else { alert(j.error || 'Upload failed'); btn.disabled=false; btn.textContent='Save to My Personal Vault'; }
+  } catch(err){ alert('Network error'); btn.disabled=false; btn.textContent='Save to My Personal Vault'; }
+  return false;
+}
+
+async function deleteVaultItem(id){
+  if(!confirm('Delete this item permanently from your personal vault?')) return;
+  var csrf = document.querySelector('#vaultUploadForm [name=csrfmiddlewaretoken]').value;
+  var fd = new FormData(); fd.append('csrfmiddlewaretoken', csrf);
+  var r = await fetch('/citizen-vault/delete/' + id + '/', { method: 'POST', body: fd });
+  var j = await r.json();
+  if(j.ok) location.reload();
+}
+</script>
+
 </body>
 </html>
