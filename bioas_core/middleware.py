@@ -29,7 +29,10 @@ class RoleAccessAndIDORGuardMiddleware:
                 logout(request)
                 return redirect('/login/?role=OFFICIAL')
 
-        if any(path.startswith(p) for p in self.OFFICIAL_PREFIXES):
+        if path.startswith('/citizen-inspect/') and not is_official:
+            if not cit_id:
+                return redirect('/login/')
+        elif any(path.startswith(p) for p in self.OFFICIAL_PREFIXES):
             if not is_official:
                 return redirect('/login/?role=OFFICIAL')
             sp = getattr(request.user, 'staff_profile', None)
