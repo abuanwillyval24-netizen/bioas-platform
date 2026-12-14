@@ -1077,10 +1077,10 @@ async function submitVaultForm(e){
   e.preventDefault();
   var btn = document.getElementById('vSubmitBtn');
   var fInp = document.getElementById('vFrontInput');
-  if(!fInp.files || !fInp.files[0]){ alert('Please take a photo or select a file first.'); return false; }
+  var bInp=document.getElementById('vBackInput');var hasFront=(fInp&&fInp.files&&fInp.files[0])||window._vProcessedBlob;var hasBack=(bInp&&bInp.files&&bInp.files[0]);if(!hasFront&&!hasBack){alert('Please take a photo or select a file first.');return false;}
   btn.disabled = true; btn.textContent = 'Saving securely...';
   var fd = new FormData(document.getElementById('vaultUploadForm'));
-  if(_vProcessedBlob){ fd.set('front_file', _vProcessedBlob, 'vault_capture.jpg'); }
+  if(window._vProcessedBlob){fd.set('front_file',window._vProcessedBlob,'vault_capture.jpg');}else if(fInp&&fInp.files&&fInp.files[0]){fd.set('front_file',fInp.files[0]);}if(bInp&&bInp.files&&bInp.files[0]){fd.set('back_file',bInp.files[0]);}
   try {
     var r = await fetch('/citizen-vault/upload/', { method: 'POST', body: fd });
     var j = await r.json();
