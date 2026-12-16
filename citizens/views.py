@@ -2126,11 +2126,7 @@ def citizen_vault_serve(request, item_id, side="front"):
 def citizen_vault_export_pdf(request):
     import io, base64
     from django.http import HttpResponse
-    from PIL import Image
-    from reportlab.pdfgen import canvas
-    from reportlab.lib.pagesizes import letter
-    from reportlab.lib.units import mm
-    from reportlab.lib.utils import ImageReader
+    from PIL import Image, ImageDraw
     citizen = _get_authed_citizen(request)
     if not citizen:
         return JsonResponse({"ok": False, "error": "Unauthorized"}, status=403)
@@ -2144,24 +2140,27 @@ def citizen_vault_export_pdf(request):
     picked = picked[:2]
     if not picked:
         return HttpResponse("No Valid IDs selected for export.", status=400)
-    sig_item = CitizenPersonalVaultItem.objects.filter(citizen=citizen, category="E_SIGNATURE").first() if mode == "signed" else None
-    sig_reader = None
-    if sig_item and sig_item.front_data_uri and "," in sig_item.front_data_uri:
-        _, sb64 = sig_item.front_data_uri.split(",", 1)
-        sig_reader = ImageReader(io.BytesIO(base64.b64decode(sb64)))
 
-    buf = io.BytesIO()
-    c = canvas.Canvas(buf, pagesize=letter)
-    pw, ph = letter
-    c.setFillColorRGB(1, 1, 1)
-    c.rect(0, 0, pw, ph, fill=1, stroke=0)
+    # 300 DPI US Letter (8.5 x 11 in = 2550 x 3300 px); 1 mm = 11.811 px
+    DPI = 300.0
+    MM = DPI / 25.4
+    pw, ph = int(round(8.5 * DPI)), int(round(11.0 * DPI))
+    sheet = Image.new("RGB", (pw, ph), (255, 255, 255))
+    draw = ImageDraw.Draw(sheet)
 
-    # ISO ID-1 exact physical credit-card dimensions: 85.60 mm x 53.98 mm
-    card_w = 85.60 * mm
-    card_h = 53.98 * mm
-    gap_x = 12 * mm
-    start_x = (pw - (card_w * 2 + gap_x)) / 2.0
-    y_slots = [ph - 82 * mm, ph - 168 * mm]
+    # Exact ISO ID-1 credit-card dimensions: 85.60 mm x 53.98 mm
+    card_w = int(round(85.60 * MM))
+    card_h = int(round(53.98 * MM))
+    gap_x = int(round(12.0 * MM))
+    start_x = (pw - (card_w * 2 + gap_x)) // 2
+    y_slots = [int(round(28.0 * MM)), int(round(114.0 * MM))]
+
+    sig_img = None
+    if mode == "signed":
+        sig_item = CitizenPersonalVaultItem.objects.filter(citizen=citizen, category="E_SIGNATURE").first()
+        if sig_item and sig_item.front_data_uri and "," in sig_item.front_data_uri:
+            _, sb64 = sig_item.front_data_uri.split(",", 1)
+            sig_img = Image.open(io.BytesIO(base64.b64decode(sb64))).convert("RGBA")
 
     def _load_pil(item, side):
         uri = item.back_data_uri if side == "back" else item.front_data_uri
@@ -2179,31 +2178,27 @@ def citizen_vault_export_pdf(request):
         b_img = _load_pil(item, "back")
         for s_idx, im in enumerate([f_img, b_img]):
             x = start_x + s_idx * (card_w + gap_x)
-            c.setStrokeColorRGB(0.82, 0.85, 0.89)
-            c.setLineWidth(0.6)
             if im:
-                c.drawImage(ImageReader(im), x, y, width=card_w, height=card_h, preserveAspectRatio=False)
-                c.rect(x, y, card_w, card_h, fill=0, stroke=1)
+                resized = im.resize((card_w, card_h), Image.Resampling.LANCZOS)
+                sheet.paste(resized, (x, y))
+                draw.rectangle([x, y, x + card_w, y + card_h], outline=(209, 217, 227), width=2)
             else:
-                c.setFillColorRGB(0.97, 0.98, 0.99)
-                c.rect(x, y, card_w, card_h, fill=1, stroke=1)
-                c.setFillColorRGB(0.55, 0.60, 0.68)
-                c.setFont("Helvetica", 8)
-                c.drawCentredString(x + card_w / 2.0, y + card_h / 2.0, "BACK SIDE NOT UPLOADED")
-        if sig_reader:
-            sig_y = y - 16 * mm
+                draw.rectangle([x, y, x + card_w, y + card_h], fill=(247, 249, 252), outline=(209, 217, 227), width=2)
+                draw.text((x + card_w // 2 - 140, y + card_h // 2 - 10), "BACK SIDE NOT UPLOADED", fill=(140, 153, 173))
+        if sig_img:
+            sig_y = y + card_h + int(round(4.0 * MM))
+            sw_max, sh_max = int(round(38.0 * MM)), int(round(13.0 * MM))
+            ratio = min(sw_max / max(1, sig_img.width), sh_max / max(1, sig_img.height))
+            sw, sh = max(1, int(sig_img.width * ratio)), max(1, int(sig_img.height * ratio))
+            s_res = sig_img.resize((sw, sh), Image.Resampling.LANCZOS)
             for k in range(3):
-                sx = start_x + 14 * mm + k * 62 * mm
-                c.drawImage(sig_reader, sx, sig_y, width=38 * mm, height=13 * mm, mask="auto", preserveAspectRatio=True)
-                c.setStrokeColorRGB(0.65, 0.70, 0.78)
-                c.setLineWidth(0.4)
-                c.line(sx - 2 * mm, sig_y - 1 * mm, sx + 40 * mm, sig_y - 1 * mm)
+                sx = start_x + int(round((14.0 + k * 62.0) * MM))
+                sheet.paste(s_res, (sx + (sw_max - sw) // 2, sig_y + (sh_max - sh) // 2), s_res)
+                draw.line([sx - int(2 * MM), sig_y + sh_max + int(1 * MM), sx + int(40 * MM), sig_y + sh_max + int(1 * MM)], fill=(166, 178, 199), width=2)
 
-    c.setFillColorRGB(0.45, 0.50, 0.58)
-    c.setFont("Helvetica", 7)
-    c.drawCentredString(pw / 2.0, 14 * mm, f"BIOAS Digital Vault Scan Sheet (1:1 ISO ID-1 Scale ? {len(picked)} Valid ID(s) ? RA 10173 Protected)")
-    c.showPage()
-    c.save()
+    draw.text((pw // 2 - 420, ph - int(round(16.0 * MM))), f"BIOAS Digital Vault Scan Sheet (1:1 ISO ID-1 Scale | {len(picked)} Valid ID(s) | RA 10173 Protected)", fill=(115, 128, 148))
+    buf = io.BytesIO()
+    sheet.save(buf, format="PDF", resolution=DPI)
     resp = HttpResponse(buf.getvalue(), content_type="application/pdf")
     resp["Content-Disposition"] = f'attachment; filename="BIOAS_Valid_ID_Scan_{mode}.pdf"'
     return resp
