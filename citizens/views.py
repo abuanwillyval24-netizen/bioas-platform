@@ -1903,13 +1903,24 @@ def citizen_vault_upload(request):
     expiry_date = (request.POST.get("expiry_date") or "").strip() or None
     front_file = request.FILES.get("front_file")
     back_file = request.FILES.get("back_file")
-    if not front_file or category not in dict(CitizenPersonalVaultItem.CATEGORY_CHOICES):
+    if (not front_file and not back_file) or category not in dict(CitizenPersonalVaultItem.CATEGORY_CHOICES):
         return JsonResponse({"ok": False, "error": "Invalid file or category"}, status=400)
     if category in ("PHOTO_2X2", "PHOTO_1X1", "PHOTO_WHOLE_BODY"):
         for old in CitizenPersonalVaultItem.objects.filter(citizen=citizen, category=category):
             if old.front_file and os.path.exists(old.front_file.path):
                 os.remove(old.front_file.path)
             old.delete()
+    if category == "VALID_ID" and id_type != "NONE":
+        ex = CitizenPersonalVaultItem.objects.filter(citizen=citizen, category="VALID_ID", id_type=id_type).first()
+        if ex:
+            if front_file: ex.front_file = front_file
+            if back_file: ex.back_file = back_file
+            if id_number: ex.id_number = id_number
+            if expiry_date: ex.expiry_date = expiry_date
+            ex.save()
+            return JsonResponse({"ok": True, "id": ex.id})
+    if not front_file:
+        return JsonResponse({"ok": False, "error": "Please attach the Front of your ID first."}, status=400)
     item = CitizenPersonalVaultItem.objects.create(
         citizen=citizen,
         category=category,
