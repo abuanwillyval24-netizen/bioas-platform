@@ -944,7 +944,7 @@ function openCitWithdrawModal(btn){
 
       <div style="margin-bottom:10px;">
         <label id="vFrontLabel" style="display:block;font-size:.8rem;font-weight:700;margin-bottom:4px;">🪪 Front of ID (Take Photo or Select File)</label>
-        <input type="file" id="vFrontInput" accept="image/*" onchange="previewAndProcessVaultImage(this)" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:8px;font-size:16px;">
+        <input type="file" id="vFrontInput" accept="image/*" onchange="previewAndProcessVaultImage(this);if(window.autoScanId){window.autoScanId(this);}" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:8px;font-size:16px;">
       </div>
 
       <div id="vScannerControls" style="display:none;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px;padding:10px;margin-bottom:10px;">
