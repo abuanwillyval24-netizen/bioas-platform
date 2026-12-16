@@ -15,7 +15,7 @@ from governance.template_studio import template_studio_page
 from governance.portal_info import portal_info
 from governance.staff_turnover import staff_roster_and_turnover, approve_staff_account, download_term_archive
 from citizens.views import citizen_portal, citizen_home, approve_citizen, review_citizen_photo, update_report_status, citizen_docs_repository, citizen_201_inspect, citizen_proof_pdf, citizen_live_sync_api, citizen_account_recovery, citizen_reveal_secret_answer_api, citizen_verify_current_pw_api
-from citizens.views import citizen_vault_upload, citizen_vault_serve, citizen_vault_delete
+from citizens.views import citizen_vault_upload, citizen_vault_scan_id, citizen_vault_serve, citizen_vault_delete
 from documents.views import issue_certificate_counter, print_certificate
 from treasury.views import export_treasury_excel, issue_or_and_unlock
 
@@ -40,6 +40,7 @@ urlpatterns = [
     path("anonymous-report/", public_anonymous_report, name="public_anonymous_report"),
     path('recover-account/', citizen_account_recovery, name='citizen_account_recovery'),
     path("citizen-home/", citizen_home, name="citizen_home"),
+    path("citizen/vault/scan-id/", citizen_vault_scan_id, name="citizen_vault_scan_id"),
     path("citizen/vault/upload/", citizen_vault_upload, name="citizen_vault_upload"),
     path("citizen/vault/serve/<int:item_id>/<str:side>/", citizen_vault_serve, name="citizen_vault_serve"),
     path("citizen/vault/delete/<int:item_id>/", citizen_vault_delete, name="citizen_vault_delete"),

@@ -1892,6 +1892,124 @@ def _get_authed_citizen(request):
 
 
 @require_POST
+
+def citizen_vault_scan_id(request):
+    import io, re, base64
+    from PIL import Image, ImageChops, ImageOps
+    citizen = _get_authed_citizen(request)
+    if not citizen:
+        return JsonResponse({"ok": False, "error": "Unauthorized"}, status=403)
+    f = request.FILES.get("front_file")
+    expected_type = (request.POST.get("id_type") or "NONE").strip()
+    if not f:
+        return JsonResponse({"ok": False, "error": "No image provided"}, status=400)
+    try:
+        img = ImageOps.exif_transpose(Image.open(f)).convert("RGB")
+        # Auto-trim uniform outer borders (table/desk background)
+        bg = Image.new("RGB", img.size, img.getpixel((0, 0)))
+        diff = ImageChops.difference(img, bg).convert("L")
+        diff = diff.point(lambda p: 255 if p > 28 else 0)
+        bbox = diff.getbbox()
+        if bbox:
+            bw, bh = bbox[2] - bbox[0], bbox[3] - bbox[1]
+            if bw > img.width * 0.35 and bh > img.height * 0.35:
+                img = img.crop(bbox)
+        # Crop to exact standard ID aspect ratio (1.42 for Passport, 1.586 ISO ID-1 for PH IDs)
+        aspect = 1.42 if expected_type == "PASSPORT" else 1.586
+        w, h = img.size
+        cur = w / float(h or 1)
+        if cur > aspect:
+            nw = int(h * aspect)
+            left = (w - nw) // 2
+            img = img.crop((left, 0, left + nw, h))
+        else:
+            nh = int(w / aspect)
+            top = (h - nh) // 2
+            img = img.crop((0, top, w, top + nh))
+        # Resize to crisp standard card resolution (1012 x 638 px for ISO ID-1)
+        target_w = 1012
+        target_h = int(round(target_w / aspect))
+        img = img.resize((target_w, target_h), Image.Resampling.LANCZOS)
+        buf = io.BytesIO()
+        img.save(buf, format="JPEG", quality=90)
+        trimmed_b64 = "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
+
+        # Run fast server OCR if pytesseract is available
+        txt = ""
+        try:
+            import pytesseract
+            txt = (pytesseract.image_to_string(img) or "").upper()
+        except Exception:
+            txt = ""
+
+        rules = {
+            "PHILSYS": ("PhilSys National ID", r"PHILIPPINE IDENTIFICATION|PAMBANSANG PAGKAKAKILANLAN|PHILSYS|EPHILID", r"\b\d{4}[-\s]\d{4}[-\s]\d{4}[-\s]\d{4}\b"),
+            "PASSPORT": ("Philippine Passport", r"PASAPORTE|PASSPORT", r"\b[A-Z]\d{7}[A-Z]\b"),
+            "DRIVERS_LICENSE": ("LTO Driver License", r"DRIVER.?S LICENSE|LAND TRANSPORTATION OFFICE", r"\b[A-Z]\d{2}-\d{2}-\d{6}\b"),
+            "UMID_SSS": ("UMID / SSS ID", r"UNIFIED MULTI-PURPOSE|SOCIAL SECURITY SYSTEM|\bUMID\b|\bCRN\b", r"\b\d{4}-\d{7}-\d\b|\b\d{2}-\d{7}-\d\b"),
+            "PRC": ("PRC Professional ID", r"PROFESSIONAL REGULATION COMMISSION|\bPRC\b", r"\b\d{7}\b"),
+            "POSTAL": ("Philippine Postal ID", r"POSTAL IDENTITY|PHLPOST", r"\b[A-Z]{3}\d{12}[A-Z]\b"),
+            "VOTERS": ("COMELEC Voter ID", r"COMMISSION ON ELECTIONS|COMELEC|VOTER", r"\b\d{4}-\d{4}[A-Z]-\d{6}[A-Z]{3}\b"),
+            "PHILHEALTH": ("PhilHealth ID", r"PHILHEALTH|PHILIPPINE HEALTH INSURANCE", r"\b\d{2}-\d{9}-\d\b"),
+            "TIN": ("BIR TIN ID", r"BUREAU OF INTERNAL REVENUE|TAXPAYER IDENTIFICATION|\bTIN\b", r"\b\d{3}-\d{3}-\d{3}(?:-\d{3,5})?\b"),
+            "SENIOR_CITIZEN": ("OSCA Senior Citizen ID", r"SENIOR CITIZEN|OSCA", r"\b[A-Z0-9-]{5,16}\b"),
+            "PWD": ("NCDA / LGU PWD ID", r"PERSON WITH DISABILITY|\bPWD\b|NCDA", r"\b[A-Z0-9-]{5,18}\b"),
+        }
+        detected = None
+        if txt:
+            for k, (label, kw, rx) in rules.items():
+                if re.search(kw, txt):
+                    detected = k
+                    break
+            if not detected:
+                for k, (label, kw, rx) in rules.items():
+                    if k not in (expected_type, "SENIOR_CITIZEN", "PWD", "PRC") and re.search(rx, txt):
+                        detected = k
+                        break
+        if detected and expected_type not in ("NONE", "OTHER_GOV_ID") and detected != expected_type:
+            det_name = rules[detected][0]
+            exp_name = rules[expected_type][0] if expected_type in rules else expected_type
+            return JsonResponse({
+                "ok": False,
+                "mismatch": True,
+                "error": f"ID Mismatch Blocked: Scanned card is a {det_name}, not {exp_name}. Please upload it under its matching ID slot."
+            })
+
+        id_num = ""
+        exp_date = ""
+        if txt:
+            rx_list = ([rules[expected_type][2]] if expected_type in rules else []) + [
+                r"\b\d{4}[-\s]\d{4}[-\s]\d{4}[-\s]\d{4}\b",
+                r"\b[A-Z]\d{2}-\d{2}-\d{6}\b",
+                r"\b[A-Z0-9]{2,4}-\d{6,12}\b",
+                r"\b\d{9,14}\b",
+            ]
+            for rx in rx_list:
+                m = re.search(rx, txt)
+                if m:
+                    id_num = re.sub(r"\s+", "-", m.group(0).strip())
+                    break
+            m_ex = (
+                re.search(r"(?:EXP|VALID|UNTIL|EXPIRY)[^0-9]{0,18}(\d{4}[\/\-]\d{2}[\/\-]\d{2}|\d{2}[\/\-]\d{2}[\/\-]\d{4})", txt)
+                or re.search(r"\b(20[2-4]\d[\/\-]\d{2}[\/\-]\d{2})\b", txt)
+                or re.search(r"\b(\d{2}[\/\-]\d{2}[\/\-]20[2-4]\d)\b", txt)
+            )
+            if m_ex:
+                raw = m_ex.group(1).replace("/", "-")
+                parts = raw.split("-")
+                exp_date = raw if len(parts[0]) == 4 else f"{parts[2]}-{parts[0]}-{parts[1]}"
+
+        return JsonResponse({
+            "ok": True,
+            "trimmed_data_uri": trimmed_b64,
+            "id_number": id_num,
+            "expiry_date": exp_date,
+            "server_ocr": bool(txt),
+        })
+    except Exception as exc:
+        return JsonResponse({"ok": False, "error": f"Image scan error: {exc}"}, status=400)
+
+
 def citizen_vault_upload(request):
     citizen = _get_authed_citizen(request)
     if not citizen:
