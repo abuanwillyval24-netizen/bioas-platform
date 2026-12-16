@@ -1196,7 +1196,7 @@ def citizen_home(request):
         respondent_blotters = []
 
     vault_items = list(CitizenPersonalVaultItem.objects.filter(citizen=citizen)) if citizen else []
-    vault_photos = {v.category: v for v in vault_items if v.category in ("PHOTO_2X2", "PHOTO_1X1", "PHOTO_WHOLE_BODY")}
+    vault_photos = {v.category: v for v in vault_items if v.category in ("PHOTO_2X2", "PHOTO_1X1", "PHOTO_PASSPORT", "PHOTO_WHOLE_BODY")}
     vault_sig = next((v for v in vault_items if v.category == "E_SIGNATURE"), None)
     vault_docs = [v for v in vault_items if v.category == "SCANNED_DOC"]
    
@@ -2028,11 +2028,11 @@ def _encode_vault_img(f_obj, is_sig=False):
         out_px = []
         for r, g, b, a in px:
             lum = (r * 299 + g * 587 + b * 114) // 1000
-            if lum > 205:
-                out_px.append((255, 255, 255, 0))
+            if lum > 195:
+                out_px.append((0, 0, 0, 0))
             else:
-                alpha = min(255, max(0, int((215 - lum) * 2.2)))
-                out_px.append((15, 23, 42, alpha))
+                alpha = min(255, max(0, int((205 - lum) * 2.6)))
+                out_px.append((0, 0, 0, alpha))
         im.putdata(out_px)
         bbox = im.getbbox()
         if bbox:
@@ -2067,7 +2067,7 @@ def citizen_vault_upload(request):
     is_sig = (category == "E_SIGNATURE")
     f_uri = _encode_vault_img(front_file, is_sig=is_sig) if front_file else ""
     b_uri = _encode_vault_img(back_file, is_sig=False) if back_file else ""
-    if category in ("PHOTO_2X2", "PHOTO_1X1", "PHOTO_WHOLE_BODY", "E_SIGNATURE"):
+    if category in ("PHOTO_2X2", "PHOTO_1X1", "PHOTO_PASSPORT", "PHOTO_WHOLE_BODY", "E_SIGNATURE"):
         for old in CitizenPersonalVaultItem.objects.filter(citizen=citizen, category=category):
             if old.front_file and os.path.exists(old.front_file.path):
                 os.remove(old.front_file.path)

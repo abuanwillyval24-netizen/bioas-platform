@@ -416,6 +416,7 @@ class CitizenPersonalVaultItem(models.Model):
     CATEGORY_CHOICES = [
         ("PHOTO_2X2", "2x2 ID Picture"),
         ("PHOTO_1X1", "1x1 ID Picture"),
+        ("PHOTO_PASSPORT", "Passport Size Picture (35x45mm)"),
         ("PHOTO_WHOLE_BODY", "Whole Body Picture"),
         ("SCANNED_DOC", "Scanned Civil/PSA Document"),
         ("VALID_ID", "Philippine Valid ID"),
