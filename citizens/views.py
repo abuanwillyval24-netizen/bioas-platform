@@ -1197,6 +1197,7 @@ def citizen_home(request):
 
     vault_items = list(CitizenPersonalVaultItem.objects.filter(citizen=citizen)) if citizen else []
     vault_photos = {v.category: v for v in vault_items if v.category in ("PHOTO_2X2", "PHOTO_1X1", "PHOTO_WHOLE_BODY")}
+    vault_sig = next((v for v in vault_items if v.category == "E_SIGNATURE"), None)
     vault_docs = [v for v in vault_items if v.category == "SCANNED_DOC"]
    
 
@@ -1207,6 +1208,7 @@ def citizen_home(request):
     tpl = engines["django"].from_string(html_path.read_text(encoding="utf-8"))
     resp = HttpResponse(tpl.render({
                 "vault_photos": vault_photos,
+        "vault_sig": vault_sig,
         "vault_docs": vault_docs,
         "vault_ids": vault_ids,
         "vault_id_choices": vault_id_choices,
@@ -2010,6 +2012,45 @@ def citizen_vault_scan_id(request):
         return JsonResponse({"ok": False, "error": f"Image scan error: {exc}"}, status=400)
 
 
+def _encode_vault_img(f_obj, is_sig=False):
+    import io, base64
+    from PIL import Image, ImageOps
+    if not f_obj:
+        return ""
+    f_obj.seek(0)
+    im = ImageOps.exif_transpose(Image.open(f_obj))
+    if is_sig:
+        im = im.convert("RGBA")
+        if im.width > 900:
+            nh = int(im.height * (900 / float(im.width)))
+            im = im.resize((900, nh), Image.Resampling.LANCZOS)
+        px = im.getdata()
+        out_px = []
+        for r, g, b, a in px:
+            lum = (r * 299 + g * 587 + b * 114) // 1000
+            if lum > 205:
+                out_px.append((255, 255, 255, 0))
+            else:
+                alpha = min(255, max(0, int((215 - lum) * 2.2)))
+                out_px.append((15, 23, 42, alpha))
+        im.putdata(out_px)
+        bbox = im.getbbox()
+        if bbox:
+            im = im.crop(bbox)
+        buf = io.BytesIO()
+        im.save(buf, format="PNG")
+        f_obj.seek(0)
+        return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
+    im = im.convert("RGB")
+    if im.width > 1100:
+        nh = int(im.height * (1100 / float(im.width)))
+        im = im.resize((1100, nh), Image.Resampling.LANCZOS)
+    buf = io.BytesIO()
+    im.save(buf, format="JPEG", quality=88)
+    f_obj.seek(0)
+    return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
+
+
 def citizen_vault_upload(request):
     citizen = _get_authed_citizen(request)
     if not citizen:
@@ -2023,7 +2064,10 @@ def citizen_vault_upload(request):
     back_file = request.FILES.get("back_file")
     if (not front_file and not back_file) or category not in dict(CitizenPersonalVaultItem.CATEGORY_CHOICES):
         return JsonResponse({"ok": False, "error": "Invalid file or category"}, status=400)
-    if category in ("PHOTO_2X2", "PHOTO_1X1", "PHOTO_WHOLE_BODY"):
+    is_sig = (category == "E_SIGNATURE")
+    f_uri = _encode_vault_img(front_file, is_sig=is_sig) if front_file else ""
+    b_uri = _encode_vault_img(back_file, is_sig=False) if back_file else ""
+    if category in ("PHOTO_2X2", "PHOTO_1X1", "PHOTO_WHOLE_BODY", "E_SIGNATURE"):
         for old in CitizenPersonalVaultItem.objects.filter(citizen=citizen, category=category):
             if old.front_file and os.path.exists(old.front_file.path):
                 os.remove(old.front_file.path)
@@ -2031,14 +2075,18 @@ def citizen_vault_upload(request):
     if category == "VALID_ID" and id_type != "NONE":
         ex = CitizenPersonalVaultItem.objects.filter(citizen=citizen, category="VALID_ID", id_type=id_type).first()
         if ex:
-            if front_file: ex.front_file = front_file
-            if back_file: ex.back_file = back_file
+            if front_file:
+                ex.front_file = front_file
+                if f_uri: ex.front_data_uri = f_uri
+            if back_file:
+                ex.back_file = back_file
+                if b_uri: ex.back_data_uri = b_uri
             if id_number: ex.id_number = id_number
             if expiry_date: ex.expiry_date = expiry_date
             ex.save()
             return JsonResponse({"ok": True, "id": ex.id})
     if not front_file:
-        return JsonResponse({"ok": False, "error": "Please attach the Front of your ID first."}, status=400)
+        return JsonResponse({"ok": False, "error": "Please attach the Front image first."}, status=400)
     item = CitizenPersonalVaultItem.objects.create(
         citizen=citizen,
         category=category,
@@ -2048,28 +2096,116 @@ def citizen_vault_upload(request):
         expiry_date=expiry_date,
         front_file=front_file,
         back_file=back_file,
+        front_data_uri=f_uri,
+        back_data_uri=b_uri,
     )
     return JsonResponse({"ok": True, "id": item.id})
 
 
 def citizen_vault_serve(request, item_id, side="front"):
+    import base64
     from django.http import HttpResponse
-    import html as _html
     citizen = _get_authed_citizen(request)
     if not citizen:
         raise Http404()
     item = CitizenPersonalVaultItem.objects.filter(id=item_id, citizen=citizen).first()
     if not item:
         raise Http404()
+    uri = item.back_data_uri if (side == "back" and item.back_data_uri) else item.front_data_uri
+    if uri and "," in uri:
+        hdr, b64 = uri.split(",", 1)
+        mime = hdr.split(":")[1].split(";")[0] if ":" in hdr else "image/jpeg"
+        return HttpResponse(base64.b64decode(b64), content_type=mime)
     target = item.back_file if (side == "back" and item.back_file) else item.front_file
     if target and os.path.exists(target.path):
         return FileResponse(open(target.path, "rb"))
-    lbl = _html.escape(item.get_id_type_display() or item.title or "Valid ID")
-    num = _html.escape(item.id_number or "VERIFIED ON FILE")
-    cname = _html.escape(citizen.full_name or "Citizen")
-    sd = "BACK SIDE" if side == "back" else "FRONT SIDE"
-    svg = f'<svg xmlns="http://www.w3.org/2000/svg" width="800" height="504" viewBox="0 0 800 504"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#0f172a"/><stop offset="60%" stop-color="#1e3a8a"/><stop offset="100%" stop-color="#2563eb"/></linearGradient></defs><rect width="800" height="504" rx="28" fill="url(#g)"/><text x="44" y="64" fill="#fbbf24" font-family="sans-serif" font-size="20" font-weight="bold">REPUBLIC OF THE PHILIPPINES ? {sd}</text><text x="44" y="128" fill="#ffffff" font-family="sans-serif" font-size="30" font-weight="bold">{lbl}</text><text x="44" y="210" fill="#93c5fd" font-family="sans-serif" font-size="22">HOLDER: {cname}</text><text x="44" y="264" fill="#ffffff" font-family="monospace" font-size="32" font-weight="bold">ID NO: {num}</text><text x="44" y="445" fill="#cbd5e1" font-family="sans-serif" font-size="18">Re-upload in Personal Digital Vault to refresh photo cache</text></svg>'
-    return HttpResponse(svg, content_type="image/svg+xml")
+    raise Http404()
+
+
+def citizen_vault_export_pdf(request):
+    import io, base64
+    from django.http import HttpResponse
+    from PIL import Image
+    from reportlab.pdfgen import canvas
+    from reportlab.lib.pagesizes import letter
+    from reportlab.lib.units import mm
+    from reportlab.lib.utils import ImageReader
+    citizen = _get_authed_citizen(request)
+    if not citizen:
+        return JsonResponse({"ok": False, "error": "Unauthorized"}, status=403)
+    raw_ids = [x.strip() for x in (request.GET.get("ids") or "").split(",") if x.strip().isdigit()]
+    mode = (request.GET.get("mode") or "plain").strip().lower()
+    qs = CitizenPersonalVaultItem.objects.filter(citizen=citizen, category="VALID_ID")
+    if raw_ids:
+        picked = list(qs.filter(id__in=[int(i) for i in raw_ids]))
+    else:
+        picked = list(qs[:2])
+    picked = picked[:2]
+    if not picked:
+        return HttpResponse("No Valid IDs selected for export.", status=400)
+    sig_item = CitizenPersonalVaultItem.objects.filter(citizen=citizen, category="E_SIGNATURE").first() if mode == "signed" else None
+    sig_reader = None
+    if sig_item and sig_item.front_data_uri and "," in sig_item.front_data_uri:
+        _, sb64 = sig_item.front_data_uri.split(",", 1)
+        sig_reader = ImageReader(io.BytesIO(base64.b64decode(sb64)))
+
+    buf = io.BytesIO()
+    c = canvas.Canvas(buf, pagesize=letter)
+    pw, ph = letter
+    c.setFillColorRGB(1, 1, 1)
+    c.rect(0, 0, pw, ph, fill=1, stroke=0)
+
+    # ISO ID-1 exact physical credit-card dimensions: 85.60 mm x 53.98 mm
+    card_w = 85.60 * mm
+    card_h = 53.98 * mm
+    gap_x = 12 * mm
+    start_x = (pw - (card_w * 2 + gap_x)) / 2.0
+    y_slots = [ph - 82 * mm, ph - 168 * mm]
+
+    def _load_pil(item, side):
+        uri = item.back_data_uri if side == "back" else item.front_data_uri
+        if uri and "," in uri:
+            _, b64 = uri.split(",", 1)
+            return Image.open(io.BytesIO(base64.b64decode(b64))).convert("RGB")
+        tf = item.back_file if side == "back" else item.front_file
+        if tf and os.path.exists(tf.path):
+            return Image.open(tf.path).convert("RGB")
+        return None
+
+    for idx, item in enumerate(picked):
+        y = y_slots[idx]
+        f_img = _load_pil(item, "front")
+        b_img = _load_pil(item, "back")
+        for s_idx, im in enumerate([f_img, b_img]):
+            x = start_x + s_idx * (card_w + gap_x)
+            c.setStrokeColorRGB(0.82, 0.85, 0.89)
+            c.setLineWidth(0.6)
+            if im:
+                c.drawImage(ImageReader(im), x, y, width=card_w, height=card_h, preserveAspectRatio=False)
+                c.rect(x, y, card_w, card_h, fill=0, stroke=1)
+            else:
+                c.setFillColorRGB(0.97, 0.98, 0.99)
+                c.rect(x, y, card_w, card_h, fill=1, stroke=1)
+                c.setFillColorRGB(0.55, 0.60, 0.68)
+                c.setFont("Helvetica", 8)
+                c.drawCentredString(x + card_w / 2.0, y + card_h / 2.0, "BACK SIDE NOT UPLOADED")
+        if sig_reader:
+            sig_y = y - 16 * mm
+            for k in range(3):
+                sx = start_x + 14 * mm + k * 62 * mm
+                c.drawImage(sig_reader, sx, sig_y, width=38 * mm, height=13 * mm, mask="auto", preserveAspectRatio=True)
+                c.setStrokeColorRGB(0.65, 0.70, 0.78)
+                c.setLineWidth(0.4)
+                c.line(sx - 2 * mm, sig_y - 1 * mm, sx + 40 * mm, sig_y - 1 * mm)
+
+    c.setFillColorRGB(0.45, 0.50, 0.58)
+    c.setFont("Helvetica", 7)
+    c.drawCentredString(pw / 2.0, 14 * mm, f"BIOAS Digital Vault Scan Sheet (1:1 ISO ID-1 Scale ? {len(picked)} Valid ID(s) ? RA 10173 Protected)")
+    c.showPage()
+    c.save()
+    resp = HttpResponse(buf.getvalue(), content_type="application/pdf")
+    resp["Content-Disposition"] = f'attachment; filename="BIOAS_Valid_ID_Scan_{mode}.pdf"'
+    return resp
 
 
 @require_POST

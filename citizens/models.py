@@ -419,6 +419,7 @@ class CitizenPersonalVaultItem(models.Model):
         ("PHOTO_WHOLE_BODY", "Whole Body Picture"),
         ("SCANNED_DOC", "Scanned Civil/PSA Document"),
         ("VALID_ID", "Philippine Valid ID"),
+        ("E_SIGNATURE", "Electronic Specimen Signature"),
     ]
     ID_TYPE_CHOICES = [
         ("NONE", "Not Applicable (Photo / Document)"),
@@ -449,6 +450,8 @@ class CitizenPersonalVaultItem(models.Model):
     expiry_date = models.DateField(null=True, blank=True)
     front_file = models.FileField(upload_to=vault_upload_path)
     back_file = models.FileField(upload_to=vault_upload_path, null=True, blank=True)
+    front_data_uri = models.TextField(blank=True, default="")
+    back_data_uri = models.TextField(blank=True, default="")
     uploaded_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
