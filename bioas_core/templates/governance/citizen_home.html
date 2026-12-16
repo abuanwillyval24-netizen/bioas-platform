@@ -1100,12 +1100,40 @@ function submitVaultForm(e){return window._bioasVaultSubmit(e);}
 <div id="bioasUploadStatusModal" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,.72);backdrop-filter:blur(4px);z-index:100450;align-items:center;justify-content:center;padding:18px"><div style="background:#fff;color:#0f172a;width:100%;max-width:340px;border-radius:20px;padding:22px 18px;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,.35)"><div id="busIco" style="font-size:2.2rem;margin-bottom:8px">⏳</div><strong id="busTitle" style="display:block;font-size:1rem;color:#1e3a8a;margin-bottom:6px">Uploading ID Securely...</strong><div id="busMsg" style="font-size:.82rem;color:#475569;line-height:1.45;margin-bottom:14px">Encrypting Front &amp; Back files into your RA 10173 Digital Vault.</div><button type="button" id="busOkBtn" onclick="location.reload()" style="display:none;width:100%;min-height:44px;border-radius:12px;border:0;background:#1e3a8a;color:#fff;font-weight:800;font-size:.9rem;cursor:pointer">Done &amp; Refresh Vault</button></div></div><script>
 (function(){
   var CDN = 'https://jsdelivr.net';
+  var _busTimer = null;
   window.showBus = function(ico, title, msg, done){
     var m = document.getElementById('bioasUploadStatusModal');
     if(!m) return;
-    document.getElementById('busIco').textContent = ico;
+    if(_busTimer){ clearInterval(_busTimer); _busTimer = null; }
+    var icoEl = document.getElementById('busIco');
+    icoEl.textContent = done ? ico : '\u23F3';
+    icoEl.style.display = 'inline-block';
+    icoEl.style.transition = 'transform .5s ease';
     document.getElementById('busTitle').textContent = title;
-    document.getElementById('busMsg').textContent = msg;
+    var msgEl = document.getElementById('busMsg');
+    var clk = document.getElementById('busClock');
+    if(!clk){
+      clk = document.createElement('div');
+      clk.id = 'busClock';
+      clk.style.cssText = 'margin-top:8px;font-family:monospace;font-size:.82rem;font-weight:800;color:#1e3a8a;background:#eff6ff;display:inline-block;padding:3px 10px;border-radius:999px;';
+      msgEl.parentNode.insertBefore(clk, msgEl.nextSibling);
+    }
+    msgEl.textContent = msg;
+    if(done){
+      clk.style.display = 'none';
+      icoEl.style.transform = 'none';
+    } else {
+      var sec = 0, flip = false;
+      clk.style.display = 'inline-block';
+      clk.textContent = '\u23F1 00:00 \u2022 Processing...';
+      _busTimer = setInterval(function(){
+        sec++; flip = !flip;
+        icoEl.textContent = flip ? '\u231B' : '\u23F3';
+        icoEl.style.transform = flip ? 'rotate(180deg)' : 'rotate(0deg)';
+        var mm = String(Math.floor(sec/60)).padStart(2,'0'), ss = String(sec%60).padStart(2,'0');
+        clk.textContent = '\u23F1 ' + mm + ':' + ss + ' \u2022 Working...';
+      }, 1000);
+    }
     document.getElementById('busOkBtn').style.display = done ? 'block' : 'none';
     m.style.display = 'flex';
   };
@@ -1141,7 +1169,7 @@ function submitVaultForm(e){return window._bioasVaultSubmit(e);}
         tmp.getContext('2d').drawImage(srcEl, 0, 0, tmp.width, tmp.height);
         ocrSrc = tmp.toDataURL('image/jpeg', 0.92);
       }
-      var res = await Tesseract.recognize(ocrSrc, 'eng');
+      var res = await Promise.race([Tesseract.recognize(ocrSrc, 'eng'), new Promise(function(_,rej){ setTimeout(function(){ rej(new Error('OCR_TIMEOUT')); }, 8000); })]);
       var txt = ((res && res.data && res.data.text) || '').toUpperCase();
       var rules = {
         PHILSYS: {name:'PhilSys National ID', kw:/PHILIPPINE IDENTIFICATION|PAMBANSANG PAGKAKAKILANLAN|PHILSYS|EPHILID/, rx:/\d{4}[-\s]\d{4}[-\s]\d{4}[-\s]\d{4}/},
