@@ -922,7 +922,7 @@ window.switchVaultPreviewSide=function(side){
   var im=new Image();im.onload=function(){window._vOrigImg=im;var c=document.getElementById('vPreviewCanvas');if(c){c.style.transition='opacity .18s ease';c.style.opacity='0.35';setTimeout(function(){c.width=im.width;c.height=im.height;c.getContext('2d').drawImage(im,0,0);c.style.opacity='1';},60);}var pw=document.getElementById('vPreviewWrap');if(pw)pw.style.display='block';};im.src=u;};
 function showTrimSide(u,isF){if(isF){window._vFrontUri=u;window._vProcessedBlob=b64Blob(u);window.switchVaultPreviewSide('front');}else{window._vBackUri=u;window._vBackBlob=b64Blob(u);window.switchVaultPreviewSide('back');}}
 function runOcr(src,idt,isF){var idEl=document.getElementById('vIdNum'),exEl=document.getElementById('vExpiry');
-  var ld=typeof Tesseract!=='undefined'?Promise.resolve(true):new Promise(function(res){var dn=false,tm=setTimeout(function(){if(!dn){dn=true;res(false);}},5000),sc=document.createElement('script');sc.src='https://'+chr(39)+'+'+chr(39)+'cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';sc.onload=function(){if(!dn){dn=true;clearTimeout(tm);res(typeof Tesseract!=='undefined');}};sc.onerror=function(){if(!dn){dn=true;clearTimeout(tm);res(false);}};document.head.appendChild(sc);});
+  var ld=typeof Tesseract!=='undefined'?Promise.resolve(true):new Promise(function(res){var dn=false,tm=setTimeout(function(){if(!dn){dn=true;res(false);}},5000),sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';sc.onload=function(){if(!dn){dn=true;clearTimeout(tm);res(typeof Tesseract!=='undefined');}};sc.onerror=function(){if(!dn){dn=true;clearTimeout(tm);res(false);}};document.head.appendChild(sc);});
   ld.then(function(ok){if(!ok)return;Promise.race([Tesseract.recognize(src,'eng'),new Promise(function(_,rj){setTimeout(function(){rj(new Error('TO'));},8000);})]).then(function(res){
     var txt=((res&&res.data&&res.data.text)||'').toUpperCase();if(!txt)return;
     var rules={PHILSYS:{name:'PhilSys National ID',kw:/PHILIPPINE IDENTIFICATION|PAMBANSANG PAGKAKAKILANLAN|PHILSYS|EPHILID/,rx:/\b\d{4}[-\s]\d{4}[-\s]\d{4}[-\s]\d{4}\b/},
@@ -968,7 +968,9 @@ window.autoScanId=async function(inp){
     window.showBus('\u2705',lbl+' Trimmed & Verified!','Auto-cropped to standard ISO card size. Swipe left or right on the preview to flip Front & Back.',true,false);
   }catch(e){hideBus();if(idEl)idEl.placeholder='e.g. 1234-5678-9012';}};
 document.addEventListener('DOMContentLoaded',function(){
-  var bi=document.getElementById('vBackInput');if(bi)bi.addEventListener('change',function(){window.autoScanId(bi);});
+  var fi=document.getElementById('vFrontInput'),bi=document.getElementById('vBackInput');
+  if(fi)fi.addEventListener('change',function(){var f=fi.files&&fi.files[0];if(f){var rd=new FileReader();rd.onload=function(ev){if(!window._vFrontUri){window._vFrontUri=ev.target.result;window.switchVaultPreviewSide('front');}};rd.readAsDataURL(f);}});
+  if(bi)bi.addEventListener('change',function(){var f=bi.files&&bi.files[0];if(f){var rd=new FileReader();rd.onload=function(ev){window._vBackUri=ev.target.result;window.switchVaultPreviewSide('back');};rd.readAsDataURL(f);}window.autoScanId(bi);});
   var pw=document.getElementById('vPreviewWrap');
   if(pw){pw.addEventListener('touchstart',function(ev){if(ev.touches&&ev.touches[0])_tx0=ev.touches[0].clientX;},{passive:true});
     pw.addEventListener('touchend',function(ev){if(!ev.changedTouches||!ev.changedTouches[0])return;var dx=ev.changedTouches[0].clientX-_tx0;if(Math.abs(dx)>35){window.switchVaultPreviewSide(window._vSide==='front'?'back':'front');}},{passive:true});}
