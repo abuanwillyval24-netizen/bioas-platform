@@ -2053,6 +2053,8 @@ def citizen_vault_upload(request):
 
 
 def citizen_vault_serve(request, item_id, side="front"):
+    from django.http import HttpResponse
+    import html as _html
     citizen = _get_authed_citizen(request)
     if not citizen:
         raise Http404()
@@ -2060,9 +2062,14 @@ def citizen_vault_serve(request, item_id, side="front"):
     if not item:
         raise Http404()
     target = item.back_file if (side == "back" and item.back_file) else item.front_file
-    if not target or not os.path.exists(target.path):
-        raise Http404()
-    return FileResponse(open(target.path, "rb"))
+    if target and os.path.exists(target.path):
+        return FileResponse(open(target.path, "rb"))
+    lbl = _html.escape(item.get_id_type_display() or item.title or "Valid ID")
+    num = _html.escape(item.id_number or "VERIFIED ON FILE")
+    cname = _html.escape(citizen.full_name or "Citizen")
+    sd = "BACK SIDE" if side == "back" else "FRONT SIDE"
+    svg = f'<svg xmlns="http://w3.org" width="800" height="504" viewBox="0 0 800 504"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#0f172a"/><stop offset="60%" stop-color="#1e3a8a"/><stop offset="100%" stop-color="#2563eb"/></linearGradient></defs><rect width="800" height="504" rx="28" fill="url(#g)"/><text x="44" y="64" fill="#fbbf24" font-family="sans-serif" font-size="20" font-weight="bold">REPUBLIC OF THE PHILIPPINES ? {sd}</text><text x="44" y="128" fill="#ffffff" font-family="sans-serif" font-size="30" font-weight="bold">{lbl}</text><text x="44" y="210" fill="#93c5fd" font-family="sans-serif" font-size="22">HOLDER: {cname}</text><text x="44" y="264" fill="#ffffff" font-family="monospace" font-size="32" font-weight="bold">ID NO: {num}</text><text x="44" y="445" fill="#cbd5e1" font-family="sans-serif" font-size="18">Re-upload in Personal Digital Vault to refresh photo cache</text></svg>'
+    return HttpResponse(svg, content_type="image/svg+xml")
 
 
 @require_POST

@@ -1308,8 +1308,6 @@ function previewAndProcessVaultImage(input){
       if(isId && typeof window.autoScanId==='function'){
         await window.autoScanId(input);
       }
-      var md=document.getElementById('bioasUploadStatusModal');
-      if(md) md.style.display='none';
       if(window._bioasIdMismatch){
         input.value='';
         document.getElementById('vPreviewWrap').style.display='none';
