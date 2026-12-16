@@ -824,8 +824,10 @@ window.showBus=function(ico,title,msg,done,rl){
       ie.style.transform=fl?'rotate(180deg)':'rotate(0deg)';
       var mm=String(Math.floor(sec/60)).padStart(2,'0'),ss=String(sec%60).padStart(2,'0');
       ck.textContent='\u23F1 '+mm+':'+ss+' \u2022 Working...';},1000);}
-  var ob=document.getElementById('busOkBtn');
-  if(ob){ob.style.display=done?'block':'none';ob.onclick=function(){hideBus();if(_rl)window.location.reload();};}
+  var ob=document.getElementById('busOkBtn'),sk=document.getElementById('busSkipBtn');
+  if(!sk&&ob&&ob.parentNode){sk=document.createElement('button');sk.id='busSkipBtn';sk.type='button';sk.style.cssText='display:none;margin-top:8px;width:100%;background:transparent;border:0;color:#64748b;font-size:.78rem;font-weight:700;text-decoration:underline;cursor:pointer;padding:4px;';ob.parentNode.appendChild(sk);}
+  if(sk)sk.style.display='none';
+  if(ob){ob.disabled=false;ob.style.opacity='1';ob.textContent=_rl?'Done & Refresh Vault':'OK, Continue';ob.style.display=done?'block':'none';ob.onclick=function(){if(_rl){ob.disabled=true;ob.style.opacity='.7';ob.textContent='Refreshing Vault... Please wait';window.location.reload();return;}hideBus();};}
   m.style.display='flex';};
 function hideBus(){if(_bt){clearInterval(_bt);_bt=null;}var m=document.getElementById('bioasUploadStatusModal');if(m)m.style.display='none';}
 function b64Blob(u){var ps=u.split(','),mm=ps[0].match(/:(.*?);/)[1],rw=atob(ps[1]),ar=new Uint8Array(rw.length);for(var i=0;i<rw.length;i++)ar[i]=rw.charCodeAt(i);return new Blob([ar],{type:mm});}
@@ -866,11 +868,20 @@ function runOcr(src,idt,isF){var idEl=document.getElementById('vIdNum'),exEl=doc
     if(mEx&&exEl&&!exEl.value){var raw=mEx[1].replace(/\//g,'-'),pts=raw.split('-');exEl.value=pts[0].length===4?raw:(pts[2]+'-'+pts[0]+'-'+pts[1]);}
   }).catch(function(){});});}
 window._bioasIdMismatch=null;
+function _setVaultSubmitLock(locked,msg){
+  window._bioasIdScanning=!!locked;
+  var sb=document.querySelector('#vaultUploadForm button[type="submit"]');
+  if(!sb)return;
+  if(locked){if(!sb.dataset.origTxt)sb.dataset.origTxt=sb.textContent;sb.disabled=true;sb.style.opacity='.55';sb.style.pointerEvents='none';sb.textContent=msg||'Scanning ID... Please wait';}
+  else{sb.disabled=false;sb.style.opacity='1';sb.style.pointerEvents='auto';sb.textContent=sb.dataset.origTxt||'Save to My Personal Vault';}
+}
+document.addEventListener('submit',function(ev){if(ev.target&&ev.target.id==='vaultUploadForm'&&window._bioasIdScanning){ev.preventDefault();ev.stopPropagation();}},true);
 window.autoScanId=async function(inp){
   window._bioasIdMismatch=null;var f=inp&&inp.files&&inp.files[0];if(!f||!f.type.startsWith('image/'))return;
   var cat=(document.getElementById('vCat')||{}).value;if(cat!=='VALID_ID')return;
   var idEl=document.getElementById('vIdNum'),exEl=document.getElementById('vExpiry'),idt=(document.getElementById('vIdType')||{}).value||'NONE';
   var isF=(inp.id==='vFrontInput'),lbl=isF?'Front of ID':'Back of ID';
+  _setVaultSubmitLock(true,'Scanning '+lbl+'... Please wait');
   if(idEl&&!idEl.value)idEl.placeholder='Scanning & trimming '+lbl+'...';
   window.showBus('\u23F3','Scanning & Auto-Trimming '+lbl+'...','Verifying ID type, extracting ID number & expiry, and cropping to ISO card size.',false,false);
   try{var fd=new FormData();fd.append('front_file',f);fd.append('id_type',idt);
@@ -881,8 +892,16 @@ window.autoScanId=async function(inp){
     if(j.mismatch){hideBus();window._bioasIdMismatch=j.error;alert(j.error);inp.value='';if(isF){window._vFrontUri=null;window._vProcessedBlob=null;}else{window._vBackUri=null;window._vBackBlob=null;}if(!window._vFrontUri&&!window._vBackUri){var pw=document.getElementById('vPreviewWrap');if(pw)pw.style.display='none';}if(idEl){idEl.value='';idEl.placeholder='e.g. 1234-5678-9012';}return;}
     if(j.ok&&j.trimmed_data_uri){showTrimSide(j.trimmed_data_uri,isF);if(j.id_number&&idEl&&!idEl.value)idEl.value=j.id_number;if(j.expiry_date&&exEl&&!exEl.value)exEl.value=j.expiry_date;if(!j.server_ocr)runOcr(j.trimmed_data_uri,idt,isF);}
     if(idEl)idEl.placeholder='e.g. 1234-5678-9012';
-    window.showBus('\u2705',lbl+' Trimmed & Verified!','Auto-cropped to standard ISO card size. Swipe left or right on the preview to flip Front & Back.',true,false);
-  }catch(e){hideBus();if(idEl)idEl.placeholder='e.g. 1234-5678-9012';}};
+    if(isF&&!window._vBackUri){
+      window.showBus('\u2705','Front of ID Trimmed & Verified!','Now please upload or capture the Back of your ID to complete both sides.',true,false);
+      var ob2=document.getElementById('busOkBtn'),sk2=document.getElementById('busSkipBtn');
+      if(ob2){ob2.textContent='Upload Back of ID';ob2.onclick=function(){hideBus();var bi=document.getElementById('vBackInput');if(bi){bi.scrollIntoView({behavior:'smooth',block:'center'});bi.click();}};}
+      if(sk2){sk2.textContent='Skip Back & Continue';sk2.style.display='block';sk2.onclick=function(){hideBus();};}
+    }else{
+      window.showBus('\u2705',(window._vFrontUri&&window._vBackUri?'Front & Back of ID Verified!':lbl+' Trimmed & Verified!'),'Auto-cropped to standard ISO card size. Tap Save to store in your Digital Vault.',true,false);
+      var ob3=document.getElementById('busOkBtn');if(ob3)ob3.textContent='Continue to Save ID';
+    }
+  }catch(e){hideBus();if(idEl)idEl.placeholder='e.g. 1234-5678-9012';}finally{_setVaultSubmitLock(false);}};
 document.addEventListener('DOMContentLoaded',function(){
   var fi=document.getElementById('vFrontInput'),bi=document.getElementById('vBackInput');
   if(fi)fi.addEventListener('change',function(){var f=fi.files&&fi.files[0];if(f){var rd=new FileReader();rd.onload=function(ev){if(!window._vFrontUri){window._vFrontUri=ev.target.result;window.switchVaultPreviewSide('front');}};rd.readAsDataURL(f);}});
