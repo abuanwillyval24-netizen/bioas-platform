@@ -856,7 +856,7 @@ function runOcr(src,idt,isF){var idEl=document.getElementById('vIdNum'),exEl=doc
       PWD:{name:'NCDA / LGU PWD ID',kw:/PERSON WITH DISABILITY|\bPWD\b|NCDA/,rx:/\b[A-Z0-9-]{5,18}\b/}};
     var det=null;Object.keys(rules).forEach(function(k){if(rules[k].kw.test(txt))det=k;});
     if(!det){Object.keys(rules).forEach(function(k){if(k!==idt&&k!=='SENIOR_CITIZEN'&&k!=='PWD'&&k!=='PRC'&&rules[k].rx.test(txt))det=k;});}
-    if(det&&idt!=='NONE'&&idt!=='OTHER_GOV_ID'&&det!==idt){
+    if(isF&&det&&idt!=='NONE'&&idt!=='OTHER_GOV_ID'&&det!==idt){
       window._bioasIdMismatch='ID Mismatch Blocked: Scanned card is a '+rules[det].name+', not '+(rules[idt]?rules[idt].name:idt)+'. Please upload it under its matching ID slot.';
       window.showBus('\uD83D\uDEAB','Wrong ID Type Detected',window._bioasIdMismatch,true,false);
       if(isF){var fi=document.getElementById('vFrontInput');if(fi)fi.value='';window._vFrontUri=null;window._vProcessedBlob=null;}else{var bi=document.getElementById('vBackInput');if(bi)bi.value='';window._vBackUri=null;window._vBackBlob=null;}
@@ -884,7 +884,7 @@ window.autoScanId=async function(inp){
   _setVaultSubmitLock(true,'Scanning '+lbl+'... Please wait');
   if(idEl&&!idEl.value)idEl.placeholder='Scanning & trimming '+lbl+'...';
   window.showBus('\u23F3','Scanning & Auto-Trimming '+lbl+'...','Verifying ID type, extracting ID number & expiry, and cropping to ISO card size.',false,false);
-  try{var fd=new FormData();fd.append('front_file',f);fd.append('id_type',idt);
+  try{var fd=new FormData();fd.append('front_file',f);fd.append('id_type',idt);fd.append('id_side',isF?'front':'back');
     var cs=document.querySelector('#vaultUploadForm input[name=csrfmiddlewaretoken]');if(cs)fd.append('csrfmiddlewaretoken',cs.value);
     var ct=new AbortController(),tm=setTimeout(function(){ct.abort();},10000);
     var r=await fetch('/citizen/vault/scan-id/',{method:'POST',credentials:'same-origin',body:fd,signal:ct.signal});clearTimeout(tm);
@@ -1045,7 +1045,7 @@ window.autoScanId=async function(inp){
   var isF=(inp.id==='vFrontInput'),lbl=isF?'Front of ID':'Back of ID';
   if(idEl&&!idEl.value)idEl.placeholder='Scanning & trimming '+lbl+'...';
   window.showBus('\u23F3','Scanning & Verifying '+lbl+'...','Checking ID type, reading ID number & expiry, and cropping to ISO card size.',false,false);
-  try{var fd=new FormData();fd.append('front_file',f);fd.append('id_type',idt);
+  try{var fd=new FormData();fd.append('front_file',f);fd.append('id_type',idt);fd.append('id_side',isF?'front':'back');
     var cs=document.querySelector('#vaultUploadForm input[name=csrfmiddlewaretoken]');if(cs)fd.append('csrfmiddlewaretoken',cs.value);
     var ct=new AbortController(),tm=setTimeout(function(){ct.abort();},10000);
     var r=await fetch('/citizen/vault/scan-id/',{method:'POST',credentials:'same-origin',body:fd,signal:ct.signal});clearTimeout(tm);

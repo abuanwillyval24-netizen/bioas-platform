@@ -1903,6 +1903,7 @@ def citizen_vault_scan_id(request):
         return JsonResponse({"ok": False, "error": "Unauthorized"}, status=403)
     f = request.FILES.get("front_file")
     expected_type = (request.POST.get("id_type") or "NONE").strip()
+    id_side = (request.POST.get("id_side") or "front").strip().lower()
     if not f:
         return JsonResponse({"ok": False, "error": "No image provided"}, status=400)
     try:
@@ -1968,7 +1969,7 @@ def citizen_vault_scan_id(request):
                     if k not in (expected_type, "SENIOR_CITIZEN", "PWD", "PRC") and re.search(rx, txt):
                         detected = k
                         break
-        if detected and expected_type not in ("NONE", "OTHER_GOV_ID") and detected != expected_type:
+        if id_side == "front" and detected and expected_type not in ("NONE", "OTHER_GOV_ID") and detected != expected_type:
             det_name = rules[detected][0]
             exp_name = rules[expected_type][0] if expected_type in rules else expected_type
             return JsonResponse({
