@@ -1491,7 +1491,7 @@ def citizen_201_inspect(request, citizen_id):
     c = get_object_or_404(CitizenProfile, id=citizen_id)
     qr_param = request.GET.get("qr", "").strip().upper()
     is_official = request.user.is_authenticated
-    is_owner_citizen = (not is_official) and (c.status == "ACTIVE_RESIDENT") and ((request.session.get("citizen_auth_id") == c.id) or (bool(qr_param) and qr_param == c.citizen_qr_id.upper()))
+    is_owner_citizen = (c.status == "ACTIVE_RESIDENT") and ((int(request.session.get("citizen_auth_id") or 0) == c.id) or (bool(qr_param) and qr_param == (c.citizen_qr_id or "").upper()))
     if not is_official and not is_owner_citizen:
         return redirect("/login/")
 
