@@ -995,7 +995,25 @@ window._exportVaultScanPdf=function(mode,hasSig){
       document.getElementById('bioasPdfPrevClose').onclick=function(){pm.style.display='none';};
       document.getElementById('bioasPdfPrevCancel').onclick=function(){pm.style.display='none';};
     }
-    document.getElementById('bioasPdfPrevImg').src=prevUrl;
+    var pImg=document.getElementById('bioasPdfPrevImg');
+    pImg.style.transform='translate3d(0,0,0) scale(1)';
+    pImg.style.transformOrigin='center center';
+    pImg.style.touchAction='none';
+    pImg.src=prevUrl;
+    if(!pImg._prevPinch){
+      pImg._prevPinch=true;
+      var sc=1,tx=0,ty=0,sd=0,ss=1,sx=0,sy=0,lt=0;
+      function ap(){if(sc<=1.02){sc=1;tx=0;ty=0;}pImg.style.transform='translate3d('+tx+'px,'+ty+'px,0) scale('+sc+')';}
+      pImg.addEventListener('touchstart',function(e){
+        if(e.touches.length===2){e.preventDefault();sd=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);ss=sc;}
+        else if(e.touches.length===1){sx=e.touches[0].clientX-tx;sy=e.touches[0].clientY-ty;var n=Date.now();if(n-lt<280){e.preventDefault();sc=(sc>1.02)?1:2.4;if(sc===1){tx=0;ty=0;}ap();}lt=n;}
+      },{passive:false});
+      pImg.addEventListener('touchmove',function(e){
+        if(e.touches.length===2){e.preventDefault();var d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);if(sd>0)sc=Math.min(4,Math.max(1,ss*(d/sd)));ap();}
+        else if(e.touches.length===1&&sc>1.02){e.preventDefault();tx=e.touches[0].clientX-sx;ty=e.touches[0].clientY-sy;ap();}
+      },{passive:false});
+      pImg._resetPrev=function(){sc=1;tx=0;ty=0;ap();};
+    }else if(pImg._resetPrev){pImg._resetPrev();}
     document.getElementById('bioasPdfPrevConfirm').onclick=function(){
       pm.style.display='none';
       window.showBus('\u2705','Downloading PDF Scan Sheet...','Your 1:1 ISO ID-1 print sheet is being saved to your device.',true,false);
