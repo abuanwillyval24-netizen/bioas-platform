@@ -2294,10 +2294,20 @@ def citizen_vault_export_pdf(request):
 
     sig_img = None
     if mode == "signed":
-        sig_item = CitizenPersonalVaultItem.objects.filter(citizen=citizen, category="E_SIGNATURE").first()
-        if sig_item and sig_item.front_data_uri and "," in sig_item.front_data_uri:
-            _, sb64 = sig_item.front_data_uri.split(",", 1)
-            sig_img = _clean_signature_pil(Image.open(io.BytesIO(base64.b64decode(sb64))))
+        sig_item = CitizenPersonalVaultItem.objects.filter(citizen=citizen, category="E_SIGNATURE").order_by("-id").first()
+        raw_sig_pil = None
+        if sig_item:
+            if sig_item.front_data_uri and "," in sig_item.front_data_uri:
+                _, sb64 = sig_item.front_data_uri.split(",", 1)
+                raw_sig_pil = Image.open(io.BytesIO(base64.b64decode(sb64)))
+            elif sig_item.front_file and os.path.exists(sig_item.front_file.path):
+                raw_sig_pil = Image.open(sig_item.front_file.path)
+        if raw_sig_pil is not None:
+            sig_img = _clean_signature_pil(raw_sig_pil)
+            if sig_img and sig_img.mode == "RGBA":
+                a_ch = sig_img.getchannel("A")
+                blk = Image.new("L", sig_img.size, 0)
+                sig_img = Image.merge("RGBA", (blk, blk, blk, a_ch))
 
     def _load_pil(item, side):
         uri = item.back_data_uri if side == "back" else item.front_data_uri

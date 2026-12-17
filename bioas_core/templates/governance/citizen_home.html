@@ -781,47 +781,50 @@ body.cit-mob-201-open #tab201{display:block!important;visibility:visible!importa
       el.classList.toggle('active', is201);
       el.style.setProperty('display', is201 ? 'block' : 'none', 'important');
     });
-    var dr = document.getElementById('bioasProfileDrawer') || document.querySelector('.cit-drawer.open');
-    if(dr) dr.classList.remove('open');
+    document.querySelectorAll('.cit-drawer,.bioas-drawer,[id*="Drawer"]').forEach(function(d){
+      d.classList.remove('open','active');
+      if(d.style && d.style.display === 'flex') d.style.display = 'none';
+    });
     window.scrollTo(0, 0);
   }
-  function clear201(targetId){
-    if(targetId && targetId !== 'tab201'){
-      document.body.classList.remove('cit-mob-201-open');
-      var t201 = document.getElementById('tab201');
-      if(t201) t201.style.removeProperty('display');
-    }
+  function bind201(){
+    ['showTab','drawerNav'].forEach(function(fn){
+      var orig = window[fn];
+      if(typeof orig === 'function' && !orig._w201){
+        window[fn] = function(id){
+          if(id === 'tab201'){ open201(); return; }
+          document.body.classList.remove('cit-mob-201-open');
+          var t = document.getElementById('tab201');
+          if(t) t.style.removeProperty('display');
+          return orig.apply(this, arguments);
+        };
+        window[fn]._w201 = true;
+      }
+    });
   }
-  ['showTab','drawerNav'].forEach(function(fnName){
-    var orig = window[fnName];
-    if(typeof orig === 'function' && !orig._wrapped201){
-      window[fnName] = function(id){
-        if(id === 'tab201'){ open201(); return; }
-        clear201(id);
-        return orig.apply(this, arguments);
-      };
-      window[fnName]._wrapped201 = true;
-    }
-  });
+  bind201();
+  document.addEventListener('DOMContentLoaded', bind201);
+  window.addEventListener('load', bind201);
   document.addEventListener('click', function(e){
-    var btn = e.target.closest('[onclick*="tab201"],[data-tab="tab201"],[href="#tab201"]');
-    if(btn){
+    var el = e.target.closest('button,a,[onclick],[data-tab]');
+    if(!el) return;
+    var oc = el.getAttribute('onclick') || '';
+    var dt = el.getAttribute('data-tab') || '';
+    var hr = el.getAttribute('href') || '';
+    var txt = (el.textContent || '').trim();
+    if(oc.indexOf('tab201') !== -1 || dt === 'tab201' || hr === '#tab201' || /^201/.test(txt) || txt.indexOf('201 File') !== -1){
       e.preventDefault();
       e.stopImmediatePropagation();
       open201();
-      return;
-    }
-    var other = e.target.closest('[onclick*="showTab("],[onclick*="drawerNav("]');
-    if(other && (other.getAttribute('onclick')||'').indexOf('tab201') === -1){
+    } else if(oc.indexOf('showTab(') !== -1 || oc.indexOf('drawerNav(') !== -1){
       document.body.classList.remove('cit-mob-201-open');
-      var t201 = document.getElementById('tab201');
-      if(t201) t201.style.removeProperty('display');
+      var t = document.getElementById('tab201');
+      if(t) t.style.removeProperty('display');
     }
   }, true);
 })();
 </script>
-</body></html>');d.close();return;}if(f&&f.style.display!=='none'){try{f.contentWindow.focus();f.contentWindow.print();return;}catch(ex){}var u=f.getAttribute('src');if(u&&u!=='about:blank'){pf.onload=function(){try{pf.contentWindow.focus();pf.contentWindow.print();}catch(e){window.open(u,'_blank');}};pf.src=u;}}}</script>
-<div style="text-align:center;margin:8px 0 14px"><button type="button" onclick="openBioasPwaModal()" style="background:linear-gradient(135deg,#0f172a,#1e3a8a);color:#fff;border:1.5px solid #f59e0b;border-radius:999px;padding:9px 18px;font-size:.82rem;font-weight:900;cursor:pointer;box-shadow:0 4px 14px rgba(15,23,42,.18)">&#128241; <span style="display:inline-flex;flex-direction:column;align-items:center;line-height:1.15"><span>Install BIOAS Mobile App</span><span style="font-size:.64rem;font-weight:700;opacity:.88">Android OS &bull; HarmonyOS &bull; iOS</span></span></button></div><div id="bioasPwaModal" onclick="if(event.target===this)this.style.display='none'" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,.72);z-index:10090;align-items:center;justify-content:center;padding:16px"><div style="background:#fff;border-radius:18px;max-width:460px;width:100%;padding:20px;box-shadow:0 20px 50px rgba(0,0,0,.35);text-align:center;position:relative"><button type="button" onclick="document.getElementById('bioasPwaModal').style.display='none'" style="position:absolute;top:12px;right:12px;border:0;background:#f1f5f9;border-radius:50%;width:30px;height:30px;font-weight:900;cursor:pointer">&times;</button><h3 style="margin:0 0 4px;color:#1e3a8a;font-size:1.05rem">&#128241; Install BIOAS Official Phone App</h3><p style="margin:0 0 12px;font-size:.78rem;color:#475569">Scan this QR code from Desktop/Kiosk with your phone camera, or tap Install below:</p><img src="/pwa-install-qr.png" alt="Install BIOAS QR" style="width:180px;height:180px;border:2px solid #cbd5e1;border-radius:12px;padding:6px;background:#fff"><div style="margin:12px 0"><button type="button" id="bioasNativeInstallBtn" onclick="triggerBioasNativeInstall()" style="display:none;width:100%;background:#0f766e;color:#fff;border:0;border-radius:10px;padding:11px;font-size:.88rem;font-weight:900;cursor:pointer">&#11015; Install App Directly Now</button></div><div style="text-align:left;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:10px 12px;font-size:.75rem;color:#334155;line-height:1.55"><div><strong>Android OS / HarmonyOS:</strong> Tap <em>Install App Directly Now</em> above (or browser menu <b>&vellip;</b> &rarr; <b>Install App / Add to Home Screen</b>).</div><div style="margin-top:6px"><strong>iOS Devices:</strong> Tap the <b>Share (&uarr;)</b> button at the bottom &rarr; <b>Add to Home Screen</b>.</div></div></div></div><script>var _bioasDeferredPrompt=null;if('serviceWorker' in navigator){navigator.serviceWorker.register('/service-worker.js').catch(function(){});}window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();_bioasDeferredPrompt=e;var b=document.getElementById('bioasNativeInstallBtn');if(b)b.style.display='block';});function openBioasPwaModal(){var m=document.getElementById('bioasPwaModal');if(m)window._bioasQmmTs=Date.now();m.style.setProperty('display','flex','important');}function triggerBioasNativeInstall(){if(_bioasDeferredPrompt){_bioasDeferredPrompt.prompt();_bioasDeferredPrompt.userChoice.finally(function(){_bioasDeferredPrompt=null;});}}if(location.search.indexOf('install_app=1')!==-1){window.addEventListener('load',function(){setTimeout(openBioasPwaModal,350);});}</script>
+</body></html><div style="text-align:center;margin:8px 0 14px"><button type="button" onclick="openBioasPwaModal()" style="background:linear-gradient(135deg,#0f172a,#1e3a8a);color:#fff;border:1.5px solid #f59e0b;border-radius:999px;padding:9px 18px;font-size:.82rem;font-weight:900;cursor:pointer;box-shadow:0 4px 14px rgba(15,23,42,.18)">&#128241; <span style="display:inline-flex;flex-direction:column;align-items:center;line-height:1.15"><span>Install BIOAS Mobile App</span><span style="font-size:.64rem;font-weight:700;opacity:.88">Android OS &bull; HarmonyOS &bull; iOS</span></span></button></div><div id="bioasPwaModal" onclick="if(event.target===this)this.style.display='none'" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,.72);z-index:10090;align-items:center;justify-content:center;padding:16px"><div style="background:#fff;border-radius:18px;max-width:460px;width:100%;padding:20px;box-shadow:0 20px 50px rgba(0,0,0,.35);text-align:center;position:relative"><button type="button" onclick="document.getElementById('bioasPwaModal').style.display='none'" style="position:absolute;top:12px;right:12px;border:0;background:#f1f5f9;border-radius:50%;width:30px;height:30px;font-weight:900;cursor:pointer">&times;</button><h3 style="margin:0 0 4px;color:#1e3a8a;font-size:1.05rem">&#128241; Install BIOAS Official Phone App</h3><p style="margin:0 0 12px;font-size:.78rem;color:#475569">Scan this QR code from Desktop/Kiosk with your phone camera, or tap Install below:</p><img src="/pwa-install-qr.png" alt="Install BIOAS QR" style="width:180px;height:180px;border:2px solid #cbd5e1;border-radius:12px;padding:6px;background:#fff"><div style="margin:12px 0"><button type="button" id="bioasNativeInstallBtn" onclick="triggerBioasNativeInstall()" style="display:none;width:100%;background:#0f766e;color:#fff;border:0;border-radius:10px;padding:11px;font-size:.88rem;font-weight:900;cursor:pointer">&#11015; Install App Directly Now</button></div><div style="text-align:left;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:10px 12px;font-size:.75rem;color:#334155;line-height:1.55"><div><strong>Android OS / HarmonyOS:</strong> Tap <em>Install App Directly Now</em> above (or browser menu <b>&vellip;</b> &rarr; <b>Install App / Add to Home Screen</b>).</div><div style="margin-top:6px"><strong>iOS Devices:</strong> Tap the <b>Share (&uarr;)</b> button at the bottom &rarr; <b>Add to Home Screen</b>.</div></div></div></div><script>var _bioasDeferredPrompt=null;if('serviceWorker' in navigator){navigator.serviceWorker.register('/service-worker.js').catch(function(){});}window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();_bioasDeferredPrompt=e;var b=document.getElementById('bioasNativeInstallBtn');if(b)b.style.display='block';});function openBioasPwaModal(){var m=document.getElementById('bioasPwaModal');if(m)window._bioasQmmTs=Date.now();m.style.setProperty('display','flex','important');}function triggerBioasNativeInstall(){if(_bioasDeferredPrompt){_bioasDeferredPrompt.prompt();_bioasDeferredPrompt.userChoice.finally(function(){_bioasDeferredPrompt=null;});}}if(location.search.indexOf('install_app=1')!==-1){window.addEventListener('load',function(){setTimeout(openBioasPwaModal,350);});}</script>
 <div id="citWithdrawModal" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,.72);z-index:2147483647;align-items:center;justify-content:center;padding:16px;">
   <div style="background:#fff;border-radius:14px;max-width:490px;width:100%;box-shadow:0 24px 60px rgba(15,23,42,.35);border-top:5px solid #be123c;overflow:hidden;">
     <div style="padding:14px 18px;background:#fff1f2;border-bottom:1px solid #fecdd3;display:flex;justify-content:space-between;align-items:center;">
