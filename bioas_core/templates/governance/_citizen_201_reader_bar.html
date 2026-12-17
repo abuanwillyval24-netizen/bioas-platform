@@ -1,0 +1,132 @@
+﻿<div id="bioasInspectStickyNav" class="no-print" style="position:fixed;top:0;left:0;right:0;width:100vw;max-width:100vw;height:52px;z-index:2147483600;background:#0f172a;color:#fff;padding:0 12px;display:flex;align-items:center;justify-content:space-between;gap:8px;border-bottom:2px solid #1e3a8a;box-shadow:0 4px 14px rgba(0,0,0,.28);">
+  <button type="button" onclick="window._goBackToCitizenPortal()" style="background:#fff;color:#1e3a8a;border:0;border-radius:9px;padding:8px 13px;font-size:.8rem;font-weight:900;cursor:pointer;display:inline-flex;align-items:center;gap:5px;flex-shrink:0;">&larr; Back to Portal</button>
+  <span style="font-size:.72rem;font-weight:700;color:#cbd5e1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;">&harr; Swipe left/right &bull; Pinch to zoom</span>
+  <button type="button" onclick="window._confirm201Print()" style="background:#2563eb;color:#fff;border:0;border-radius:9px;padding:8px 13px;font-size:.78rem;font-weight:800;cursor:pointer;flex-shrink:0;">Print / PDF</button>
+</div>
+<style>
+body { padding-top: 54px !important; }
+@media print { body { padding-top: 0 !important; } }
+@keyframes bioasSpin201 { to { transform: rotate(360deg); } }
+</style>
+<div id="bioas201DocReader" class="no-print" style="display:none;position:fixed;inset:0;width:100vw;height:100dvh;max-width:100vw;background:#0f172a;z-index:2147483646;flex-direction:column;">
+  <div style="background:#1e3a8a;color:#fff;padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-shrink:0;border-bottom:2px solid #3b82f6;">
+    <button type="button" onclick="window.close201DocReader()" style="background:#fff;color:#1e3a8a;border:0;border-radius:9px;padding:8px 12px;font-size:.8rem;font-weight:900;cursor:pointer;flex-shrink:0;">&larr; Back to 201</button>
+    <strong id="b201DocTitle" style="font-size:.78rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;">Supporting Documents</strong>
+    <div style="display:flex;gap:6px;flex-shrink:0;">
+      <button type="button" id="b201DocSaveBtn" style="background:#059669;color:#fff;border:0;border-radius:9px;padding:8px 10px;font-size:.76rem;font-weight:800;cursor:pointer;">Save PDF</button>
+      <button type="button" id="b201DocPrintBtn" style="background:#1e293b;color:#fff;border:1px solid rgba(255,255,255,.25);border-radius:9px;padding:8px 10px;font-size:.76rem;font-weight:800;cursor:pointer;">Print</button>
+    </div>
+  </div>
+  <div id="b201DocStatus" style="background:#eff6ff;color:#1e3a8a;padding:6px 12px;font-size:.74rem;font-weight:800;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #bfdbfe;flex-shrink:0;">
+    <span id="b201DocPageInfo">Loading document pages...</span>
+    <div style="display:flex;gap:6px;">
+      <button type="button" onclick="window._zoom201Doc(-0.2)" style="background:#fff;color:#1e3a8a;border:1px solid #93c5fd;border-radius:6px;padding:2px 9px;font-weight:900;cursor:pointer;">&minus;</button>
+      <button type="button" onclick="window._zoom201Doc(0.2)" style="background:#fff;color:#1e3a8a;border:1px solid #93c5fd;border-radius:6px;padding:2px 9px;font-weight:900;cursor:pointer;">+</button>
+    </div>
+  </div>
+  <div id="b201DocBody" style="flex:1 1 auto;width:100%;height:calc(100dvh - 86px);overflow:auto;-webkit-overflow-scrolling:touch;background:#334155;padding:12px;display:flex;flex-direction:column;align-items:center;gap:12px;"></div>
+</div>
+<script src="https://cloudflare.com"></script>
+<script>
+(function(){
+  var _curUrl='',_curScale=1.0,_pdfDoc=null;
+  if(window.pdfjsLib){window.pdfjsLib.GlobalWorkerOptions.workerSrc='https://cloudflare.com';}
+  window._show201Loader=function(t,s){
+    var e=document.getElementById('b201LoaderOv');if(e)e.remove();
+    var n=document.createElement('div');n.id='b201LoaderOv';
+    n.style.cssText='position:fixed;inset:0;background:rgba(15,23,42,.84);backdrop-filter:blur(3px);z-index:2147483647;display:flex;align-items:center;justify-content:center;padding:20px';
+    n.innerHTML='<div style="background:#fff;border-radius:18px;padding:22px 24px;max-width:300px;width:100%;text-align:center;box-shadow:0 20px 44px rgba(0,0,0,.4)"><div style="width:36px;height:36px;border:3.5px solid #dbeafe;border-top-color:#1e3a8a;border-radius:50%;margin:0 auto 12px;animation:bioasSpin201 .75s linear infinite"></div><div style="font-size:.92rem;font-weight:900;color:#0f172a">'+(t||'Loading...')+'</div><div style="font-size:.75rem;color:#64748b;margin-top:4px">'+(s||'Please wait a moment')+'</div></div>';
+    document.body.appendChild(n);
+  };
+  window._hide201Loader=function(){var e=document.getElementById('b201LoaderOv');if(e)e.remove();};
+  window._goBackToCitizenPortal=function(){window._show201Loader('Returning to Citizen Portal...','Loading your dashboard');window.location.href='/citizen-home/';};
+  window._confirm201Print=function(){
+    var e=document.getElementById('b201PrintConfirmOv');if(e)e.remove();
+    var n=document.createElement('div');n.id='b201PrintConfirmOv';
+    n.style.cssText='position:fixed;inset:0;background:rgba(15,23,42,.82);backdrop-filter:blur(3px);z-index:2147483647;display:flex;align-items:center;justify-content:center;padding:18px';
+    n.innerHTML='<div style="background:#fff;border-radius:18px;padding:22px 18px;max-width:340px;width:100%;text-align:center;box-shadow:0 20px 44px rgba(0,0,0,.4)"><div style="font-size:1.8rem;margin-bottom:6px">&#128424;</div><div style="font-size:1rem;font-weight:900;color:#0f172a">Print or Save 201 Record as PDF?</div><div style="font-size:.8rem;color:#475569;margin-top:6px;line-height:1.45">Your full Official 201 Master Record will be prepared for print or PDF export.</div><div style="display:flex;gap:10px;margin-top:16px"><button type="button" id="b201PrCancel" style="flex:1;min-height:44px;background:#f1f5f9;color:#334155;border:1px solid #cbd5e1;border-radius:12px;font-weight:800;cursor:pointer">Cancel</button><button type="button" id="b201PrGo" style="flex:1;min-height:44px;background:#1e3a8a;color:#fff;border:0;border-radius:12px;font-weight:800;cursor:pointer">Proceed</button></div></div>';
+    document.body.appendChild(n);
+    document.getElementById('b201PrCancel').onclick=function(){n.remove();};
+    document.getElementById('b201PrGo').onclick=function(){n.remove();window._show201Loader('Preparing Print / PDF Preview...','Opening system print dialog');setTimeout(function(){window._hide201Loader();window.print();},450);};
+  };
+  function renderAllPdfPages(){
+    var body=document.getElementById('b201DocBody'),info=document.getElementById('b201DocPageInfo');
+    if(!_pdfDoc||!body)return;
+    body.innerHTML='';
+    var total=_pdfDoc.numPages;
+    if(info)info.textContent=total+' Page'+(total>1?'s':'')+' - Scroll down or Pinch to Zoom';
+    var baseWidth=Math.min(window.innerWidth-24,920);
+    var chain=Promise.resolve();
+    for(var p=1;p<=total;p++){
+      (function(pageNum){
+        chain=chain.then(function(){
+          return _pdfDoc.getPage(pageNum).then(function(page){
+            var vp0=page.getViewport({scale:1});
+            var fitScale=(baseWidth/vp0.width)*_curScale;
+            var dpr=Math.min(window.devicePixelRatio||1,2);
+            var vp=page.getViewport({scale:fitScale*dpr});
+            var wrap=document.createElement('div');
+            wrap.style.cssText='background:#fff;border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,.35);overflow:hidden;position:relative;max-width:none;';
+            var badge=document.createElement('div');
+            badge.textContent='Page '+pageNum+' of '+total;
+            badge.style.cssText='background:#0f172a;color:#fff;font-size:.68rem;font-weight:800;padding:4px 10px;';
+            var canvas=document.createElement('canvas');
+            canvas.width=vp.width;canvas.height=vp.height;
+            canvas.style.width=(vp.width/dpr)+'px';canvas.style.height=(vp.height/dpr)+'px';canvas.style.display='block';
+            wrap.appendChild(badge);wrap.appendChild(canvas);body.appendChild(wrap);
+            return page.render({canvasContext:canvas.getContext('2d'),viewport:vp}).promise;
+          });
+        });
+      })(p);
+    }
+    chain.then(function(){window._hide201Loader();});
+  }
+  window._zoom201Doc=function(d){
+    _curScale=Math.max(0.6,Math.min(2.6,_curScale+d));
+    if(_pdfDoc){window._show201Loader('Adjusting Zoom...',Math.round(_curScale*100)+'%');renderAllPdfPages();}
+  };
+  window.open201DocReader=function(url,title){
+    var m=document.getElementById('bioas201DocReader'),body=document.getElementById('b201DocBody'),t=document.getElementById('b201DocTitle'),info=document.getElementById('b201DocPageInfo');
+    if(!m||!body)return;
+    _curUrl=url;_curScale=1.0;_pdfDoc=null;
+    if(t)t.textContent=title||'Supporting Documents';
+    if(info)info.textContent='Rendering all pages...';
+    body.innerHTML='';m.style.display='flex';
+    window._show201Loader('Loading Supporting Documents...','Preparing multi-page viewer');
+    try{history.pushState({bioas201DocOpen:true},'');}catch(e){}
+    document.getElementById('b201DocSaveBtn').onclick=function(){
+      window._show201Loader('Downloading PDF...','Saving official file');
+      var a=document.createElement('a');a.href=_curUrl;a.download='Citizen-201-Supporting-Docs.pdf';
+      document.body.appendChild(a);a.click();a.remove();
+      setTimeout(window._hide201Loader,900);
+    };
+    document.getElementById('b201DocPrintBtn').onclick=function(){
+      window._show201Loader('Preparing Document Print...','Opening print dialog');
+      var w=window.open(_curUrl,'_blank');
+      setTimeout(function(){window._hide201Loader();if(w){try{w.print();}catch(e){}}},700);
+    };
+    if(window.pdfjsLib){
+      window.pdfjsLib.getDocument({url:url,withCredentials:true}).promise.then(function(pdf){
+        _pdfDoc=pdf;renderAllPdfPages();
+      }).catch(function(){
+        window._hide201Loader();
+        if(info)info.textContent='Document Preview';
+        body.innerHTML='<iframe src="'+url+'" style="width:100%;height:100%;border:0;background:#fff;"></iframe>';
+      });
+    }else{
+      window._hide201Loader();
+      body.innerHTML='<iframe src="'+url+'" style="width:100%;height:100%;border:0;background:#fff;"></iframe>';
+    }
+  };
+  window.close201DocReader=function(){
+    var m=document.getElementById('bioas201DocReader'),body=document.getElementById('b201DocBody');
+    if(m)m.style.display='none';if(body)body.innerHTML='';_pdfDoc=null;
+  };
+  try{history.replaceState({bioas201Root:true},'');history.pushState({bioas201View:true},'');}catch(e){}
+  window.addEventListener('popstate',function(){
+    var m=document.getElementById('bioas201DocReader');
+    if(m&&m.style.display==='flex'){window.close201DocReader();try{history.pushState({bioas201View:true},'');}catch(e){}return;}
+    window._goBackToCitizenPortal();
+  });
+})();
+</script>
