@@ -803,7 +803,14 @@ window._confirmCitizenSignOut=function(url){
     var hub = document.getElementById('citMobHubView');
     if(hub) hub.style.setProperty('display', 'none', 'important');
     var main = document.querySelector('main.cit-main');
-    if(main) main.style.setProperty('display', 'block', 'important');
+    if(main){
+      main.style.setProperty('display', 'block', 'important');
+      Array.from(main.children).forEach(function(ch){
+        if(ch.id !== 'citMobBackBar' && !ch.classList.contains('panel')){
+          ch.style.setProperty('display', 'none', 'important');
+        }
+      });
+    }
     var target = document.getElementById(id);
     if(target){
       document.querySelectorAll('.panel').forEach(function(el){
@@ -821,7 +828,7 @@ window._confirmCitizenSignOut=function(url){
       var origTab = window.openCitTab;
       window.openCitTab = function(id){
         var res = origTab.apply(this, arguments);
-        if(window.innerWidth <= 900) showMobilePanel(id);
+        if(window.innerWidth <= 900 || document.body.classList.contains('mobile-sim') || /Mobi|Android|iPhone|iPod/i.test(navigator.userAgent)) showMobilePanel(id);
         return res;
       };
       window.openCitTab._mobWrapped = true;
