@@ -2015,31 +2015,57 @@ def citizen_vault_scan_id(request):
 
 def _encode_vault_img(f_obj, is_sig=False):
     import io, base64
-    from PIL import Image, ImageOps
+    import numpy as np
+    from PIL import Image, ImageOps, ImageFilter
     if not f_obj:
         return ""
     f_obj.seek(0)
     im = ImageOps.exif_transpose(Image.open(f_obj))
     if is_sig:
-        im = im.convert("RGBA")
-        if im.width > 900:
-            nh = int(im.height * (900 / float(im.width)))
-            im = im.resize((900, nh), Image.Resampling.LANCZOS)
-        px = im.getdata()
-        out_px = []
-        for r, g, b, a in px:
-            lum = (r * 299 + g * 587 + b * 114) // 1000
-            if lum > 195:
-                out_px.append((0, 0, 0, 0))
-            else:
-                alpha = min(255, max(0, int((205 - lum) * 2.6)))
-                out_px.append((0, 0, 0, alpha))
-        im.putdata(out_px)
-        bbox = im.getbbox()
+        rgb = im.convert("RGB")
+        if rgb.width > 1000:
+            nh = int(rgb.height * (1000 / float(rgb.width)))
+            rgb = rgb.resize((1000, nh), Image.Resampling.LANCZOS)
+        gray = ImageOps.grayscale(rgb)
+        # Estimate local paper background so uneven shadows/paper tints vanish completely
+        bg = gray.filter(ImageFilter.MaxFilter(size=25)).filter(ImageFilter.GaussianBlur(radius=12))
+        g_arr = np.asarray(gray, dtype=np.float32)
+        bg_arr = np.asarray(bg, dtype=np.float32)
+        ink = np.clip(bg_arr - g_arr, 0.0, 255.0)
+        # Threshold true pen strokes vs. paper grain
+        mask = ink > 24.0
+        # Eliminate long straight horizontal ruled notebook/form lines
+        h, w = mask.shape
+        if w > 40:
+            row_cov = mask.sum(axis=1) / float(w)
+            for r_i in np.where(row_cov > 0.42)[0]:
+                ink[max(0, r_i - 1):min(h, r_i + 2), :] = 0.0
+        # Zero out outer 3% border frame artifacts
+        bx, by = max(2, int(w * 0.02)), max(2, int(h * 0.03))
+        ink[:by, :] = 0.0
+        ink[-by:, :] = 0.0
+        ink[:, :bx] = 0.0
+        ink[:, -bx:] = 0.0
+        alpha = np.clip((ink - 24.0) * 5.0, 0.0, 255.0).astype(np.uint8)
+        # Remove isolated tiny speckle rows/columns with < 3 ink pixels
+        strong = alpha > 60
+        row_cnt = strong.sum(axis=1)
+        col_cnt = strong.sum(axis=0)
+        alpha[row_cnt < 3, :] = 0
+        alpha[:, col_cnt < 3] = 0
+        rgba = np.zeros((h, w, 4), dtype=np.uint8)
+        rgba[:, :, 3] = alpha
+        out = Image.fromarray(rgba, mode="RGBA")
+        bbox = out.getbbox()
         if bbox:
-            im = im.crop(bbox)
+            pad = 8
+            x0 = max(0, bbox[0] - pad)
+            y0 = max(0, bbox[1] - pad)
+            x1 = min(w, bbox[2] + pad)
+            y1 = min(h, bbox[3] + pad)
+            out = out.crop((x0, y0, x1, y1))
         buf = io.BytesIO()
-        im.save(buf, format="PNG")
+        out.save(buf, format="PNG")
         f_obj.seek(0)
         return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
     im = im.convert("RGB")
