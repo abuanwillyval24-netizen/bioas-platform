@@ -8,13 +8,13 @@
     * { box-sizing: border-box; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
     body { margin: 0; background: #eef2f6; color: #0f172a; }
     .top { background: {{ p_col }}; color: #fff; padding: 12px 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; border-bottom: 4px solid {{ s_col }}; }
-    .wrap { max-width: {% if view_mode == 'mobile' %}540px{% else %}1020px{% endif %}; margin: 22px auto; padding: 0 18px; }
+    .wrap { max-width: 1020px; margin: 22px auto; padding: 0 18px; }
     .card { background: #fff; border-radius: 12px; padding: 20px 24px; box-shadow: 0 2px 8px rgba(15,23,42,.06); border: 1px solid #cbd5e1; margin-bottom: 16px; }
     .sec-title { margin: 0 0 14px; padding-bottom: 8px; border-bottom: 2px solid #e2e8f0; font-size: .92rem; font-weight: 800; color: {{ p_col }}; text-transform: uppercase; letter-spacing: .04em; display: flex; justify-content: space-between; align-items: center; }
-    .grid-3 { display: grid; grid-template-columns: {% if view_mode == 'mobile' %}1fr{% else %}repeat(3, minmax(0, 1fr)){% endif %}; gap: 13px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 13px; }
     .item { background: #ffffff; border: 1px solid #cbd5e1; border-left: 3px solid #94a3b8; border-radius: 8px; padding: 10px 13px; }
     .lbl { font-size: .64rem; text-transform: uppercase; color: #64748b; font-weight: 600; letter-spacing: .06em; }
-    .val { font-size: .98rem; font-weight: 800; color: #020617; margin-top: 4px; word-break: break-word; line-height: 1.35; }
+    .val { font-size: .98rem; font-weight: 800; color: #020617; margin-top: 4px; word-break: normal; overflow-wrap: anywhere; line-height: 1.35; }
     .badge { display: inline-block; background: #dbeafe; color: #1e40af; padding: 3px 10px; border-radius: 999px; font-size: .74rem; font-weight: 800; margin: 2px 5px 2px 0; }
     .sys-footer { text-align: center; padding: 12px; font-size: .74rem; font-weight: 800; letter-spacing: .06em; color: #475569; border-top: 2px dashed #cbd5e1; margin-top: 14px; text-transform: uppercase; }
     @page { size: 8.5in 13in; margin: 7mm; }
@@ -51,14 +51,15 @@
     }
   </style>
 <style id="bioas-201-swipe-css">
-@media (max-width: 960px) {
-  html, body { overflow-x: auto !important; -webkit-overflow-scrolling: touch; }
-  .top, .wrap { min-width: 980px !important; width: 980px !important; max-width: none !important; }
-  .grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
-  .grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+@media (max-width: 1020px) {
+  html { overflow-x: auto !important; -webkit-overflow-scrolling: touch; }
+  body { min-width: 1020px !important; width: 1020px !important; overflow-x: auto !important; }
+  .top, .wrap { min-width: 1020px !important; width: 1020px !important; max-width: 1020px !important; }
+  .grid-3 { display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+  .grid-2 { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
   .bioas-swipe-tip { display: inline-block !important; }
 }
-.bioas-swipe-tip { display: none; background: #eff6ff; color: #1e3a8a; border: 1px solid #bfdbfe; padding: 5px 12px; border-radius: 999px; font-size: .75rem; font-weight: 800; margin-bottom: 10px; }
+.bioas-swipe-tip { display: none; background: #eff6ff; color: #1e3a8a; border: 1px solid #bfdbfe; padding: 6px 14px; border-radius: 999px; font-size: .78rem; font-weight: 800; margin-bottom: 12px; }
 </style>
 </head>
 <body>
