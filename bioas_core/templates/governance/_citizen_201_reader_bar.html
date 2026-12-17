@@ -26,11 +26,11 @@ body { padding-top: 54px !important; }
   </div>
   <div id="b201DocBody" style="flex:1 1 auto;width:100%;height:calc(100dvh - 86px);overflow:auto;-webkit-overflow-scrolling:touch;background:#334155;padding:12px;display:flex;flex-direction:column;align-items:center;gap:12px;"></div>
 </div>
-<script src="https://cloudflare.com"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script>
 (function(){
   var _curUrl='',_curScale=1.0,_pdfDoc=null;
-  if(window.pdfjsLib){window.pdfjsLib.GlobalWorkerOptions.workerSrc='https://cloudflare.com';}
+  if(window.pdfjsLib){window.pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';}
   window._show201Loader=function(t,s){
     var e=document.getElementById('b201LoaderOv');if(e)e.remove();
     var n=document.createElement('div');n.id='b201LoaderOv';
