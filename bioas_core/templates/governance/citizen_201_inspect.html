@@ -68,19 +68,7 @@
   <span style="font-size:.74rem;font-weight:700;color:#cbd5e1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">&harr; Swipe left/right to view full 201</span>
   <button type="button" onclick="window.print()" style="background:#2563eb;color:#fff;border:0;padding:8px 12px;border-radius:9px;font-size:.78rem;font-weight:800;cursor:pointer;flex-shrink:0;">Print / PDF</button>
 </div>
-<script>
-(function(){
-  try{
-    history.replaceState({bioas201Root:true}, '');
-    history.pushState({bioas201View:true}, '');
-  }catch(e){}
-  window.addEventListener('popstate', function(){
-    window.location.href = '/citizen-home/';
-  });
-})();
-</script>
-
-  <div class="top no-print">
+<div class="top no-print">
     <div style="display:flex;align-items:center;gap:10px;"><div style="width:46px;height:46px;border-radius:10px;background:#fff;color:#1e3a8a;display:flex;align-items:center;justify-content:center;flex-shrink:0;box-shadow:0 2px 6px rgba(0,0,0,.2);"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 2l7 4v6c0 5-3.5 9-7 10-3.5-1-7-5-7-10V6l7-4z"/><path d="M9 12l2 2 4-4"/></svg></div><div><strong>Official Citizen 201 Master Record</strong> &mdash; {{ c.barangay.name }} <span style="background:#16a34a;color:#fff;padding:2px 8px;border-radius:999px;font-size:.72rem;font-weight:800;">{{ c.completeness_score }}% Complete</span>
       <span style="background:rgba(255,255,255,.2);padding:2px 9px;border-radius:999px;font-size:.7rem;margin-left:6px;">Detected: {{ device_label }}</span></div></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
@@ -449,12 +437,15 @@ document.addEventListener('click',function(e){
     if(m) m.style.display = 'none';
     if(f) f.src = 'about:blank';
   };
-  window.addEventListener('popstate', function(ev){
+  try{ history.replaceState({bioas201Root:true}, ''); history.pushState({bioas201View:true}, ''); }catch(e){}
+  window.addEventListener('popstate', function(){
     var m = document.getElementById('bioas201DocReader');
     if(m && m.style.display === 'flex'){
       window.close201DocReader();
       try{ history.pushState({bioas201View:true}, ''); }catch(e){}
+      return;
     }
+    window.location.href = '/citizen-home/';
   });
 })();
 </script>
