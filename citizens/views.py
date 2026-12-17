@@ -2013,57 +2013,101 @@ def citizen_vault_scan_id(request):
         return JsonResponse({"ok": False, "error": f"Image scan error: {exc}"}, status=400)
 
 
-def _encode_vault_img(f_obj, is_sig=False):
-    import io, base64
+def _clean_signature_pil(im):
     import numpy as np
     from PIL import Image, ImageOps, ImageFilter
+    rgb = ImageOps.exif_transpose(im).convert("RGB")
+    if rgb.width > 1000:
+        nh = int(rgb.height * (1000 / float(rgb.width)))
+        rgb = rgb.resize((1000, nh), Image.Resampling.LANCZOS)
+    gray = ImageOps.grayscale(rgb)
+    g_arr = np.asarray(gray, dtype=np.float32)
+    h, w = g_arr.shape
+    # Local paper surface estimate (tighter 15px kernel so paper borders never darken interior)
+    bg = gray.filter(ImageFilter.MaxFilter(size=15)).filter(ImageFilter.GaussianBlur(radius=6))
+    bg_arr = np.asarray(bg, dtype=np.float32)
+    local_ink = np.clip(bg_arr - g_arr, 0.0, 255.0)
+    # Also require pixel to be darker than central paper tone (eliminates uniform gray paper slips completely)
+    cy0, cy1 = int(h * 0.15), max(int(h * 0.15) + 1, int(h * 0.85))
+    cx0, cx1 = int(w * 0.15), max(int(w * 0.15) + 1, int(w * 0.85))
+    paper_med = float(np.percentile(g_arr[cy0:cy1, cx0:cx1], 68))
+    global_ink = np.clip(paper_med - g_arr, 0.0, 255.0)
+    ink = np.minimum(local_ink * 1.35, global_ink * 1.25)
+
+    # Zero out outer 3% paper edge artifacts
+    bx, by = max(3, int(w * 0.03)), max(3, int(h * 0.04))
+    ink[:by, :] = 0.0
+    ink[-by:, :] = 0.0
+    ink[:, :bx] = 0.0
+    ink[:, -bx:] = 0.0
+
+    # Eliminate long straight horizontal ruled lines
+    mask = ink > 20.0
+    if w > 40:
+        row_cov = mask.sum(axis=1) / float(w)
+        for r_i in np.where(row_cov > 0.38)[0]:
+            ink[max(0, r_i - 2):min(h, r_i + 3), :] = 0.0
+        mask = ink > 20.0
+
+    # Connected-component stroke isolation: keep signature strokes, drop small printed headers & border scraps
+    try:
+        from scipy.ndimage import label
+        lbl, n_comp = label(mask)
+        if n_comp > 0:
+            areas = np.bincount(lbl.ravel())
+            areas[0] = 0
+            # Filter out border-touching or flat horizontal-line components
+            valid_areas = np.zeros_like(areas)
+            for cid in range(1, n_comp + 1):
+                if areas[cid] < 24:
+                    continue
+                ys, xs = np.where(lbl == cid)
+                bw = int(xs.max() - xs.min() + 1)
+                bh = int(ys.max() - ys.min() + 1)
+                if xs.min() <= bx + 1 or xs.max() >= w - bx - 2 or ys.min() <= by + 1 or ys.max() >= h - by - 2:
+                    continue
+                if bw > 10 * max(1, bh) and bh <= 6:
+                    continue
+                valid_areas[cid] = areas[cid]
+            max_a = int(valid_areas.max()) if valid_areas.size > 0 else 0
+            if max_a > 0:
+                keep_mask = np.zeros_like(mask)
+                # Find vertical band of primary signature stroke
+                main_cid = int(np.argmax(valid_areas))
+                my, _ = np.where(lbl == main_cid)
+                sig_y0, sig_y1 = int(my.min()), int(my.max())
+                sig_h = max(18, sig_y1 - sig_y0 + 1)
+                for cid in np.where(valid_areas >= max(24, int(max_a * 0.05)))[0]:
+                    ys, _ = np.where(lbl == cid)
+                    # Exclude printed header text far above/below the main signature band
+                    if ys.max() < sig_y0 - int(sig_h * 0.35) or ys.min() > sig_y1 + int(sig_h * 0.35):
+                        continue
+                    keep_mask |= (lbl == cid)
+                if keep_mask.any():
+                    ink = np.where(keep_mask, ink, 0.0)
+    except Exception:
+        pass
+
+    alpha = np.clip((ink - 18.0) * 5.8, 0.0, 255.0).astype(np.uint8)
+    rgba = np.zeros((h, w, 4), dtype=np.uint8)
+    rgba[:, :, 3] = alpha
+    out = Image.fromarray(rgba, mode="RGBA")
+    bbox = out.getbbox()
+    if bbox:
+        pad = 8
+        out = out.crop((max(0, bbox[0] - pad), max(0, bbox[1] - pad), min(w, bbox[2] + pad), min(h, bbox[3] + pad)))
+    return out
+
+
+def _encode_vault_img(f_obj, is_sig=False):
+    import io, base64
+    from PIL import Image, ImageOps
     if not f_obj:
         return ""
     f_obj.seek(0)
     im = ImageOps.exif_transpose(Image.open(f_obj))
     if is_sig:
-        rgb = im.convert("RGB")
-        if rgb.width > 1000:
-            nh = int(rgb.height * (1000 / float(rgb.width)))
-            rgb = rgb.resize((1000, nh), Image.Resampling.LANCZOS)
-        gray = ImageOps.grayscale(rgb)
-        # Estimate local paper background so uneven shadows/paper tints vanish completely
-        bg = gray.filter(ImageFilter.MaxFilter(size=25)).filter(ImageFilter.GaussianBlur(radius=12))
-        g_arr = np.asarray(gray, dtype=np.float32)
-        bg_arr = np.asarray(bg, dtype=np.float32)
-        ink = np.clip(bg_arr - g_arr, 0.0, 255.0)
-        # Threshold true pen strokes vs. paper grain
-        mask = ink > 24.0
-        # Eliminate long straight horizontal ruled notebook/form lines
-        h, w = mask.shape
-        if w > 40:
-            row_cov = mask.sum(axis=1) / float(w)
-            for r_i in np.where(row_cov > 0.42)[0]:
-                ink[max(0, r_i - 1):min(h, r_i + 2), :] = 0.0
-        # Zero out outer 3% border frame artifacts
-        bx, by = max(2, int(w * 0.02)), max(2, int(h * 0.03))
-        ink[:by, :] = 0.0
-        ink[-by:, :] = 0.0
-        ink[:, :bx] = 0.0
-        ink[:, -bx:] = 0.0
-        alpha = np.clip((ink - 24.0) * 5.0, 0.0, 255.0).astype(np.uint8)
-        # Remove isolated tiny speckle rows/columns with < 3 ink pixels
-        strong = alpha > 60
-        row_cnt = strong.sum(axis=1)
-        col_cnt = strong.sum(axis=0)
-        alpha[row_cnt < 3, :] = 0
-        alpha[:, col_cnt < 3] = 0
-        rgba = np.zeros((h, w, 4), dtype=np.uint8)
-        rgba[:, :, 3] = alpha
-        out = Image.fromarray(rgba, mode="RGBA")
-        bbox = out.getbbox()
-        if bbox:
-            pad = 8
-            x0 = max(0, bbox[0] - pad)
-            y0 = max(0, bbox[1] - pad)
-            x1 = min(w, bbox[2] + pad)
-            y1 = min(h, bbox[3] + pad)
-            out = out.crop((x0, y0, x1, y1))
+        out = _clean_signature_pil(im)
         buf = io.BytesIO()
         out.save(buf, format="PNG")
         f_obj.seek(0)
@@ -2076,7 +2120,6 @@ def _encode_vault_img(f_obj, is_sig=False):
     im.save(buf, format="JPEG", quality=88)
     f_obj.seek(0)
     return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
-
 
 def citizen_vault_upload(request):
     citizen = _get_authed_citizen(request)
@@ -2141,8 +2184,16 @@ def citizen_vault_serve(request, item_id, side="front"):
     uri = item.back_data_uri if (side == "back" and item.back_data_uri) else item.front_data_uri
     if uri and "," in uri:
         hdr, b64 = uri.split(",", 1)
+        raw_bytes = base64.b64decode(b64)
+        if item.category == "E_SIGNATURE":
+            import io
+            from PIL import Image
+            cleaned = _clean_signature_pil(Image.open(io.BytesIO(raw_bytes)))
+            obuf = io.BytesIO()
+            cleaned.save(obuf, format="PNG")
+            return HttpResponse(obuf.getvalue(), content_type="image/png")
         mime = hdr.split(":")[1].split(";")[0] if ":" in hdr else "image/jpeg"
-        return HttpResponse(base64.b64decode(b64), content_type=mime)
+        return HttpResponse(raw_bytes, content_type=mime)
     target = item.back_file if (side == "back" and item.back_file) else item.front_file
     if target and os.path.exists(target.path):
         return FileResponse(open(target.path, "rb"))
@@ -2186,7 +2237,7 @@ def citizen_vault_export_pdf(request):
         sig_item = CitizenPersonalVaultItem.objects.filter(citizen=citizen, category="E_SIGNATURE").first()
         if sig_item and sig_item.front_data_uri and "," in sig_item.front_data_uri:
             _, sb64 = sig_item.front_data_uri.split(",", 1)
-            sig_img = Image.open(io.BytesIO(base64.b64decode(sb64))).convert("RGBA")
+            sig_img = _clean_signature_pil(Image.open(io.BytesIO(base64.b64decode(sb64))))
 
     def _load_pil(item, side):
         uri = item.back_data_uri if side == "back" else item.front_data_uri
