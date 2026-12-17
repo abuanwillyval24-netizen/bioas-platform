@@ -819,7 +819,7 @@ function openCitWithdrawModal(btn){
 var _bt=null,_rl=false,_tx0=0;
 window._vSide='front';window._vFrontUri=null;window._vBackUri=null;window._vBackBlob=null;
 window.showBus=function(ico,title,msg,done,rl){
-  var m=document.getElementById('bioasUploadStatusModal');if(!m)return;if(m.parentElement!==document.body)document.body.appendChild(m);m.style.setProperty('z-index','100520','important');
+  var m=document.getElementById('bioasUploadStatusModal');if(!m)return;if(m.parentElement!==document.body)document.body.appendChild(m);m.style.setProperty('z-index','2147483647','important');m.style.setProperty('display','flex','important');if(m.parentElement!==document.body)document.body.appendChild(m);m.style.setProperty('z-index','100520','important');
   if(_bt){clearInterval(_bt);_bt=null;}_rl=!!rl;
   var ie=document.getElementById('busIco');ie.textContent=done?ico:'\u23F3';
   ie.style.display='inline-block';ie.style.transition='transform .5s ease';
@@ -976,37 +976,107 @@ window._bindSigPinch=function(){
 };
 document.addEventListener('DOMContentLoaded',function(){if(window._bindSigPinch)window._bindSigPinch();});
 document.addEventListener('change',function(e){if(e&&e.target&&e.target.id==='bvSigFileInput'){window._uploadVaultSignature(e.target);}});
-window._shrinkSigBlob=function(file){
+window._processSigCanvas=function(file){
   return new Promise(function(resolve){
     var url=URL.createObjectURL(file),im=new Image();
     im.onload=function(){
       URL.revokeObjectURL(url);
-      var maxW=1000,w=im.width,h=im.height;
+      var maxW=850,w=im.width,h=im.height;
       if(w>maxW){h=Math.round(h*(maxW/w));w=maxW;}
       var c=document.createElement('canvas');c.width=w;c.height=h;
-      c.getContext('2d').drawImage(im,0,0,w,h);
-      c.toBlob(function(b){resolve(b||file);},'image/jpeg',0.9);
+      var ctx=c.getContext('2d');ctx.drawImage(im,0,0,w,h);
+      try{
+        var id=ctx.getImageData(0,0,w,h),d=id.data,n=w*h;
+        var lum=new Uint8Array(n);
+        for(var i=0;i<n;i++){var p=i*4;lum[i]=(d[p]*299+d[p+1]*587+d[p+2]*114)/1000;}
+        // Box blur radius 18 to estimate local paper brightness (bridges thick strokes & phone shadows)
+        var r=18,tmp=new Float32Array(n),bg=new Float32Array(n);
+        for(var y=0;y<h;y++){
+          var row=y*w,sum=0,cnt=0;
+          for(var x=0;x<Math.min(w,r);x++){sum+=lum[row+x];cnt++;}
+          for(var x=0;x<w;x++){
+            if(x+r<w){sum+=lum[row+x+r];cnt++;}
+            if(x-r-1>=0){sum-=lum[row+x-r-1];cnt--;}
+            tmp[row+x]=sum/cnt;
+          }
+        }
+        for(var x=0;x<w;x++){
+          var sum=0,cnt=0;
+          for(var y=0;y<Math.min(h,r);y++){sum+=tmp[y*w+x];cnt++;}
+          for(var y=0;y<h;y++){
+            if(y+r<h){sum+=tmp[(y+r)*w+x];cnt++;}
+            if(y-r-1>=0){sum-=tmp[(y-r-1)*w+x];cnt--;}
+            bg[y*w+x]=sum/cnt;
+          }
+        }
+        var diff=new Uint8Array(n),hist=new Uint32Array(256);
+        for(var i=0;i<n;i++){
+          var v=bg[i]-lum[i];
+          var dv=v>0?(v>255?255:v|0):0;
+          diff[i]=dv;hist[dv]++;
+        }
+        // Otsu threshold on local paper difference
+        var sumAll=0;for(var t=0;t<256;t++)sumAll+=t*hist[t];
+        var sumB=0,wB=0,maxVar=-1,otsu=20;
+        for(var t=0;t<256;t++){
+          wB+=hist[t];if(!wB)continue;
+          var wF=n-wB;if(!wF)break;
+          sumB+=t*hist[t];
+          var mB=sumB/wB,mF=(sumAll-sumB)/wF,vb=wB*wF*(mB-mF)*(mB-mF);
+          if(vb>maxVar){maxVar=vb;otsu=t;}
+        }
+        var thr=Math.max(12,Math.min(55,Math.round(otsu*0.75)));
+        var span=Math.max(18,Math.round(otsu*1.35)-thr);
+        var minX=w,minY=h,maxX=0,maxY=0,found=false;
+        var bx=Math.max(2,Math.round(w*0.02)),by=Math.max(2,Math.round(h*0.02));
+        for(var y=0;y<h;y++){
+          for(var x=0;x<w;x++){
+            var idx=y*w+x,p=idx*4;
+            d[p]=0;d[p+1]=0;d[p+2]=0;
+            if(x<bx||x>=w-bx||y<by||y>=h-by||diff[idx]<=thr){d[p+3]=0;}
+            else{
+              var a=Math.round(((diff[idx]-thr)/span)*255);
+              d[p+3]=a>255?255:(a<65?65:a);
+              if(x<minX)minX=x;if(x>maxX)maxX=x;if(y<minY)minY=y;if(y>maxY)maxY=y;found=true;
+            }
+          }
+        }
+        ctx.putImageData(id,0,0);
+        if(found&&maxX>minX&&maxY>minY){
+          var pad=10,cx0=Math.max(0,minX-pad),cy0=Math.max(0,minY-pad),cw=Math.min(w-cx0,maxX-minX+1+pad*2),ch=Math.min(h-cy0,maxY-minY+1+pad*2);
+          var outC=document.createElement('canvas');outC.width=cw;outC.height=ch;
+          outC.getContext('2d').drawImage(c,cx0,cy0,cw,ch,0,0,cw,ch);
+          var dataUrl=outC.toDataURL('image/png');
+          outC.toBlob(function(b){resolve({blob:b||file,dataUrl:dataUrl});},'image/png');
+          return;
+        }
+      }catch(err){}
+      c.toBlob(function(b){resolve({blob:b||file,dataUrl:c.toDataURL('image/png')});},'image/png');
     };
-    im.onerror=function(){URL.revokeObjectURL(url);resolve(file);};
+    im.onerror=function(){URL.revokeObjectURL(url);resolve({blob:file,dataUrl:''});};
     im.src=url;
   });
 };
 window._uploadVaultSignature=async function(inp){
   var f=inp&&inp.files&&inp.files[0];if(!f)return;
-  window.showBus('\u23F3','Processing Specimen Signature...','Isolating pure black signature strokes on transparent PNG...',false,false);
+  if(typeof window.showBus==='function'){
+    window.showBus('\u23F3','Processing Specimen Signature...','Extracting pure black signature strokes on transparent PNG...',false,false);
+  }
   try{
-    var blob=await window._shrinkSigBlob(f);
-    var fd=new FormData();fd.append('category','E_SIGNATURE');fd.append('title','Specimen Signature');fd.append('front_file',blob,'sig.jpg');
+    var res=await window._processSigCanvas(f);
+    var box=document.getElementById('bvSigPreviewBox');
+    if(box&&res.dataUrl){
+      box.innerHTML='<img id="bvSigPreviewImg" src="'+res.dataUrl+'">';
+      if(window._bindSigPinch)window._bindSigPinch();
+    }
+    var fd=new FormData();fd.append('category','E_SIGNATURE');fd.append('title','Specimen Signature');fd.append('front_file',res.blob,'signature.png');
     var cs=document.querySelector('input[name=csrfmiddlewaretoken]');if(cs)fd.append('csrfmiddlewaretoken',cs.value);
     var r=await fetch('/citizen/vault/upload/',{method:'POST',credentials:'same-origin',body:fd});
     var j=await r.json();
     if(j.ok){
-      var box=document.getElementById('bvSigPreviewBox');
-      if(box){
-        box.innerHTML='<img id="bvSigPreviewImg" src="/citizen/vault/serve/'+j.id+'/front/?t='+Date.now()+'">';
-        if(window._bindSigPinch)window._bindSigPinch();
-      }
       var lbl=document.getElementById('bvSigUploadLbl');if(lbl)lbl.textContent='Replace';
+      var bdg=document.getElementById('bvSigBadge');
+      if(bdg){bdg.textContent='Ready';bdg.style.background='#dcfce7';bdg.style.color='#166534';}
       var row=document.getElementById('bvSigBtnRow');
       if(row&&!document.getElementById('bvSigDelBtn')){
         var db=document.createElement('button');db.type='button';db.id='bvSigDelBtn';
@@ -1098,7 +1168,7 @@ window._exportVaultScanPdf=function(mode,hasSig){
 var _bt=null,_rl=false,_tx0=0;
 window._vSide='front';window._vFrontUri=null;window._vBackUri=null;window._vBackBlob=null;window._bioasIdMismatch=null;
 window.showBus=function(ico,title,msg,done,rl){
-  var m=document.getElementById('bioasUploadStatusModal');if(!m)return;
+  var m=document.getElementById('bioasUploadStatusModal');if(!m)return;if(m.parentElement!==document.body)document.body.appendChild(m);m.style.setProperty('z-index','2147483647','important');m.style.setProperty('display','flex','important');
   if(_bt){clearInterval(_bt);_bt=null;}_rl=!!rl;
   var ie=document.getElementById('busIco');ie.textContent=done?ico:'\u23F3';
   ie.style.display='inline-block';ie.style.transition='transform .5s ease';
@@ -1614,4 +1684,4 @@ function submitVaultForm(e){return window._bioasVaultSubmit(e);}
 </div></div><script>function closeBioasIdDeck(){var md=document.getElementById('bioasIdDeckModal');if(md)md.style.display='none';setPill('home');}</script>
 <style id="bioas-modal-scroll-lock">body.cit-modal-locked{overflow:hidden!important;height:100svh!important;touch-action:none!important}#vaultActionModal,#bioasIdDeckModal,#citDocViewerModal{z-index:100350!important;overscroll-behavior:contain!important;touch-action:pan-y!important}#vaultActionModal>div,#bioasIdDeckModal .bioas-deck-track{overscroll-behavior:contain!important;touch-action:pan-x pan-y!important}@media(max-width:900px){html{height:auto!important;overflow-y:auto!important;overflow-x:clip!important;touch-action:pan-y!important}body:not(.cit-modal-locked){display:block!important;height:auto!important;min-height:100svh!important;overflow-y:auto!important;overflow-x:clip!important;touch-action:pan-y!important}.wrap,.dash-shell,.navy-sidebar,main.cit-main,#citMobHubView,.panel,.panel.active{touch-action:pan-y!important}}</style><script>(function(){var ids=['vaultActionModal','bioasIdDeckModal','citDocViewerModal'];function syncLock(){var any=ids.some(function(id){var el=document.getElementById(id);return el&&window.getComputedStyle(el).display!=='none';});document.body.classList.toggle('cit-modal-locked',any);}setInterval(syncLock,150);})();</script>
 <style id="bioas-one-thumb-fix">@media(max-width:900px){html,body{height:auto!important;min-height:100%!important;overflow-x:hidden!important;overflow-y:auto!important;overscroll-behavior-y:auto!important;position:static!important;touch-action:pan-y!important}body.cit-modal-locked{overflow:hidden!important;height:100svh!important}.wrap,.dash-shell,.navy-sidebar,main.cit-main,#citMobHubView{height:auto!important;max-height:none!important;overflow:visible!important;position:static!important;touch-action:pan-y!important}body.cit-mob-hub-open .navy-sidebar,body.cit-mob-hub-open main.cit-main,body:not(.cit-mob-hub-open) #citMobHubView,body.cit-mob-service-open .navy-sidebar,body.cit-mob-service-open #citMobHubView,body:not(.cit-mob-service-open):not(.cit-mob-hub-open):not(.cit-mob-id-open) .panel:not(#tabAdvisories){display:none!important}body.cit-mob-hub-open #citMobHubView{display:block!important}body.cit-mob-service-open main.cit-main{display:block!important}}</style>
-<div id="bioasUploadStatusModal" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,.72);backdrop-filter:blur(4px);z-index:100450;align-items:center;justify-content:center;padding:18px"><div style="background:#fff;color:#0f172a;width:100%;max-width:340px;border-radius:20px;padding:22px 18px;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,.35)"><div id="busIco" style="font-size:2.2rem;margin-bottom:8px">⏳</div><strong id="busTitle" style="display:block;font-size:1rem;color:#1e3a8a;margin-bottom:6px">Uploading ID Securely...</strong><div id="busMsg" style="font-size:.82rem;color:#475569;line-height:1.45;margin-bottom:14px">Encrypting Front &amp; Back files into your RA 10173 Digital Vault.</div><button type="button" id="busOkBtn" onclick="window._syncVaultInPlace(this)" style="display:none;width:100%;min-height:44px;border-radius:12px;border:0;background:#1e3a8a;color:#fff;font-weight:800;font-size:.9rem;cursor:pointer">Done</button></div></div>
+<div id="bioasUploadStatusModal" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,.72);backdrop-filter:blur(4px);z-index:2147483647;align-items:center;justify-content:center;padding:18px"><div style="background:#fff;color:#0f172a;width:100%;max-width:340px;border-radius:20px;padding:22px 18px;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,.35)"><div id="busIco" style="font-size:2.2rem;margin-bottom:8px">⏳</div><strong id="busTitle" style="display:block;font-size:1rem;color:#1e3a8a;margin-bottom:6px">Uploading ID Securely...</strong><div id="busMsg" style="font-size:.82rem;color:#475569;line-height:1.45;margin-bottom:14px">Encrypting Front &amp; Back files into your RA 10173 Digital Vault.</div><button type="button" id="busOkBtn" onclick="window._syncVaultInPlace(this)" style="display:none;width:100%;min-height:44px;border-radius:12px;border:0;background:#1e3a8a;color:#fff;font-weight:800;font-size:.9rem;cursor:pointer">Done</button></div></div>
