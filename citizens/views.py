@@ -2015,7 +2015,7 @@ def citizen_vault_scan_id(request):
 
 def _clean_signature_pil(im):
     from collections import deque
-    from PIL import Image, ImageOps, ImageFilter, ImageChops, ImageStat
+    from PIL import Image, ImageOps, ImageFilter, ImageChops
     rgb = ImageOps.exif_transpose(im).convert("RGB")
     if rgb.width > 900:
         nh = int(rgb.height * (900 / float(rgb.width)))
@@ -2025,23 +2025,37 @@ def _clean_signature_pil(im):
     if w < 10 or h < 10:
         return rgb.convert("RGBA")
 
-    # 1. Local paper surface via Pillow MaxFilter + GaussianBlur
-    bg = gray.filter(ImageFilter.MaxFilter(size=15)).filter(ImageFilter.GaussianBlur(radius=6))
-    local_diff = ImageChops.subtract(bg, gray)
-
-    # 2. Central paper tone (eliminates uniform gray paper slips completely)
-    crop_box = (int(w * 0.15), int(h * 0.15), max(int(w * 0.15) + 1, int(w * 0.85)), max(int(h * 0.15) + 1, int(h * 0.85)))
-    st = ImageStat.Stat(gray.crop(crop_box))
-    paper_tone = min(255, int(st.median[0] + st.stddev[0] * 0.35))
-    paper_img = Image.new("L", (w, h), paper_tone)
-    global_diff = ImageChops.subtract(paper_img, gray)
-
-    # Combine local & global ink strength
-    ink_img = ImageChops.darker(local_diff, global_diff)
+    # Wide local paper surface (size=45) bridges thick pen strokes & eliminates smooth phone shadows
+    bg = gray.filter(ImageFilter.MaxFilter(size=45)).filter(ImageFilter.GaussianBlur(radius=16))
+    ink_img = ImageChops.subtract(bg, gray)
     raw = bytearray(ink_img.tobytes())
 
-    bx, by = max(3, int(w * 0.03)), max(3, int(h * 0.04))
-    # Zero out outer border artifacts
+    # Automatic Otsu threshold on ink_img so dim/shadowed photos still isolate pen strokes cleanly
+    hist = ink_img.histogram()
+    total = w * h
+    sum_all = sum(i * hist[i] for i in range(256))
+    sum_b = 0
+    w_b = 0
+    max_var = -1.0
+    otsu_t = 22
+    for t in range(256):
+        w_b += hist[t]
+        if w_b == 0:
+            continue
+        w_f = total - w_b
+        if w_f == 0:
+            break
+        sum_b += t * hist[t]
+        m_b = sum_b / float(w_b)
+        m_f = (sum_all - sum_b) / float(w_f)
+        var_between = w_b * w_f * (m_b - m_f) * (m_b - m_f)
+        if var_between > max_var:
+            max_var = var_between
+            otsu_t = t
+    thresh = max(14, min(65, int(otsu_t * 0.72)))
+
+    bx, by = max(2, int(w * 0.02)), max(2, int(h * 0.02))
+    # Zero out outer 2% border artifacts
     for y in range(h):
         row_off = y * w
         if y < by or y >= h - by:
@@ -2052,21 +2066,20 @@ def _clean_signature_pil(im):
                 raw[row_off + x] = 0
                 raw[row_off + w - 1 - x] = 0
 
-    # Eliminate long straight horizontal ruled lines (> 38% row coverage)
-    thresh = 16
+    # Eliminate long straight horizontal ruled lines (> 45% row coverage)
     for y in range(by, h - by):
         row_off = y * w
         cnt = 0
         for x in range(bx, w - bx):
             if raw[row_off + x] > thresh:
                 cnt += 1
-        if cnt > int((w - 2 * bx) * 0.38):
+        if cnt > int((w - 2 * bx) * 0.45):
             for yy in range(max(0, y - 2), min(h, y + 3)):
                 ro = yy * w
                 for x in range(w):
                     raw[ro + x] = 0
 
-    # Connected-component BFS to keep cursive signature strokes and drop printed header text/noise
+    # Connected-component BFS to keep signature strokes and drop tiny speckles/headers
     vis = bytearray(w * h)
     comps = []
     for y in range(by, h - by):
@@ -2098,40 +2111,40 @@ def _clean_signature_pil(im):
                                 q.append((nx, ny))
                 bw = max_x - min_x + 1
                 bh = max_y - min_y + 1
-                if len(pts) >= 20 and not (bw > 10 * max(1, bh) and bh <= 6):
+                if len(pts) >= 12 and not (bw > 12 * max(1, bh) and bh <= 5):
                     comps.append((len(pts), min_x, min_y, max_x, max_y, pts))
 
     keep = bytearray(w * h)
     if comps:
         comps.sort(key=lambda c: c[0], reverse=True)
         max_area, _, main_y0, _, main_y1, _ = comps[0]
-        sig_h = max(18, main_y1 - main_y0 + 1)
-        min_keep_area = max(20, int(max_area * 0.05))
+        sig_h = max(24, main_y1 - main_y0 + 1)
+        min_keep_area = max(12, int(max_area * 0.03))
         for area, x0, y0, x1, y1, pts in comps:
             if area < min_keep_area:
                 continue
-            if y1 < main_y0 - int(sig_h * 0.35) or y0 > main_y1 + int(sig_h * 0.35):
+            if y1 < main_y0 - int(sig_h * 0.6) or y0 > main_y1 + int(sig_h * 0.6):
                 continue
             for px_x, px_y in pts:
                 keep[px_y * w + px_x] = 1
 
-    alpha_bytes = bytearray(w * h)
     has_keep = any(keep)
+    alpha_bytes = bytearray(w * h)
+    span = max(18.0, float(max(thresh + 10, int(otsu_t * 1.4)) - thresh))
     for i in range(w * h):
         v_ink = raw[i]
         if v_ink > thresh and (not has_keep or keep[i]):
-            a = int((v_ink - thresh) * 6.5)
-            alpha_bytes[i] = 255 if a > 255 else (0 if a < 0 else a)
+            a = int(((v_ink - thresh) / span) * 255.0)
+            alpha_bytes[i] = 255 if a > 255 else (40 if a < 40 else a)
 
     alpha_img = Image.frombytes("L", (w, h), bytes(alpha_bytes))
     black_img = Image.new("L", (w, h), 0)
     out = Image.merge("RGBA", (black_img, black_img, black_img, alpha_img))
     bbox = out.getbbox()
     if bbox:
-        pad = 8
+        pad = 10
         out = out.crop((max(0, bbox[0] - pad), max(0, bbox[1] - pad), min(w, bbox[2] + pad), min(h, bbox[3] + pad)))
     return out
-
 
 def _encode_vault_img(f_obj, is_sig=False):
     import io, base64
