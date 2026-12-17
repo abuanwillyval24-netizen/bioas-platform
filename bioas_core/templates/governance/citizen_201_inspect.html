@@ -360,6 +360,36 @@
   </div>
 <script class="no-print">setInterval(async function(){if(document.hidden)return;try{var r=await fetch(location.href);if(!r.ok)return;var d=new DOMParser().parseFromString(await r.text(),'text/html');var cw=document.querySelector('.wrap'),nw=d.querySelector('.wrap');if(cw&&nw&&cw.innerHTML!==nw.innerHTML&&!document.querySelector('#walkinRecoveryDrawer[style*=block]'))cw.innerHTML=nw.innerHTML;}catch(e){}},5000);</script>
 <script>if(window.innerWidth<=900){var t=document.querySelector('.top');if(t){t.querySelectorAll('span').forEach(function(sp){if(sp.textContent.indexOf('Detected:')!==-1)sp.classList.add('top-dev-badge');});if(t.children[1])t.children[1].classList.add('top-act-btns');}var fc=document.querySelector('.wrap > .card');if(fc)fc.classList.add('id-hero-card');}</script>
-<script>document.addEventListener('click',function(e){var a=e.target.closest('.id-hero-card .no-print a, a[href*="/citizen-proof/"], a[href*="/citizen-docs/"]');if(!a)return;if(window.innerWidth<=900||(window.parent&&window.parent!==window)){if(window.parent&&window.parent!==window&&typeof window.parent.openCitDocViewer==='function'){e.preventDefault();window.parent.openCitDocViewer(a.getAttribute('href'),a.textContent.replace('↗','').trim());}}});</script>
+<div id="inspectDocModal" style="display:none;position:fixed;inset:0;background:#0f172a;z-index:99999;flex-direction:column;height:100dvh;">
+  <div style="background:#1e3a8a;color:#fff;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-shrink:0;">
+    <button type="button" onclick="closeInspectDocModal()" style="background:#fff;color:#1e3a8a;border:0;border-radius:8px;padding:7px 13px;font-size:.8rem;font-weight:900;cursor:pointer;">&larr; Back to 201 Record</button>
+    <strong id="inspectDocTitle" style="font-size:.8rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Supporting Document</strong>
+    <a id="inspectDocOpenExt" href="#" target="_blank" style="background:#0f766e;color:#fff;text-decoration:none;border-radius:8px;padding:7px 10px;font-size:.74rem;font-weight:800;white-space:nowrap;">Open &nearr;</a>
+  </div>
+  <iframe id="inspectDocFrame" src="about:blank" style="flex:1;width:100%;border:0;background:#fff;"></iframe>
+</div>
+<script>
+function openInspectDocModal(url,title){
+  var m=document.getElementById('inspectDocModal'),f=document.getElementById('inspectDocFrame'),t=document.getElementById('inspectDocTitle'),ext=document.getElementById('inspectDocOpenExt');
+  if(!m||!f)return;
+  if(t)t.textContent=title||'Supporting Document';
+  if(ext)ext.href=url;
+  f.src=url;
+  m.style.display='flex';
+}
+function closeInspectDocModal(){
+  var m=document.getElementById('inspectDocModal'),f=document.getElementById('inspectDocFrame');
+  if(m)m.style.display='none';
+  if(f)f.src='about:blank';
+}
+document.addEventListener('click',function(e){
+  var a=e.target.closest('.id-hero-card .no-print a, a[href*="/citizen-proof/"], a[href*="/citizen-docs/"]');
+  if(!a)return;
+  if(window.innerWidth<=900||(window.parent&&window.parent!==window)){
+    e.preventDefault();
+    openInspectDocModal(a.getAttribute('href'),a.textContent.replace('↗','').trim());
+  }
+});
+</script>
 </body>
 </html>
