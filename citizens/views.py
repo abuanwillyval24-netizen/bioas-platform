@@ -2223,6 +2223,11 @@ def citizen_vault_export_pdf(request):
                 draw.line([sx - int(2 * MM), sig_y + sh_max + int(1 * MM), sx + int(40 * MM), sig_y + sh_max + int(1 * MM)], fill=(166, 178, 199), width=2)
 
     draw.text((pw // 2 - 420, ph - int(round(16.0 * MM))), f"BIOAS Digital Vault Scan Sheet (1:1 ISO ID-1 Scale | {len(picked)} Valid ID(s) | RA 10173 Protected)", fill=(115, 128, 148))
+    if (request.GET.get("preview") or "").strip() == "1":
+        prev = sheet.resize((1020, 1320), Image.Resampling.LANCZOS)
+        pbuf = io.BytesIO()
+        prev.save(pbuf, format="PNG", optimize=True)
+        return HttpResponse(pbuf.getvalue(), content_type="image/png")
     buf = io.BytesIO()
     sheet.save(buf, format="PDF", resolution=DPI)
     resp = HttpResponse(buf.getvalue(), content_type="application/pdf")
