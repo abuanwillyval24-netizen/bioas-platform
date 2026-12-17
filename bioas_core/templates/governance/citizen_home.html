@@ -955,7 +955,7 @@ window.deleteVaultItem=function(itemId){
     window.showBus('\u23F3','Deleting from Digital Vault...','Permanently removing this encrypted record from your Vault.',false,false);
     try{var fd=new FormData();var cs=document.querySelector('input[name=csrfmiddlewaretoken]');if(cs)fd.append('csrfmiddlewaretoken',cs.value);
       var r=await fetch('/citizen/vault/delete/'+itemId+'/',{method:'POST',credentials:'same-origin',body:fd});var j=await r.json();
-      if(j.ok){var sBox=document.getElementById('bvSigPreviewBox');
+      if(j.ok){window._bioasHasSig=false;var sBox=document.getElementById('bvSigPreviewBox');
         if(sBox){
           var sIm=document.getElementById('bvSigPreviewImg');if(sIm)sIm.remove();
           if(!document.getElementById('bvSigEmptyTxt')){var sp=document.createElement('span');sp.id='bvSigEmptyTxt';sp.style.cssText='font-size:.78rem;color:#64748b;background:rgba(255,255,255,.92);padding:6px 12px;border-radius:8px;font-weight:700;';sp.textContent='No specimen signature uploaded yet';sBox.insertBefore(sp,sBox.firstChild);}
@@ -1092,7 +1092,7 @@ window._uploadVaultSignature=async function(inp){
     var r=await fetch('/citizen/vault/upload/',{method:'POST',credentials:'same-origin',body:fd});
     var j=await r.json();
     if(j.ok){
-      var lbl=document.getElementById('bvSigUploadLbl');if(lbl)lbl.textContent='Replace';
+      window._bioasHasSig=true;var lbl=document.getElementById('bvSigUploadLbl');if(lbl)lbl.textContent='Replace';
       var bdg=document.getElementById('bvSigBadge');
       if(bdg){bdg.textContent='Ready';bdg.style.background='#dcfce7';bdg.style.color='#166534';}
       var row=document.getElementById('bvSigBtnRow');
@@ -1155,7 +1155,7 @@ window._saveRotatedSignature=async function(){
     var r=await fetch('/citizen/vault/upload/',{method:'POST',credentials:'same-origin',body:fd});
     var j=await r.json();
     if(j.ok){
-      window._sigRotatedBlob=null;
+      window._sigRotatedBlob=null;window._bioasHasSig=true;
       var sb=document.getElementById('bvSigSaveRotBtn');if(sb)sb.style.display='none';
       var db=document.getElementById('bvSigDelBtn');if(db)db.onclick=function(){deleteVaultItem(j.id);};
       window.showBus('\u2705','Signature Position Saved!','Your upright signature will now appear in this exact orientation on certified ID PDFs.',true,false);
@@ -1175,7 +1175,7 @@ window._enforceMaxTwoPdfIds=function(el){
 window._exportVaultScanPdf=function(mode,hasSig){
   var ids=Array.prototype.slice.call(document.querySelectorAll('.bioas-pdf-id-chk:checked')).slice(0,2).map(function(c){return c.value;});
   if(!ids.length){window.showBus('\u26A0\uFE0F','Select at Least 1 ID','Please check 1 or 2 Valid IDs above before generating your scan PDF.',true,false);return;}
-  if(mode==='signed'&&!hasSig){window.showBus('\u270D\uFE0F','No Specimen Signature Yet','Please upload your Electronic Specimen Signature inside your Library Drawer (Personal Digital Vault) first, or choose Plain PDF.',true,false);return;}
+  var liveSig=!!(window._bioasHasSig===false?false:(hasSig||window._bioasHasSig||document.getElementById('bvSigPreviewImg')));if(mode==='signed'&&!liveSig){window.showBus('\u270D\uFE0F','No Specimen Signature Yet','Please upload your Electronic Specimen Signature inside your Library Drawer (Personal Digital Vault) first, or choose Plain PDF.',true,false);return;}
   var q='ids='+encodeURIComponent(ids.join(','))+'&mode='+encodeURIComponent(mode);
   var prevUrl='/citizen/vault/export-pdf/?'+q+'&preview=1&t='+Date.now();
   var dlUrl='/citizen/vault/export-pdf/?'+q;
