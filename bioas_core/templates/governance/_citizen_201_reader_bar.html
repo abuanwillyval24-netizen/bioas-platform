@@ -26,7 +26,7 @@ body { padding-top: 54px !important; }
   </div>
   <div id="b201DocBody" style="flex:1 1 auto;width:100%;height:calc(100dvh - 86px);overflow:auto;-webkit-overflow-scrolling:touch;background:#334155;padding:12px;display:flex;flex-direction:column;align-items:center;gap:12px;"></div>
 </div>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js">window.addEventListener('pagehide',function(){var _vp=document.querySelector('meta[name=viewport]');if(_vp)_vp.setAttribute('content','width=device-width,initial-scale=1.0,minimum-scale=1.0,maximum-scale=5.0');});</script>
 <script>
 (function(){
   var _curUrl='',_curScale=1.0,_pdfDoc=null;
