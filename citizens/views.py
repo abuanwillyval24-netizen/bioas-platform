@@ -2014,6 +2014,19 @@ def citizen_vault_scan_id(request):
 
 
 def _clean_signature_pil(im):
+    from PIL import Image, ImageOps
+    im = ImageOps.exif_transpose(im)
+    if im.mode in ("RGBA", "LA"):
+        rgba_in = im.convert("RGBA")
+        a_ext = rgba_in.getchannel("A").getextrema()
+        if a_ext and a_ext[0] < 245 and a_ext[1] > 10:
+            bbox = rgba_in.getbbox()
+            if bbox:
+                pad = 8
+                w, h = rgba_in.size
+                rgba_in = rgba_in.crop((max(0, bbox[0] - pad), max(0, bbox[1] - pad), min(w, bbox[2] + pad), min(h, bbox[3] + pad)))
+            return rgba_in
+
     from collections import deque
     from PIL import Image, ImageOps, ImageFilter, ImageChops
     rgb = ImageOps.exif_transpose(im).convert("RGB")
