@@ -955,7 +955,12 @@ window.deleteVaultItem=function(itemId){
     window.showBus('\u23F3','Deleting from Digital Vault...','Permanently removing this encrypted record from your Vault.',false,false);
     try{var fd=new FormData();var cs=document.querySelector('input[name=csrfmiddlewaretoken]');if(cs)fd.append('csrfmiddlewaretoken',cs.value);
       var r=await fetch('/citizen/vault/delete/'+itemId+'/',{method:'POST',credentials:'same-origin',body:fd});var j=await r.json();
-      if(j.ok){window.showBus('\u2705','Removed from Digital Vault!','The item has been permanently deleted from your Vault and My IDs.',true,true);}
+      if(j.ok){var sBox=document.getElementById('bvSigPreviewBox');
+        if(sBox){sBox.innerHTML='<span id="bvSigEmptyTxt" style="font-size:.78rem;color:#64748b;background:rgba(255,255,255,.92);padding:6px 12px;border-radius:8px;font-weight:700;">No specimen signature uploaded yet</span>';}
+        var sLbl=document.getElementById('bvSigUploadLbl');if(sLbl)sLbl.textContent='Upload Signature';
+        var sDel=document.getElementById('bvSigDelBtn');if(sDel)sDel.remove();
+        var sBdg=document.getElementById('bvSigBadge');if(sBdg){sBdg.textContent='Empty';sBdg.style.background='#f1f5f9';sBdg.style.color='#64748b';}
+        window.showBus('\u2705','Removed from Digital Vault!','The item has been permanently deleted from your Vault and My IDs.',true,true);}
       else{hideBus();alert(j.error||'Delete failed');}
     }catch(err){hideBus();alert('Network error while deleting item.');}};
   row.appendChild(b1);row.appendChild(b2);card.appendChild(ic);card.appendChild(tt);card.appendChild(tx);card.appendChild(row);box.appendChild(card);document.body.appendChild(box);};
@@ -1189,7 +1194,7 @@ window.showBus=function(ico,title,msg,done,rl){
   if(window._bioasClearDirty)window._bioasClearDirty();
   if(btn){btn.disabled=true;btn.style.opacity='.7';btn.textContent='Updating...';}
   try{
-    var r=await fetch(window.location.pathname+window.location.search,{credentials:'same-origin'});
+    var sep=window.location.search?'&':'?';var r=await fetch(window.location.pathname+window.location.search+sep+'_v='+Date.now(),{credentials:'same-origin',cache:'no-store'});
     var html=await r.text();
     var doc=new DOMParser().parseFromString(html,'text/html');
     var openAccs=Array.prototype.slice.call(document.querySelectorAll('#bioasVaultModal .bv-acc.open')).map(function(el){return el.id;}).filter(Boolean);
