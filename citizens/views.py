@@ -2014,84 +2014,118 @@ def citizen_vault_scan_id(request):
 
 
 def _clean_signature_pil(im):
-    import numpy as np
-    from PIL import Image, ImageOps, ImageFilter
+    from collections import deque
+    from PIL import Image, ImageOps, ImageFilter, ImageChops, ImageStat
     rgb = ImageOps.exif_transpose(im).convert("RGB")
-    if rgb.width > 1000:
-        nh = int(rgb.height * (1000 / float(rgb.width)))
-        rgb = rgb.resize((1000, nh), Image.Resampling.LANCZOS)
+    if rgb.width > 900:
+        nh = int(rgb.height * (900 / float(rgb.width)))
+        rgb = rgb.resize((900, nh), Image.Resampling.LANCZOS)
     gray = ImageOps.grayscale(rgb)
-    g_arr = np.asarray(gray, dtype=np.float32)
-    h, w = g_arr.shape
-    # Local paper surface estimate (tighter 15px kernel so paper borders never darken interior)
+    w, h = gray.size
+    if w < 10 or h < 10:
+        return rgb.convert("RGBA")
+
+    # 1. Local paper surface via Pillow MaxFilter + GaussianBlur
     bg = gray.filter(ImageFilter.MaxFilter(size=15)).filter(ImageFilter.GaussianBlur(radius=6))
-    bg_arr = np.asarray(bg, dtype=np.float32)
-    local_ink = np.clip(bg_arr - g_arr, 0.0, 255.0)
-    # Also require pixel to be darker than central paper tone (eliminates uniform gray paper slips completely)
-    cy0, cy1 = int(h * 0.15), max(int(h * 0.15) + 1, int(h * 0.85))
-    cx0, cx1 = int(w * 0.15), max(int(w * 0.15) + 1, int(w * 0.85))
-    paper_med = float(np.percentile(g_arr[cy0:cy1, cx0:cx1], 68))
-    global_ink = np.clip(paper_med - g_arr, 0.0, 255.0)
-    ink = np.minimum(local_ink * 1.35, global_ink * 1.25)
+    local_diff = ImageChops.subtract(bg, gray)
 
-    # Zero out outer 3% paper edge artifacts
+    # 2. Central paper tone (eliminates uniform gray paper slips completely)
+    crop_box = (int(w * 0.15), int(h * 0.15), max(int(w * 0.15) + 1, int(w * 0.85)), max(int(h * 0.15) + 1, int(h * 0.85)))
+    st = ImageStat.Stat(gray.crop(crop_box))
+    paper_tone = min(255, int(st.median[0] + st.stddev[0] * 0.35))
+    paper_img = Image.new("L", (w, h), paper_tone)
+    global_diff = ImageChops.subtract(paper_img, gray)
+
+    # Combine local & global ink strength
+    ink_img = ImageChops.darker(local_diff, global_diff)
+    raw = bytearray(ink_img.tobytes())
+
     bx, by = max(3, int(w * 0.03)), max(3, int(h * 0.04))
-    ink[:by, :] = 0.0
-    ink[-by:, :] = 0.0
-    ink[:, :bx] = 0.0
-    ink[:, -bx:] = 0.0
+    # Zero out outer border artifacts
+    for y in range(h):
+        row_off = y * w
+        if y < by or y >= h - by:
+            for x in range(w):
+                raw[row_off + x] = 0
+        else:
+            for x in range(bx):
+                raw[row_off + x] = 0
+                raw[row_off + w - 1 - x] = 0
 
-    # Eliminate long straight horizontal ruled lines
-    mask = ink > 20.0
-    if w > 40:
-        row_cov = mask.sum(axis=1) / float(w)
-        for r_i in np.where(row_cov > 0.38)[0]:
-            ink[max(0, r_i - 2):min(h, r_i + 3), :] = 0.0
-        mask = ink > 20.0
+    # Eliminate long straight horizontal ruled lines (> 38% row coverage)
+    thresh = 16
+    for y in range(by, h - by):
+        row_off = y * w
+        cnt = 0
+        for x in range(bx, w - bx):
+            if raw[row_off + x] > thresh:
+                cnt += 1
+        if cnt > int((w - 2 * bx) * 0.38):
+            for yy in range(max(0, y - 2), min(h, y + 3)):
+                ro = yy * w
+                for x in range(w):
+                    raw[ro + x] = 0
 
-    # Connected-component stroke isolation: keep signature strokes, drop small printed headers & border scraps
-    try:
-        from scipy.ndimage import label
-        lbl, n_comp = label(mask)
-        if n_comp > 0:
-            areas = np.bincount(lbl.ravel())
-            areas[0] = 0
-            # Filter out border-touching or flat horizontal-line components
-            valid_areas = np.zeros_like(areas)
-            for cid in range(1, n_comp + 1):
-                if areas[cid] < 24:
-                    continue
-                ys, xs = np.where(lbl == cid)
-                bw = int(xs.max() - xs.min() + 1)
-                bh = int(ys.max() - ys.min() + 1)
-                if xs.min() <= bx + 1 or xs.max() >= w - bx - 2 or ys.min() <= by + 1 or ys.max() >= h - by - 2:
-                    continue
-                if bw > 10 * max(1, bh) and bh <= 6:
-                    continue
-                valid_areas[cid] = areas[cid]
-            max_a = int(valid_areas.max()) if valid_areas.size > 0 else 0
-            if max_a > 0:
-                keep_mask = np.zeros_like(mask)
-                # Find vertical band of primary signature stroke
-                main_cid = int(np.argmax(valid_areas))
-                my, _ = np.where(lbl == main_cid)
-                sig_y0, sig_y1 = int(my.min()), int(my.max())
-                sig_h = max(18, sig_y1 - sig_y0 + 1)
-                for cid in np.where(valid_areas >= max(24, int(max_a * 0.05)))[0]:
-                    ys, _ = np.where(lbl == cid)
-                    # Exclude printed header text far above/below the main signature band
-                    if ys.max() < sig_y0 - int(sig_h * 0.35) or ys.min() > sig_y1 + int(sig_h * 0.35):
-                        continue
-                    keep_mask |= (lbl == cid)
-                if keep_mask.any():
-                    ink = np.where(keep_mask, ink, 0.0)
-    except Exception:
-        pass
+    # Connected-component BFS to keep cursive signature strokes and drop printed header text/noise
+    vis = bytearray(w * h)
+    comps = []
+    for y in range(by, h - by):
+        row_off = y * w
+        for x in range(bx, w - bx):
+            idx = row_off + x
+            if raw[idx] > thresh and not vis[idx]:
+                vis[idx] = 1
+                q = deque([(x, y)])
+                pts = []
+                min_x = max_x = x
+                min_y = max_y = y
+                while q:
+                    cx, cy = q.popleft()
+                    pts.append((cx, cy))
+                    if cx < min_x: min_x = cx
+                    if cx > max_x: max_x = cx
+                    if cy < min_y: min_y = cy
+                    if cy > max_y: max_y = cy
+                    for nx in (cx - 1, cx, cx + 1):
+                        if nx < bx or nx >= w - bx:
+                            continue
+                        for ny in (cy - 1, cy, cy + 1):
+                            if ny < by or ny >= h - by:
+                                continue
+                            nidx = ny * w + nx
+                            if raw[nidx] > thresh and not vis[nidx]:
+                                vis[nidx] = 1
+                                q.append((nx, ny))
+                bw = max_x - min_x + 1
+                bh = max_y - min_y + 1
+                if len(pts) >= 20 and not (bw > 10 * max(1, bh) and bh <= 6):
+                    comps.append((len(pts), min_x, min_y, max_x, max_y, pts))
 
-    alpha = np.clip((ink - 18.0) * 5.8, 0.0, 255.0).astype(np.uint8)
-    rgba = np.zeros((h, w, 4), dtype=np.uint8)
-    rgba[:, :, 3] = alpha
-    out = Image.fromarray(rgba, mode="RGBA")
+    keep = bytearray(w * h)
+    if comps:
+        comps.sort(key=lambda c: c[0], reverse=True)
+        max_area, _, main_y0, _, main_y1, _ = comps[0]
+        sig_h = max(18, main_y1 - main_y0 + 1)
+        min_keep_area = max(20, int(max_area * 0.05))
+        for area, x0, y0, x1, y1, pts in comps:
+            if area < min_keep_area:
+                continue
+            if y1 < main_y0 - int(sig_h * 0.35) or y0 > main_y1 + int(sig_h * 0.35):
+                continue
+            for px_x, px_y in pts:
+                keep[px_y * w + px_x] = 1
+
+    alpha_bytes = bytearray(w * h)
+    has_keep = any(keep)
+    for i in range(w * h):
+        v_ink = raw[i]
+        if v_ink > thresh and (not has_keep or keep[i]):
+            a = int((v_ink - thresh) * 6.5)
+            alpha_bytes[i] = 255 if a > 255 else (0 if a < 0 else a)
+
+    alpha_img = Image.frombytes("L", (w, h), bytes(alpha_bytes))
+    black_img = Image.new("L", (w, h), 0)
+    out = Image.merge("RGBA", (black_img, black_img, black_img, alpha_img))
     bbox = out.getbbox()
     if bbox:
         pad = 8
