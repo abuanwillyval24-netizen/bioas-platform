@@ -246,9 +246,9 @@
       </div>
       <div class="no-print" style="margin-left:auto;">
         {% if c.supporting_doc_data_uri or c.supporting_document %}
-          <a href="/citizen-proof/{{ c.id }}/{% if qr_param %}?qr={{ qr_param }}{% endif %}" target="_blank" style="background:#0f766e;color:#fff;padding:7px 12px;border-radius:6px;text-decoration:none;font-size:.75rem;font-weight:800;display:inline-block;white-space:nowrap;">Open Supporting Docs &#8599;</a>
+          <a href="/citizen-proof/{{ c.id }}/{% if qr_param %}?qr={{ qr_param }}{% endif %}" onclick="event.preventDefault();window.open201DocReader(this.href,\'Citizen Supporting Documents\');" style="background:#0f766e;color:#fff;padding:7px 12px;border-radius:6px;text-decoration:none;font-size:.75rem;font-weight:800;display:inline-block;white-space:nowrap;">Open Supporting Docs &#8599;</a>
         {% elif repo_docs %}
-          <a href="/citizen-docs/{{ c.citizen_qr_id }}/" target="_blank" style="background:#0f766e;color:#fff;padding:7px 12px;border-radius:6px;text-decoration:none;font-size:.75rem;font-weight:800;display:inline-block;white-space:nowrap;">Open Supporting Docs ({{ repo_docs|length }}) &#8599;</a>
+          <a href="/citizen-docs/{{ c.citizen_qr_id }}/" onclick="event.preventDefault();window.open201DocReader(this.href,\'Citizen Supporting Documents\');" style="background:#0f766e;color:#fff;padding:7px 12px;border-radius:6px;text-decoration:none;font-size:.75rem;font-weight:800;display:inline-block;white-space:nowrap;">Open Supporting Docs ({{ repo_docs|length }}) &#8599;</a>
         {% else %}
           <span style="background:#fee2e2;color:#991b1b;padding:6px 10px;border-radius:6px;font-size:.74rem;font-weight:800;display:inline-block;">&#9888; No Supporting Docs</span>
         {% endif %}
@@ -419,5 +419,45 @@ document.addEventListener('click',function(e){
   }
 });
 </script>
+<div id="bioas201DocReader" class="no-print" style="display:none;position:fixed;inset:0;width:100vw;height:100dvh;max-width:100vw;background:#0f172a;z-index:2147483646;flex-direction:column;">
+  <div style="background:#1e3a8a;color:#fff;padding:10px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-shrink:0;border-bottom:2px solid #3b82f6;">
+    <button type="button" onclick="window.close201DocReader()" style="background:#fff;color:#1e3a8a;border:0;border-radius:9px;padding:8px 14px;font-size:.82rem;font-weight:900;cursor:pointer;flex-shrink:0;">&larr; Back to 201 Record</button>
+    <strong id="b201DocTitle" style="font-size:.8rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Citizen Supporting Documents</strong>
+    <a id="b201DocDl" href="#" download style="background:#2563eb;color:#fff;text-decoration:none;border-radius:9px;padding:8px 12px;font-size:.78rem;font-weight:800;flex-shrink:0;">Download</a>
+  </div>
+  <div id="b201DocBody" style="flex:1 1 auto;width:100%;height:calc(100dvh - 54px);overflow:auto;-webkit-overflow-scrolling:touch;background:#1e293b;display:flex;align-items:center;justify-content:center;">
+    <iframe id="b201DocFrame" src="about:blank" style="width:100%;height:100%;border:0;background:#fff;display:block;"></iframe>
+  </div>
+</div>
+<script>
+(function(){
+  window.open201DocReader = function(url, title){
+    var m = document.getElementById('bioas201DocReader');
+    var f = document.getElementById('b201DocFrame');
+    var t = document.getElementById('b201DocTitle');
+    var dl = document.getElementById('b201DocDl');
+    if(!m || !f) return;
+    if(t) t.textContent = title || 'Citizen Supporting Documents';
+    if(dl) dl.href = url;
+    f.src = url;
+    m.style.display = 'flex';
+    try{ history.pushState({bioas201DocOpen:true}, ''); }catch(e){}
+  };
+  window.close201DocReader = function(){
+    var m = document.getElementById('bioas201DocReader');
+    var f = document.getElementById('b201DocFrame');
+    if(m) m.style.display = 'none';
+    if(f) f.src = 'about:blank';
+  };
+  window.addEventListener('popstate', function(ev){
+    var m = document.getElementById('bioas201DocReader');
+    if(m && m.style.display === 'flex'){
+      window.close201DocReader();
+      try{ history.pushState({bioas201View:true}, ''); }catch(e){}
+    }
+  });
+})();
+</script>
+<!-- /bioas201DocReader -->
 </body>
 </html>
