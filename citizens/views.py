@@ -932,6 +932,7 @@ def citizen_home(request):
                 error = str(res_err)
         elif act == "REQUEST_OFFICIAL_ID_CARD":
             import secrets
+            from django.http import JsonResponse
             from django.utils import timezone
             from governance.models import CitizenServiceTicket
             req_reason = request.POST.get("id_request_reason", "First-Time Official ID Issuance").strip()
@@ -942,6 +943,8 @@ def citizen_home(request):
             miss_line = rd["missing_text"] if rd["missing_text"] else "None - All 201 ID requirements complete"
             det = f"Request Type: {req_reason}\nE-Signature Status: {esig_flag}\nMissing 201 Data: {miss_line}" + (f"\nCitizen Note: {req_note}" if req_note else "")
             CitizenServiceTicket.objects.create(barangay=citizen.barangay, citizen=citizen, ticket_code=tcode, service_group="REGISTRY_ACCOUNT", ticket_type="Official Barangay ID Card Request", subject=f"Official ID Card Request - {req_reason}", details=det, location_or_ref=citizen.citizen_qr_id)
+            if request.headers.get("X-Requested-With") == "XMLHttpRequest":
+                return JsonResponse({"ok": True, "ticket_code": tcode})
             notice = f"Official Barangay ID Card Request ({tcode}) submitted to the Office of the Punong Barangay. Track status under Service Desk & Tickets."
         elif act == "SUBMIT_MOVEOUT_TRANSFER":
             active_tab = "tabMoveOut"
