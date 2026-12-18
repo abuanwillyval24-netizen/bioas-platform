@@ -1485,6 +1485,27 @@ button{background:{{ p_col }};color:#fff;border:0;padding:9px 16px;border-radius
     }, request))
 @xframe_options_sameorigin
 @never_cache
+@never_cache
+@xframe_options_sameorigin
+def citizen_digital_id(request, citizen_id):
+    from django.shortcuts import redirect
+    from django.utils import timezone
+    c = get_object_or_404(CitizenProfile, id=citizen_id)
+    qr_param = request.GET.get("qr", "").strip().upper()
+    is_official = request.user.is_authenticated
+    is_owner_citizen = (c.status == "ACTIVE_RESIDENT") and ((int(request.session.get("citizen_auth_id") or 0) == c.id) or (bool(qr_param) and qr_param == (c.citizen_qr_id or "").upper()))
+    if not is_official and not is_owner_citizen:
+        return redirect("/citizen-home/")
+    photo_src = c.photo_data_uri or (c.photo.url if getattr(c, "photo", None) else "")
+    verify_url = request.build_absolute_uri(f"/citizen-inspect/{c.id}/?qr={c.citizen_qr_id}")
+    import io, base64, qrcode
+    buf = io.BytesIO()
+    qrcode.make(verify_url).save(buf, format="PNG")
+    qr_data_uri = "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
+    html_path = Path(__file__).resolve().parent.parent / "bioas_core" / "templates" / "governance" / "citizen_digital_id.html"
+    tpl = engines["django"].from_string(html_path.read_text(encoding="utf-8"))
+    return HttpResponse(tpl.render({"c": c, "photo_src": photo_src, "qr_data_uri": qr_data_uri, "now_ts": timezone.now()}, request))
+
 def citizen_201_inspect(request, citizen_id):
     from django.shortcuts import redirect
     from django.utils import timezone
