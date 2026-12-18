@@ -7,7 +7,7 @@
     <table style="margin:0;width:100%;border-collapse:collapse;">
       <thead><tr><th>Ticket Code &amp; Date</th><th>Resident / Privacy</th><th>Request Type &amp; Details</th><th>Official Action &amp; Mirror Reply</th></tr></thead>
       <tbody>
-        {% for tk in tickets %}{% if tk.service_group == filter_group %}
+        {% for tk in tickets %}{% if tk.service_group == filter_group and ticket_type_mode != "ID_ONLY" and ticket_type_mode != "EXCLUDE_ID" or tk.service_group == filter_group and ticket_type_mode == "ID_ONLY" and tk.ticket_type == "Official Barangay ID Card Request" or tk.service_group == filter_group and ticket_type_mode == "EXCLUDE_ID" and tk.ticket_type != "Official Barangay ID Card Request" %}
         <tr>
           <td><strong style="color:#0f766e;">{{ tk.ticket_code }}</strong><div style="font-size:.72rem;color:#64748b;">{{ tk.created_at|date:"M d, Y H:i" }}</div></td>
           <td>{% if tk.is_anonymous or not tk.citizen %}<span class="badge" style="background:#fef3c7;color:#92400e;">🕵 Anonymous Resident</span>{% else %}<strong>{{ tk.citizen.full_name }}</strong><div style="font-size:.72rem;color:#64748b;">{{ tk.citizen.purok }} &bull; {{ tk.citizen.citizen_qr_id }}</div>{% if tk.allow_recognition %}<span class="badge" style="background:#dcfce7;color:#166534;margin-top:2px;">★ Recognition Consented</span>{% endif %}{% endif %}</td>
