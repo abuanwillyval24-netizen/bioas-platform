@@ -936,25 +936,31 @@ def citizen_home(request):
             from django.utils import timezone
             from governance.models import CitizenServiceTicket
             try:
-                req_reason = request.POST.get("id_request_reason", "First-Time Official ID Issuance").strip()
-                req_note = request.POST.get("id_request_note", "").strip()
-                has_esig = bool(getattr(citizen, "electronic_signature", None))
-                missing = []
-                if not (getattr(citizen, "photo", None) or (getattr(citizen, "photo_data_uri", "") or "").strip()): missing.append("2x2 ID Photo")
-                if not has_esig: missing.append("E-Signature Upload")
-                if not getattr(citizen, "birth_date", None): missing.append("Date of Birth")
-                if not (getattr(citizen, "blood_type", "") or "").strip(): missing.append("Blood Type")
-                if not (getattr(citizen, "mobile_number", "") or "").strip(): missing.append("Mobile Number")
-                if not (getattr(citizen, "purok_id", None) or (getattr(citizen, "address_line", "") or "").strip() or (getattr(citizen, "current_address", "") or "").strip()): missing.append("Purok / Address")
-                if not ((getattr(citizen, "emergency_contact_name", "") or "").strip() and (getattr(citizen, "emergency_contact_phone", "") or "").strip()): missing.append("Emergency Contact")
-                tcode = f"BID-{timezone.now().year}-{secrets.randbelow(90000)+10000}"
-                esig_flag = "UPLOADED (Verified on 201)" if has_esig else "MISSING (Not Uploaded)"
-                miss_line = ", ".join(missing) if missing else "None - All 201 ID requirements complete"
-                det = f"Request Type: {req_reason}\nE-Signature Status: {esig_flag}\nMissing 201 Data: {miss_line}" + (f"\nCitizen Note: {req_note}" if req_note else "")
-                CitizenServiceTicket.objects.create(barangay=citizen.barangay, citizen=citizen, ticket_code=tcode, service_group="REGISTRY_ACCOUNT", ticket_type="Official Barangay ID Card Request", subject=f"Official ID Card Request - {req_reason}"[:155], details=det, location_or_ref=(citizen.citizen_qr_id or "")[:120])
-                if request.headers.get("X-Requested-With") == "XMLHttpRequest":
-                    return JsonResponse({"ok": True, "ticket_code": tcode})
-                notice = f"Official Barangay ID Card Request ({tcode}) submitted to the Office of the Punong Barangay."
+                existing_req = CitizenServiceTicket.objects.filter(barangay=citizen.barangay, citizen=citizen, ticket_type="Official Barangay ID Card Request").exclude(status__in=["RESOLVED", "CLOSED"]).order_by("-created_at").first()
+                if existing_req:
+                    if request.headers.get("X-Requested-With") == "XMLHttpRequest":
+                        return JsonResponse({"ok": False, "duplicate": True, "ticket_code": existing_req.ticket_code, "status": existing_req.get_status_display()}, status=409)
+                    error = f"You already have a pending Official Barangay ID Card request ({existing_req.ticket_code} - {existing_req.get_status_display()})."
+                else:
+                    req_reason = request.POST.get("id_request_reason", "First-Time Official ID Issuance").strip()
+                    req_note = request.POST.get("id_request_note", "").strip()
+                    has_esig = bool(getattr(citizen, "electronic_signature", None))
+                    missing = []
+                    if not (getattr(citizen, "photo", None) or (getattr(citizen, "photo_data_uri", "") or "").strip()): missing.append("2x2 ID Photo")
+                    if not has_esig: missing.append("E-Signature Upload")
+                    if not getattr(citizen, "birth_date", None): missing.append("Date of Birth")
+                    if not (getattr(citizen, "blood_type", "") or "").strip(): missing.append("Blood Type")
+                    if not (getattr(citizen, "mobile_number", "") or "").strip(): missing.append("Mobile Number")
+                    if not (getattr(citizen, "purok_id", None) or (getattr(citizen, "address_line", "") or "").strip() or (getattr(citizen, "current_address", "") or "").strip()): missing.append("Purok / Address")
+                    if not ((getattr(citizen, "emergency_contact_name", "") or "").strip() and (getattr(citizen, "emergency_contact_phone", "") or "").strip()): missing.append("Emergency Contact")
+                    tcode = f"BID-{timezone.now().year}-{secrets.randbelow(90000)+10000}"
+                    esig_flag = "UPLOADED (Verified on 201)" if has_esig else "MISSING (Not Uploaded)"
+                    miss_line = ", ".join(missing) if missing else "None - All 201 ID requirements complete"
+                    det = f"Request Type: {req_reason}\nE-Signature Status: {esig_flag}\nMissing 201 Data: {miss_line}" + (f"\nCitizen Note: {req_note}" if req_note else "")
+                    CitizenServiceTicket.objects.create(barangay=citizen.barangay, citizen=citizen, ticket_code=tcode, service_group="REGISTRY_ACCOUNT", ticket_type="Official Barangay ID Card Request", subject=f"Official ID Card Request - {req_reason}"[:155], details=det, location_or_ref=(citizen.citizen_qr_id or "")[:120])
+                    if request.headers.get("X-Requested-With") == "XMLHttpRequest":
+                        return JsonResponse({"ok": True, "ticket_code": tcode})
+                    notice = f"Official Barangay ID Card Request ({tcode}) submitted to the Office of the Punong Barangay."
             except Exception as id_err:
                 if request.headers.get("X-Requested-With") == "XMLHttpRequest":
                     return JsonResponse({"ok": False, "error": str(id_err)}, status=400)
