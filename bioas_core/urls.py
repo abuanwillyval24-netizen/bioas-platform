@@ -14,7 +14,7 @@ from governance.blotter_assess_view import blotter_assess_page, blotter_annex_se
 from governance.template_studio import template_studio_page
 from governance.portal_info import portal_info
 from governance.staff_turnover import staff_roster_and_turnover, approve_staff_account, download_term_archive
-from citizens.views import citizen_portal, citizen_home, approve_citizen, review_citizen_photo, update_report_status, citizen_docs_repository, citizen_201_inspect, citizen_digital_id, citizen_proof_pdf, citizen_live_sync_api, citizen_account_recovery, citizen_reveal_secret_answer_api, citizen_verify_current_pw_api
+from citizens.views import citizen_portal, citizen_home, approve_citizen, review_citizen_photo, update_report_status, citizen_docs_repository, citizen_201_inspect, citizen_proof_pdf, citizen_live_sync_api, citizen_account_recovery, citizen_reveal_secret_answer_api, citizen_verify_current_pw_api
 from citizens.views import citizen_vault_upload, citizen_vault_scan_id, citizen_vault_serve, citizen_vault_delete, citizen_vault_export_pdf
 from documents.views import issue_certificate_counter, print_certificate
 from treasury.views import export_treasury_excel, issue_or_and_unlock
@@ -51,7 +51,6 @@ urlpatterns = [
     path("sk-portal/", sk_portal, name="sk_portal"),
     path("citizen-docs/<str:qr_id>/", citizen_docs_repository, name="citizen_docs_repository"),
     path("citizen-inspect/<int:citizen_id>/", citizen_201_inspect, name="citizen_201_inspect"),
-    path("citizen-digital-id/<int:citizen_id>/", citizen_digital_id, name="citizen_digital_id"),
     path("citizen-proof/<int:citizen_id>/", citizen_proof_pdf, name="citizen_proof_pdf"),
     path("approve-citizen/<int:citizen_id>/", approve_citizen, name="approve_citizen"),
     path("citizen-photo-review/<int:citizen_id>/", review_citizen_photo, name="review_citizen_photo"),

@@ -15,6 +15,29 @@ class Household(models.Model):
     monthly_income_bracket = models.CharField(max_length=80, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
+    @property
+    def id_card_readiness(self):
+        has_photo = bool(self.photo_data_uri or getattr(self, "photo", None))
+        has_esig = bool(self.repository_docs.filter(category="E_SIGNATURE").exclude(file_data_uri="").exists() or (self.electronic_signature or "").strip())
+        missing = []
+        if not has_photo:
+            missing.append("2x2 ID Photo")
+        if not has_esig:
+            missing.append("Electronic Specimen Signature (E-Sig)")
+        if not self.birth_date:
+            missing.append("Date of Birth")
+        if not (self.purok or self.residential_address):
+            missing.append("Purok / Residential Address")
+        if not self.civil_status:
+            missing.append("Civil Status")
+        if not self.blood_type:
+            missing.append("Blood Type")
+        if not self.emergency_contact_name:
+            missing.append("Emergency Contact Name")
+        if not self.emergency_contact_phone:
+            missing.append("Emergency Contact Number")
+        return {"has_photo": has_photo, "has_esig": has_esig, "missing": missing, "missing_text": ", ".join(missing), "is_ready": len(missing) == 0}
+
     def __str__(self):
         return f"{self.household_code} - {self.household_head_name} ({self.purok})"
 
