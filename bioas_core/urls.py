@@ -75,3 +75,5 @@ urlpatterns = [
     re_path(r"^media/(?P<path>(?:citizen_201|citizens/repository_docs|citizen_docs|citizen_vault)/.*)$", protected_citizen_media_serve, name="protected_citizen_media_serve"),
     re_path(r"^media/(?!inter_tier_vault/|citizen_201/|citizens/repository_docs/|citizen_docs/|citizen_vault/)(?P<path>.*)$", serve, {"document_root": settings.MEDIA_ROOT}),
 ]
+from django.views.generic import RedirectView
+urlpatterns += [path("citizen-digital-id/<int:citizen_id>/", RedirectView.as_view(url="/citizen-home/", permanent=False))]
