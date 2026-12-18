@@ -1497,6 +1497,9 @@ def citizen_digital_id(request, citizen_id):
     if not is_official and not is_owner_citizen:
         return redirect("/citizen-home/")
     photo_src = c.photo_data_uri or (c.photo.url if getattr(c, "photo", None) else "")
+    esig_doc = c.repository_docs.filter(category="E_SIGNATURE").exclude(file_data_uri="").first()
+    esig_src = esig_doc.file_data_uri if esig_doc else (c.electronic_signature if (c.electronic_signature or "").startswith("data:image") else "")
+    esig_txt = "" if esig_src else ((c.electronic_signature or "").strip() if not (c.electronic_signature or "").startswith("data:") else "")
     verify_url = request.build_absolute_uri(f"/citizen-inspect/{c.id}/?qr={c.citizen_qr_id}")
     import io, base64, qrcode
     buf = io.BytesIO()
@@ -1504,7 +1507,7 @@ def citizen_digital_id(request, citizen_id):
     qr_data_uri = "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
     html_path = Path(__file__).resolve().parent.parent / "bioas_core" / "templates" / "governance" / "citizen_digital_id.html"
     tpl = engines["django"].from_string(html_path.read_text(encoding="utf-8"))
-    return HttpResponse(tpl.render({"c": c, "photo_src": photo_src, "qr_data_uri": qr_data_uri, "now_ts": timezone.now()}, request))
+    return HttpResponse(tpl.render({"c": c, "photo_src": photo_src, "esig_src": esig_src, "esig_txt": esig_txt, "qr_data_uri": qr_data_uri, "now_ts": timezone.now()}, request))
 
 def citizen_201_inspect(request, citizen_id):
     from django.shortcuts import redirect
