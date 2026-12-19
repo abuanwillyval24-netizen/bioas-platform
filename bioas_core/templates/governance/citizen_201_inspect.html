@@ -124,9 +124,9 @@
       </div>
       <div class="no-print" style="margin-left:auto;">
         {% if c.supporting_doc_data_uri or c.supporting_document %}
-          <a href="/citizen-proof/{{ c.id }}/{% if qr_param %}?qr={{ qr_param }}{% endif %}" onclick="event.preventDefault();window.open201DocReader(this.href,\'Citizen Supporting Documents\');" style="background:#0f766e;color:#fff;padding:7px 12px;border-radius:6px;text-decoration:none;font-size:.75rem;font-weight:800;display:inline-block;white-space:nowrap;">Open Supporting Docs &#8599;</a>
+          <a href="/citizen-proof/{{ c.id }}/{% if qr_param %}?qr={{ qr_param }}{% endif %}" onclick="event.preventDefault();window.open201DocReader(this.href,'Citizen Supporting Documents');" style="background:#0f766e;color:#fff;padding:7px 12px;border-radius:6px;text-decoration:none;font-size:.75rem;font-weight:800;display:inline-block;white-space:nowrap;">Open Supporting Docs &#8599;</a>
         {% elif repo_docs %}
-          <a href="/citizen-docs/{{ c.citizen_qr_id }}/" onclick="event.preventDefault();window.open201DocReader(this.href,\'Citizen Supporting Documents\');" style="background:#0f766e;color:#fff;padding:7px 12px;border-radius:6px;text-decoration:none;font-size:.75rem;font-weight:800;display:inline-block;white-space:nowrap;">Open Supporting Docs ({{ repo_docs|length }}) &#8599;</a>
+          <a href="/citizen-docs/{{ c.citizen_qr_id }}/" onclick="event.preventDefault();window.open201DocReader(this.href,'Citizen Supporting Documents');" style="background:#0f766e;color:#fff;padding:7px 12px;border-radius:6px;text-decoration:none;font-size:.75rem;font-weight:800;display:inline-block;white-space:nowrap;">Open Supporting Docs ({{ repo_docs|length }}) &#8599;</a>
         {% else %}
           <span style="background:#fee2e2;color:#991b1b;padding:6px 10px;border-radius:6px;font-size:.74rem;font-weight:800;display:inline-block;">&#9888; No Supporting Docs</span>
         {% endif %}
