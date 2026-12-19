@@ -1102,6 +1102,14 @@ def citizen_home(request):
             notice = f"Social Assistance Application ({cyc}) submitted to Barangay Social Welfare & Ayuda!"
         elif act == "SUBMIT_SERVICE_TICKET":
             from governance.models import CitizenServiceTicket
+            raw_tt = request.POST.get("ticket_type", "General Inquiry").strip()
+            if "Barangay Citizen ID" in raw_tt:
+                pend_id = CitizenServiceTicket.objects.filter(barangay=citizen.barangay, citizen=citizen, ticket_type="Official Barangay ID Card Request").exclude(status__in=["RESOLVED", "CLOSED"]).order_by("-created_at").first()
+                if pend_id:
+                    error = f"Pending Official Barangay ID Card Request ({pend_id.ticket_code}) is already active. Please wait for Barangay Desk review."
+                else:
+                    error = "Official Barangay ID requests must be submitted through the My ID tab."
+                return redirect(request.path)
             is_anon = request.POST.get("is_anonymous") == "1"
             tkt = CitizenServiceTicket.objects.create(
                 barangay=citizen.barangay,
