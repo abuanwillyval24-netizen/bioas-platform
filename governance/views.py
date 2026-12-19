@@ -2875,16 +2875,76 @@ def extract_blotter_doc_text(request):
 
 @login_required
 def official_account_workspace(request):
-    from .models import BarangayStaffProfile
-    sp = getattr(request.user, 'staff_profile', None)
+    from .models import BarangayStaffProfile, InterTierDataRequest, BarangayTenant, CityMunicipality, Province
+    from citizens.models import CitizenProfile
+    sp = getattr(request.user, "staff_profile", None)
+    j_level = getattr(sp, "jurisdiction_level", "BARANGAY") if sp else ("SYSADMIN" if request.user.is_superuser else "BARANGAY")
+    d_scope = getattr(sp, "dilg_scope", "NONE") if sp else "NONE"
     all_choices = list(BarangayStaffProfile.ALL_MODULE_CHOICES)
-    if request.user.is_superuser or (sp and sp.role == 'CAPTAIN'):
-        vis = [c for c, _ in all_choices]
-    elif sp:
-        vis = list(sp.get_visible_modules())
+    all_brgys = BarangayTenant.objects.select_related("city_municipality__province").all()
+    if request.user.is_superuser and not sp:
+        acct_mode = "SYSADMIN"
+        assigned = [
+            {"code": "ADMIN_TENANTS", "label": "System Tenants (Provinces, LGUs & Barangays)", "url": "/admin/governance/barangaytenant/"},
+            {"code": "ADMIN_STAFF", "label": "Official & Supervisory Accounts", "url": "/admin/governance/barangaystaffprofile/"},
+            {"code": "ADMIN_DEVICES", "label": "Trusted Workstation Terminals", "url": "/admin/governance/trustedlogindevice/"},
+            {"code": "ADMIN_AUDIT", "label": "System Audit & Security Logs", "url": "/?tier=BARANGAY&module=AUDIT"},
+            {"code": "ADMIN_SETTINGS", "label": "Theme & Portal Settings", "url": "/theme-settings/"},
+        ]
+        scope_summary = f"{Province.objects.count()} Provinces | {CityMunicipality.objects.count()} LGUs | {all_brgys.count()} Barangays"
+        open_dreqs = InterTierDataRequest.objects.filter(status="PENDING_BRGY_REVIEW").count()
+        pending_201 = CitizenProfile.objects.filter(status="PENDING_VERIFICATION").count()
+        notif_count = open_dreqs + pending_201
+        default_url = "/admin/governance/barangaytenant/"
+    elif j_level in ("LGU_CITY", "PROVINCE", "DILG"):
+        acct_mode = "SUPERVISORY"
+        if j_level == "LGU_CITY" and sp and sp.assigned_city_id:
+            scoped_b = all_brgys.filter(city_municipality_id=sp.assigned_city_id)
+            scope_summary = f"City/Muni: {sp.assigned_city.name} | {scoped_b.count()} Barangays"
+            t_param = "CITY"
+        elif j_level == "PROVINCE" and sp and sp.assigned_province_id:
+            scoped_b = all_brgys.filter(city_municipality__province_id=sp.assigned_province_id)
+            c_cnt = CityMunicipality.objects.filter(province_id=sp.assigned_province_id).count()
+            scope_summary = f"Province: {sp.assigned_province.name} | {c_cnt} LGUs | {scoped_b.count()} Barangays"
+            t_param = "PROVINCE"
+        else:
+            t_param = "DILG"
+            if d_scope == "CITY_MUNI" and sp and sp.assigned_city_id:
+                scoped_b = all_brgys.filter(city_municipality_id=sp.assigned_city_id)
+                scope_summary = f"DILG City/Muni ({sp.assigned_city.name}) | {scoped_b.count()} Barangays"
+            elif d_scope == "PROVINCE" and sp and sp.assigned_province_id:
+                scoped_b = all_brgys.filter(city_municipality__province_id=sp.assigned_province_id)
+                c_cnt = CityMunicipality.objects.filter(province_id=sp.assigned_province_id).count()
+                scope_summary = f"DILG Provincial ({sp.assigned_province.name}) | {c_cnt} LGUs | {scoped_b.count()} Barangays"
+            elif d_scope == "REGION" and sp and sp.assigned_region:
+                scoped_b = all_brgys.filter(city_municipality__province__region__iexact=sp.assigned_region)
+                p_cnt = Province.objects.filter(region__iexact=sp.assigned_region).count()
+                c_cnt = CityMunicipality.objects.filter(province__region__iexact=sp.assigned_region).count()
+                scope_summary = f"DILG Regional ({sp.assigned_region}) | {p_cnt} Provinces | {c_cnt} LGUs | {scoped_b.count()} Barangays"
+            else:
+                scoped_b = all_brgys
+                scope_summary = f"DILG National | {Province.objects.count()} Provinces | {CityMunicipality.objects.count()} LGUs | {scoped_b.count()} Barangays"
+        assigned = [
+            {"code": "SUP_HOME", "label": f"{t_param} Supervisory Blast & Command", "url": f"/?tier={t_param}"},
+            {"code": "SUP_MEMO", "label": "RA 10173 Memo & Data Requests", "url": f"/?tier={t_param}"},
+            {"code": "SUP_INVITE", "label": "Issue Official Activation Invite", "url": f"/?tier={t_param}"},
+        ]
+        for b in scoped_b[:40]:
+            assigned.append({"code": f"BRGY_{b.tenant_code}", "label": f"[View Only] {b.name}", "url": f"/?tier=BARANGAY&tenant={b.tenant_code}"})
+        open_dreqs = InterTierDataRequest.objects.filter(target_barangay__in=scoped_b, status="PENDING_BRGY_REVIEW").count()
+        pending_201 = 0
+        notif_count = open_dreqs
+        default_url = f"/?tier={t_param}"
     else:
-        vis = [c for c, _ in all_choices]
-    assigned = [{'code': c, 'label': lbl} for c, lbl in all_choices if c in vis]
+        acct_mode = "BARANGAY"
+        vis = [c for c, _ in all_choices] if (sp and sp.role == "CAPTAIN") else (list(sp.get_visible_modules()) if sp else [c for c, _ in all_choices])
+        assigned = [{"code": c, "label": lbl, "url": f"/?tier=BARANGAY&module={c}"} for c, lbl in all_choices if c in vis]
+        b_id = sp.barangay_id if sp else None
+        open_dreqs = InterTierDataRequest.objects.filter(target_barangay_id=b_id, status="PENDING_BRGY_REVIEW").count() if b_id else 0
+        pending_201 = CitizenProfile.objects.filter(barangay_id=b_id, status="PENDING_VERIFICATION").count() if b_id else 0
+        notif_count = open_dreqs + pending_201
+        scope_summary = f"{sp.barangay.name} ({sp.seat_code or sp.get_role_display()})" if (sp and sp.barangay) else "Barangay Workstation"
+        default_url = assigned[0]["url"] if assigned else "/?tier=BARANGAY&module=OVERVIEW"
     actor_name = sp.full_name if sp else (request.user.get_full_name() or request.user.username)
-    actor_role = sp.get_role_display() if sp else 'System Administrator'
-    return render(request, 'governance/official_account.html', {'staff_profile': sp, 'actor_name': actor_name, 'actor_role': actor_role, 'assigned_modules': assigned, 'default_module': assigned[0]['code'] if assigned else 'OVERVIEW', 'notif_count': 0})
+    actor_role = sp.get_role_display() if sp else "System Administrator"
+    return render(request, "governance/official_account.html", {"staff_profile": sp, "actor_name": actor_name, "actor_role": actor_role, "acct_mode": acct_mode, "scope_summary": scope_summary, "assigned_modules": assigned, "default_url": default_url, "notif_count": notif_count, "pending_201": pending_201, "open_dreqs": open_dreqs})
