@@ -238,6 +238,7 @@
     {% endif %}
 
     <main class="main">
+<div id="bioasSavedPriorityBar" style="display:none;background:#e2e8f0;border:1px solid #cbd5e1;border-radius:10px;padding:7px 12px;margin-bottom:12px;align-items:center;gap:8px;flex-wrap:wrap;"></div><script>(function(){var k='bp_v2_{{ request.user.id|default:0 }}',b=document.getElementById('bioasSavedPriorityBar'),a=[];try{a=JSON.parse(localStorage.getItem(k)||'[]').filter(Boolean)}catch(e){}if(!a.length||!b)return;b.style.display='flex';var cur=window.location.search;var h='<span style="font-size:.71rem;font-weight:900;color:#334155;text-transform:uppercase;">My Priority Desk:</span>';a.forEach(function(it,i){var act=cur&&it.u.indexOf(cur)!==-1;h+='<a href="'+it.u+'" style="padding:5px 11px;border-radius:7px;font-size:.79rem;font-weight:800;text-decoration:none;border:1px solid #cbd5e1;'+(act?'background:#1e3a8a;color:#fff;':'background:#fff;color:#0f172a;')+'">'+it.l+(i<9?' <small style=opacity:.65>[Alt+'+(i+1)+']</small>':'')+'</a>';});h+='<a href=/office/account/ style="margin-left:auto;font-size:.74rem;font-weight:800;color:#1e3a8a;text-decoration:none;">Customize</a>';b.innerHTML=h;document.addEventListener('keydown',function(e){if(e.altKey&&e.key>='1'&&e.key<='9'){var x=a[parseInt(e.key,10)-1];if(x&&x.u){e.preventDefault();window.location.href=x.u;}}});})();</script>
       {% if tier == "BARANGAY" and active_barangay %}
       <div style="background:linear-gradient(135deg,#0f172a 0%,#1e3a8a 100%);color:#fff;border-radius:12px;padding:12px 16px;margin-bottom:16px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;border-bottom:3px solid #f59e0b;box-shadow:0 4px 12px rgba(15,23,42,.12);">
         <div>
@@ -2299,62 +2300,62 @@ function printKpForm7FromBtn(btn){
           </div>
 
           <div class="cmd-grid">
-            <a href="?tier=BARANGAY&module=CITIZENS" class="mod-card">
+            {% if "CITIZENS" in visible_modules %}<a href="?tier=BARANGAY&module=CITIZENS" class="mod-card">
               <div><div class="mod-head"><h3>02. 201 Citizens</h3><span class="mod-arrow">&#8599;</span></div><div class="stat">{{ citizens|length }}</div></div>
               <small>{{ citizen_reports|length }} Community Reports</small>
-            </a>
-            <a href="?tier=BARANGAY&module=CERTIFICATES" class="mod-card">
+            </a>{% endif %}
+            {% if "CERTIFICATES" in visible_modules %}<a href="?tier=BARANGAY&module=CERTIFICATES" class="mod-card">
               <div><div class="mod-head"><h3>03. Certificates</h3><span class="mod-arrow">&#8599;</span></div><div class="stat">{{ certificates|length }}</div></div>
               <small>Clearances &amp; Indigency</small>
-            </a>
-            <a href="?tier=BARANGAY&module=BLOTTER" class="mod-card">
+            </a>{% endif %}
+            {% if "BLOTTER" in visible_modules %}<a href="?tier=BARANGAY&module=BLOTTER" class="mod-card">
               <div><div class="mod-head"><h3>04. KP Blotter &amp; Mediation Vault</h3><span class="mod-arrow">&#8599;</span></div><div class="stat">{{ blotter_cases|length }}</div></div>
               <small>Case &amp; Clearance Hold Registry</small>
-            </a>
-            <a href="?tier=BARANGAY&module=TREASURY" class="mod-card">
+            </a>{% endif %}
+            {% if "TREASURY" in visible_modules %}<a href="?tier=BARANGAY&module=TREASURY" class="mod-card">
               <div><div class="mod-head"><h3>05. Treasury</h3><span class="mod-arrow">&#8599;</span></div><div class="stat">&#8369;{{ total_collections|floatformat:2 }}</div></div>
               <small>{{ receipts|length }} Official Receipts | {{ abuloy_sheets|length }} Welfare Sheets</small>
-            </a>
-            <a href="?tier=BARANGAY&module=HEALTH" class="mod-card">
+            </a>{% endif %}
+            {% if "HEALTH" in visible_modules %}<a href="?tier=BARANGAY&module=HEALTH" class="mod-card">
               <div><div class="mod-head"><h3>06. Health Station</h3><span class="mod-arrow">&#8599;</span></div><div class="stat">{{ health_records|length }}</div></div>
               <small>{{ medicines|length }} Med Items</small>
-            </a>
-            <a href="?tier=BARANGAY&module=SOCIAL" class="mod-card">
+            </a>{% endif %}
+            {% if "WELFARE" in visible_modules %}<a href="?tier=BARANGAY&module=WELFARE" class="mod-card">
               <div><div class="mod-head"><h3>07. Associations &amp; Aid</h3><span class="mod-arrow">&#8599;</span></div><div class="stat">{{ associations|length }}</div></div>
               <small>Groups | {{ social_aids|length }} Aid Releases</small>
-            </a>
-            <a href="?tier=BARANGAY&module=ASSETS" class="mod-card">
+            </a>{% endif %}
+            {% if "FLEET" in visible_modules %}<a href="?tier=BARANGAY&module=FLEET" class="mod-card">
               <div><div class="mod-head"><h3>08. Fleet &amp; Assets</h3><span class="mod-arrow">&#8599;</span></div><div class="stat">{{ vehicles|length }}</div></div>
               <small>{{ trip_tickets|length }} Trips</small>
-            </a>
-            <a href="?tier=BARANGAY&module=DRRM" class="mod-card">
+            </a>{% endif %}
+            {% if "DRRM" in visible_modules %}<a href="?tier=BARANGAY&module=DRRM" class="mod-card">
               <div><div class="mod-head"><h3>09. BDRRMC Alerts</h3><span class="mod-arrow">&#8599;</span></div><div class="stat">{{ hazards|length }}</div></div>
               <small>{{ evac_centers|length }} Evac Centers</small>
-            </a>
-            <a href="?tier=BARANGAY&module=SK_YOUTH" class="mod-card">
+            </a>{% endif %}
+            {% if "SK" in visible_modules %}<a href="?tier=BARANGAY&module=SK" class="mod-card">
               <div><div class="mod-head"><h3>10. SK Youth (KK)</h3><span class="mod-arrow">&#8599;</span></div><div class="stat">{{ kk_youth|length }}</div></div>
               <small>{{ sk_projects|length }} Projects</small>
-            </a>
-            <a href="?tier=BARANGAY&module=LEGISLATION" class="mod-card">
+            </a>{% endif %}
+            {% if "LEGISLATION" in visible_modules %}<a href="?tier=BARANGAY&module=LEGISLATION" class="mod-card">
               <div><div class="mod-head"><h3>11. Legislation</h3><span class="mod-arrow">&#8599;</span></div><div class="stat">{{ measures|length }}</div></div>
               <small>{{ bdp_projects|length }} BDP</small>
-            </a>
-            <a href="?tier=BARANGAY&module=AUDIT" class="mod-card">
+            </a>{% endif %}
+            {% if "AUDIT" in visible_modules %}<a href="?tier=BARANGAY&module=AUDIT" class="mod-card">
               <div><div class="mod-head"><h3>12. COA &amp; DILG Audit</h3><span class="mod-arrow">&#8599;</span></div><div class="stat">{{ coa_audits|length }}</div></div>
               <small>COA | {{ dilg_reports|length }} DILG</small>
-            </a>
-            <a href="?tier=BARANGAY&module=TURNOVER" class="mod-card">
+            </a>{% endif %}
+            {% if "TURNOVER" in visible_modules %}<a href="?tier=BARANGAY&module=TURNOVER" class="mod-card">
               <div><div class="mod-head"><h3>13. Governance Turnover</h3><span class="mod-arrow">&#8599;</span></div><div class="stat">{{ total_pending_turnover }}</div></div>
               <small>Pending BGTT Handover Items</small>
-            </a>
-            <a href="?tier=BARANGAY&module=GLOSSARY" class="mod-card">
+            </a>{% endif %}
+            {% if "POLICY" in visible_modules %}<a href="?tier=BARANGAY&module=POLICY" class="mod-card">
               <div><div class="mod-head"><h3>14. Policy &amp; Glossary</h3><span class="mod-arrow">&#8599;</span></div><div class="stat">6 Laws</div></div>
               <small>RA 7160, 11261, 9262 &amp; SOPs</small>
-            </a>
-            <a href="?tier=BARANGAY&module=TEMPLATES" class="mod-card">
+            </a>{% endif %}
+            {% if "TEMPLATES" in visible_modules %}<a href="?tier=BARANGAY&module=TEMPLATES" class="mod-card">
               <div><div class="mod-head"><h3>15. Official Forms &amp; Templates</h3><span class="mod-arrow">?</span></div><div class="stat">{{ form_templates|length }}</div></div>
               <small>Completion, Acceptance, Inspection, Asset &amp; WO</small>
-            </a>
+            </a>{% endif %}
           </div>
           {% endif %}
       {% elif tier == "CITY" %}
