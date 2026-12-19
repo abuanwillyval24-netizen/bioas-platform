@@ -285,7 +285,7 @@ def command_dashboard(request):
     if j_level == "BARANGAY" and not request.user.is_superuser:
         barangays = all_brgys.filter(id=staff_profile.barangay_id) if (staff_profile and staff_profile.barangay_id) else all_brgys.none()
         active_barangay = barangays.first()
-        tier = "BARANGAY"
+        if tier not in ("BARANGAY","CITY","PROVINCE","DILG"): tier = "BARANGAY"
     elif j_level == "LGU_CITY" and staff_profile and staff_profile.assigned_city_id:
         barangays = all_brgys.filter(city_municipality_id=staff_profile.assigned_city_id)
         active_barangay = barangays.filter(tenant_code=params.get("tenant")).first() or barangays.first()
