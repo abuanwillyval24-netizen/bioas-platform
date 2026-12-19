@@ -2871,3 +2871,20 @@ def extract_blotter_doc_text(request):
     except Exception as ex:
         return JsonResponse({"ok": False, "error": str(ex)}, status=400)
     return JsonResponse({"ok": True, "text": text.strip()})
+
+
+@login_required
+def official_account_workspace(request):
+    from .models import BarangayStaffProfile
+    sp = getattr(request.user, 'staff_profile', None)
+    all_choices = list(BarangayStaffProfile.ALL_MODULE_CHOICES)
+    if request.user.is_superuser or (sp and sp.role == 'CAPTAIN'):
+        vis = [c for c, _ in all_choices]
+    elif sp:
+        vis = list(sp.get_visible_modules())
+    else:
+        vis = [c for c, _ in all_choices]
+    assigned = [{'code': c, 'label': lbl} for c, lbl in all_choices if c in vis]
+    actor_name = sp.full_name if sp else (request.user.get_full_name() or request.user.username)
+    actor_role = sp.get_role_display() if sp else 'System Administrator'
+    return render(request, 'governance/official_account.html', {'staff_profile': sp, 'actor_name': actor_name, 'actor_role': actor_role, 'assigned_modules': assigned, 'default_module': assigned[0]['code'] if assigned else 'OVERVIEW', 'notif_count': 0})

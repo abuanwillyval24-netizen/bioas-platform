@@ -8,7 +8,7 @@ from sk_youth.views import sk_portal
 from governance.views import public_anonymous_report, update_staff_avatar
 from django.conf import settings
 from django.views.static import serve
-from governance.views import command_dashboard, theme_settings, staff_login, staff_logout, api_icn_201_lookup, api_icn_verify
+from governance.views import command_dashboard, official_account_workspace, theme_settings, staff_login, staff_logout, api_icn_201_lookup, api_icn_verify
 from governance.cert_assess_view import certificate_assess_page
 from governance.blotter_assess_view import blotter_assess_page, blotter_annex_serve, blotter_print_page, blotter_merged_pdf, blotter_summon_pdf, blotter_cfa_pdf, blotter_settlement_pdf, blotter_resolution_pdf
 from governance.template_studio import template_studio_page
@@ -20,6 +20,7 @@ from documents.views import issue_certificate_counter, print_certificate
 from treasury.views import export_treasury_excel, issue_or_and_unlock
 
 urlpatterns = [
+    path("office/account/", official_account_workspace, name="official_account_workspace"),
     path("manifest.webmanifest", pwa_manifest, name="pwa_manifest"),
     path("service-worker.js", pwa_service_worker, name="pwa_service_worker"),
     path("pwa-icon/<int:size>.png", pwa_icon, name="pwa_icon"),
