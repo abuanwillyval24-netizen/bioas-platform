@@ -1,6 +1,7 @@
-﻿<div id="bioasInspectStickyNav" class="no-print" style="position:fixed;top:12px;left:12px;right:12px;z-index:2147483600;display:flex;align-items:center;justify-content:space-between;pointer-events:none;transition:opacity .26s ease,transform .26s ease;">
-  <button type="button" onclick="window._goBackToCitizenPortal()" style="pointer-events:auto;background:rgba(15,23,42,.58);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);color:#fff;border:1px solid rgba(255,255,255,.22);border-radius:999px;padding:8px 14px;font-size:.78rem;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;gap:6px;box-shadow:0 6px 18px rgba(15,23,42,.26);">&larr; Back</button>
-  <button type="button" onclick="window._confirm201Print()" style="pointer-events:auto;background:rgba(15,23,42,.58);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);color:#fff;border:1px solid rgba(255,255,255,.22);border-radius:999px;padding:8px 14px;font-size:.78rem;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;gap:6px;box-shadow:0 6px 18px rgba(15,23,42,.26);">&#128424; Print</button>
+<div id="bioasTopHotzone" class="no-print" aria-hidden="true" style="position:fixed;top:0;left:0;right:0;height:68px;z-index:2147483599;background:transparent;"></div>
+<div id="bioasInspectStickyNav" class="no-print" style="position:fixed;top:12px;left:12px;right:12px;z-index:2147483600;display:flex;align-items:center;justify-content:space-between;pointer-events:none;transition:opacity .24s ease,transform .24s ease;">
+  <button type="button" onclick="window._goBackToCitizenPortal()" style="pointer-events:auto;background:rgba(15,23,42,.62);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);color:#fff;border:1px solid rgba(255,255,255,.24);border-radius:999px;padding:8px 15px;font-size:.78rem;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;gap:6px;box-shadow:0 8px 22px rgba(15,23,42,.28);">&larr; Back</button>
+  <button type="button" onclick="window._confirm201Print()" style="pointer-events:auto;background:rgba(15,23,42,.62);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);color:#fff;border:1px solid rgba(255,255,255,.24);border-radius:999px;padding:8px 15px;font-size:.78rem;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;gap:6px;box-shadow:0 8px 22px rgba(15,23,42,.28);">&#128424; Print / PDF</button>
 </div>
 <style>
 #bioasInspectStickyNav.bioas-hud-hidden { opacity: 0 !important; transform: translateY(-10px) !important; pointer-events: none !important; }
@@ -9,16 +10,22 @@
 </style>
 <script>
 (function(){
-  var hud=document.getElementById('bioasInspectStickyNav'),t=null;
+  var hud=document.getElementById('bioasInspectStickyNav'),zone=document.getElementById('bioasTopHotzone'),introT=null,lastTap=0;
   if(!hud)return;
-  function isZoomed(){return !!(window.visualViewport&&window.visualViewport.scale>1.04);}
-  function hideHud(){hud.classList.add('bioas-hud-hidden');clearTimeout(t);}
-  function showHudLater(ms){clearTimeout(t);if(isZoomed())return;t=setTimeout(function(){if(!isZoomed())hud.classList.remove('bioas-hud-hidden');},ms||1100);}
-  window.addEventListener('touchstart',function(e){if(e.target&&e.target.closest('#bioasInspectStickyNav'))return;hideHud();},{passive:true});
+  function showHud(){clearTimeout(introT);hud.classList.remove('bioas-hud-hidden');}
+  function hideHud(){clearTimeout(introT);hud.classList.add('bioas-hud-hidden');}
+  introT=setTimeout(hideHud,2400);
+  if(zone){
+    zone.addEventListener('pointerdown',function(e){e.stopPropagation();showHud();},{passive:true});
+  }
+  document.addEventListener('pointerdown',function(e){
+    if(e.target&&(e.target.closest('#bioasInspectStickyNav')||e.target.closest('#bioasTopHotzone')||e.target.closest('#b201PrintConfirmOv')||e.target.closest('#photoZoomModal')))return;
+    var now=Date.now();
+    if(now-lastTap<300){showHud();lastTap=0;return;}
+    lastTap=now;
+    hideHud();
+  },{passive:true});
   window.addEventListener('touchmove',hideHud,{passive:true});
-  window.addEventListener('touchend',function(){showHudLater(1200);},{passive:true});
-  window.addEventListener('scroll',function(){hideHud();showHudLater(1100);},{passive:true});
-  if(window.visualViewport){window.visualViewport.addEventListener('resize',function(){if(isZoomed())hideHud();else showHudLater(600);});}
 })();
 </script>
 <div id="bioas201DocReader" class="no-print" style="display:none;position:fixed;inset:0;width:100vw;height:100dvh;max-width:100vw;background:#0f172a;z-index:2147483646;flex-direction:column;">
