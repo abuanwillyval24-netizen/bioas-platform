@@ -56,9 +56,9 @@
     @media (max-width: 1200px) { html, body { height: auto; min-height: 100vh; overflow-y: auto; overflow-x: hidden; } .layout { overflow: visible; flex-direction: column; } .sidebar { width: 100%; min-width: 100%; max-width: 100%; height: auto; max-height: 260px; } .main { height: auto; overflow-y: visible; } }
     @media (max-width: 1440px) { .sidebar { width: 265px; min-width: 265px; max-width: 265px; } .main { padding: 18px 20px; } }
   </style>
-</head>
+<style id="bioasEmbedClean">body.is-embed .topbar,body.is-embed .tier-tabs,body.is-embed .sidebar{display:none!important;}body.is-embed .main{padding:14px 18px!important;}</style></head>
 
-<body>
+<body class="{% if request.GET.embed == '1' %}is-embed{% endif %}">
   <header class="topbar">
     <div class="brand">
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
@@ -122,7 +122,7 @@
         <div style="min-width:0;flex:1;">
           <div style="color:#fbbf24;font-weight:800;text-transform:uppercase;letter-spacing:.05em;font-size:.66rem;">Active Officer Seat</div>
           <div style="color:#fff;font-weight:700;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ staff_profile.full_name|default:request.user.username }}</div>
-          <div style="color:#94a3b8;font-size:.70rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ staff_profile.get_role_display|default:"System Administrator" }}</div><a href="/office/account/" style="display:inline-block;margin-top:6px;background:#fbbf24;color:#0f172a;padding:4px 9px;border-radius:6px;font-size:.69rem;font-weight:900;text-decoration:none;">My Account Workspace</a>
+          <div style="color:#94a3b8;font-size:.70rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ staff_profile.get_role_display|default:"System Administrator" }}</div><a href="/office/account/" style="display:inline-block;margin-top:6px;background:#fbbf24;color:#0f172a;padding:4px 9px;border-radius:6px;font-size:.69rem;font-weight:900;text-decoration:none;">My Workstation</a>
           {% if staff_profile %}
           <div style="margin-top:4px;display:flex;gap:8px;align-items:center;">
             <span onclick="openOfficerLightbox()" style="color:#93c5fd;font-size:.67rem;cursor:pointer;text-decoration:underline;">Enlarge</span>
