@@ -977,6 +977,145 @@ window._confirmCitizenSignOut=function(url){
 })();
 </script>
 
+
+<style id="bioasMobAccordionCss">
+@media (max-width: 900px), body.mobile-sim {
+  body.cit-mob-service-open .panel.active table.bioas-mob-cards tr.bioas-acc-item {
+    padding: 0 !important;
+    overflow: hidden !important;
+    transition: border-color .18s ease, box-shadow .18s ease !important;
+  }
+  body.cit-mob-service-open .panel.active table.bioas-mob-cards tr.bioas-acc-item.is-open {
+    border-color: #93c5fd !important;
+    box-shadow: 0 6px 18px rgba(30, 58, 138, 0.08) !important;
+  }
+  body.cit-mob-service-open .panel.active table.bioas-mob-cards tr.bioas-acc-item > td {
+    display: none !important;
+    padding-left: 15px !important;
+    padding-right: 15px !important;
+  }
+  body.cit-mob-service-open .panel.active table.bioas-mob-cards tr.bioas-acc-item.is-open > td {
+    display: flex !important;
+  }
+  body.cit-mob-service-open .panel.active table.bioas-mob-cards tr.bioas-acc-item.is-open > td:last-child {
+    padding-bottom: 14px !important;
+  }
+  .bioas-acc-hdr {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    width: 100%;
+    padding: 13px 15px;
+    background: #ffffff;
+    border: 0;
+    text-align: left;
+    cursor: pointer;
+    box-sizing: border-box;
+    min-height: 54px;
+  }
+  tr.bioas-acc-item.is-open .bioas-acc-hdr {
+    background: #f8fafc;
+    border-bottom: 1px solid #e2e8f0;
+  }
+  .bioas-acc-main {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    flex: 1;
+  }
+  .bioas-acc-title {
+    font-size: 0.9rem;
+    font-weight: 800;
+    color: #0f172a;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .bioas-acc-sub {
+    font-size: 0.76rem;
+    font-weight: 600;
+    color: #64748b;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .bioas-acc-chev {
+    width: 28px;
+    height: 28px;
+    border-radius: 999px;
+    background: #f1f5f9;
+    color: #334155;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    transition: transform .2s ease, background .2s ease, color .2s ease;
+  }
+  tr.bioas-acc-item.is-open .bioas-acc-chev {
+    transform: rotate(180deg);
+    background: #dbeafe;
+    color: #1e3a8a;
+  }
+}
+@media (min-width: 901px) {
+  body:not(.mobile-sim) .bioas-acc-hdr { display: none !important; }
+}
+</style>
+<script>
+(function(){
+  function cleanStrayQuestionMarks(root){
+    var w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,null,false),n;
+    while((n=w.nextNode())){
+      if(n.nodeValue&&n.nodeValue.indexOf('??')!==-1){
+        n.nodeValue=n.nodeValue.replace(/\?\?\s*/g,'');
+      }
+    }
+  }
+  function buildMobileRecordAccordions(){
+    cleanStrayQuestionMarks(document.body);
+    document.querySelectorAll('.panel table.bioas-mob-cards').forEach(function(tbl){
+      if(tbl.dataset.accBuilt==='1')return;
+      var rows=Array.from(tbl.querySelectorAll('tbody tr'));
+      rows.forEach(function(tr){
+        var tds=tr.querySelectorAll('td');
+        if(tds.length<=1)return;
+        tr.classList.add('bioas-acc-item');
+        var raw0=(tds[0].innerText||'').replace(/\s+/g,' ').trim();
+        var raw1=tds[1]?(tds[1].innerText||'').replace(/\s+/g,' ').trim():'';
+        var titleTxt=raw0.slice(0,48)||'Record Details';
+        var subTxt=raw1.slice(0,58)||'Tap to view full details';
+        var hdr=document.createElement('button');
+        hdr.type='button';
+        hdr.className='bioas-acc-hdr';
+        hdr.setAttribute('aria-expanded','false');
+        hdr.innerHTML='<div class="bioas-acc-main"><span class="bioas-acc-title"></span><span class="bioas-acc-sub"></span></div><span class="bioas-acc-chev"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></span>';
+        hdr.querySelector('.bioas-acc-title').textContent=titleTxt;
+        hdr.querySelector('.bioas-acc-sub').textContent=subTxt;
+        hdr.addEventListener('click',function(){
+          var wasOpen=tr.classList.contains('is-open');
+          tbl.querySelectorAll('tbody tr.bioas-acc-item.is-open').forEach(function(other){
+            other.classList.remove('is-open');
+            var ob=other.querySelector('.bioas-acc-hdr');
+            if(ob)ob.setAttribute('aria-expanded','false');
+          });
+          if(!wasOpen){
+            tr.classList.add('is-open');
+            hdr.setAttribute('aria-expanded','true');
+            setTimeout(function(){tr.scrollIntoView({behavior:'smooth',block:'nearest'});},60);
+          }
+        });
+        tr.insertBefore(hdr,tr.firstChild);
+      });
+      tbl.dataset.accBuilt='1';
+    });
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',buildMobileRecordAccordions);
+  else setTimeout(buildMobileRecordAccordions,50);
+})();
+</script>
+
 </body></html><div id="bioasPwaModal" onclick="if(event.target===this)this.style.display='none'" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,.72);z-index:10090;align-items:center;justify-content:center;padding:16px"><div style="background:#fff;border-radius:18px;max-width:460px;width:100%;padding:20px;box-shadow:0 20px 50px rgba(0,0,0,.35);text-align:center;position:relative"><button type="button" onclick="document.getElementById('bioasPwaModal').style.display='none'" style="position:absolute;top:12px;right:12px;border:0;background:#f1f5f9;border-radius:50%;width:30px;height:30px;font-weight:900;cursor:pointer">&times;</button><h3 style="margin:0 0 4px;color:#1e3a8a;font-size:1.05rem">&#128241; Install BIOAS Official Phone App</h3><p style="margin:0 0 12px;font-size:.78rem;color:#475569">Scan this QR code from Desktop/Kiosk with your phone camera, or tap Install below:</p><img src="/pwa-install-qr.png" alt="Install BIOAS QR" style="width:180px;height:180px;border:2px solid #cbd5e1;border-radius:12px;padding:6px;background:#fff"><div style="margin:12px 0"><button type="button" id="bioasNativeInstallBtn" onclick="triggerBioasNativeInstall()" style="display:none;width:100%;background:#0f766e;color:#fff;border:0;border-radius:10px;padding:11px;font-size:.88rem;font-weight:900;cursor:pointer">&#11015; Install App Directly Now</button></div><div style="text-align:left;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:10px 12px;font-size:.75rem;color:#334155;line-height:1.55"><div><strong>Android OS / HarmonyOS:</strong> Tap <em>Install App Directly Now</em> above (or browser menu <b>&vellip;</b> &rarr; <b>Install App / Add to Home Screen</b>).</div><div style="margin-top:6px"><strong>iOS Devices:</strong> Tap the <b>Share (&uarr;)</b> button at the bottom &rarr; <b>Add to Home Screen</b>.</div></div></div></div><script>var _bioasDeferredPrompt=null;if('serviceWorker' in navigator){navigator.serviceWorker.register('/service-worker.js').catch(function(){});}window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();_bioasDeferredPrompt=e;var b=document.getElementById('bioasNativeInstallBtn');if(b)b.style.display='block';});function openBioasPwaModal(){var m=document.getElementById('bioasPwaModal');if(m)window._bioasQmmTs=Date.now();m.style.setProperty('display','flex','important');}function triggerBioasNativeInstall(){if(_bioasDeferredPrompt){_bioasDeferredPrompt.prompt();_bioasDeferredPrompt.userChoice.finally(function(){_bioasDeferredPrompt=null;});}}if(location.search.indexOf('install_app=1')!==-1){window.addEventListener('load',function(){setTimeout(openBioasPwaModal,350);});}</script>
 <div id="citWithdrawModal" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,.72);z-index:2147483647;align-items:center;justify-content:center;padding:16px;">
   <div style="background:#fff;border-radius:14px;max-width:490px;width:100%;box-shadow:0 24px 60px rgba(15,23,42,.35);border-top:5px solid #be123c;overflow:hidden;">
