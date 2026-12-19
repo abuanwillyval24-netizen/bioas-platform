@@ -1,7 +1,6 @@
-<div id="bioasTopHotzone" class="no-print" aria-hidden="true" style="position:fixed;top:0;left:0;right:0;height:68px;z-index:2147483599;background:transparent;"></div>
 <div id="bioasInspectStickyNav" class="no-print" style="position:fixed;top:12px;left:12px;right:12px;z-index:2147483600;display:flex;align-items:center;justify-content:space-between;pointer-events:none;transition:opacity .24s ease,transform .24s ease;">
-  <button type="button" onclick="window._goBackToCitizenPortal()" style="pointer-events:auto;background:rgba(15,23,42,.62);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);color:#fff;border:1px solid rgba(255,255,255,.24);border-radius:999px;padding:8px 15px;font-size:.78rem;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;gap:6px;box-shadow:0 8px 22px rgba(15,23,42,.28);">&larr; Back</button>
-  <button type="button" onclick="window._confirm201Print()" style="pointer-events:auto;background:rgba(15,23,42,.62);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);color:#fff;border:1px solid rgba(255,255,255,.24);border-radius:999px;padding:8px 15px;font-size:.78rem;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;gap:6px;box-shadow:0 8px 22px rgba(15,23,42,.28);">&#128424; Print / PDF</button>
+  <button type="button" onclick="window._goBackToCitizenPortal()" style="pointer-events:auto;background:rgba(15,23,42,.66);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);color:#fff;border:1px solid rgba(255,255,255,.26);border-radius:999px;padding:8px 15px;font-size:.78rem;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;gap:6px;box-shadow:0 8px 22px rgba(15,23,42,.28);">&larr; Back</button>
+  <button type="button" onclick="window._confirm201Print()" style="pointer-events:auto;background:rgba(15,23,42,.66);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);color:#fff;border:1px solid rgba(255,255,255,.26);border-radius:999px;padding:8px 15px;font-size:.78rem;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;gap:6px;box-shadow:0 8px 22px rgba(15,23,42,.28);">&#128424; Print / PDF</button>
 </div>
 <style>
 #bioasInspectStickyNav.bioas-hud-hidden { opacity: 0 !important; transform: translateY(-10px) !important; pointer-events: none !important; }
@@ -10,17 +9,19 @@
 </style>
 <script>
 (function(){
-  var hud=document.getElementById('bioasInspectStickyNav'),zone=document.getElementById('bioasTopHotzone'),introT=null,lastTap=0;
+  var hud=document.getElementById('bioasInspectStickyNav'),introT=null,lastTap=0;
   if(!hud)return;
   function showHud(){clearTimeout(introT);hud.classList.remove('bioas-hud-hidden');}
   function hideHud(){clearTimeout(introT);hud.classList.add('bioas-hud-hidden');}
   introT=setTimeout(hideHud,2400);
-  if(zone){
-    zone.addEventListener('pointerdown',function(e){e.stopPropagation();showHud();},{passive:true});
-  }
   document.addEventListener('pointerdown',function(e){
-    if(e.target&&(e.target.closest('#bioasInspectStickyNav')||e.target.closest('#bioasTopHotzone')||e.target.closest('#b201PrintConfirmOv')||e.target.closest('#photoZoomModal')))return;
+    if(e.target&&(e.target.closest('#bioasInspectStickyNav')||e.target.closest('a')||e.target.closest('button')||e.target.closest('img')||e.target.closest('#b201PrintConfirmOv')||e.target.closest('#photoZoomModal')||e.target.closest('#bioas201DocReader')))return;
     var now=Date.now();
+    if(e.clientY<=76){
+      if(hud.classList.contains('bioas-hud-hidden'))showHud();
+      else hideHud();
+      return;
+    }
     if(now-lastTap<300){showHud();lastTap=0;return;}
     lastTap=now;
     hideHud();
