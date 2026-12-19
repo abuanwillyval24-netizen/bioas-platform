@@ -87,7 +87,7 @@
             var dpr=Math.min(window.devicePixelRatio||1,2);
             var vp=page.getViewport({scale:fitScale*dpr});
             var wrap=document.createElement('div');
-            wrap.style.cssText='background:#fff;border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,.35);overflow:hidden;position:relative;max-width:none;';
+            wrap.style.cssText='flex:0 0 auto;width:'+(vp.width/dpr)+'px;min-height:'+(vp.height/dpr)+'px;background:#fff;border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,.35);overflow:hidden;position:relative;';
             var badge=document.createElement('div');
             badge.textContent='Page '+pageNum+' of '+total;
             badge.style.cssText='background:#0f172a;color:#fff;font-size:.68rem;font-weight:800;padding:4px 10px;';
@@ -95,7 +95,7 @@
             canvas.width=vp.width;canvas.height=vp.height;
             canvas.style.width=(vp.width/dpr)+'px';canvas.style.height=(vp.height/dpr)+'px';canvas.style.display='block';
             wrap.appendChild(badge);wrap.appendChild(canvas);body.appendChild(wrap);
-            return page.render({canvasContext:canvas.getContext('2d'),viewport:vp}).promise;
+            return page.render({canvasContext:canvas.getContext('2d'),viewport:vp}).promise.then(function(){if(pageNum===1)window._hide201Loader();});
           });
         });
       })(p);
