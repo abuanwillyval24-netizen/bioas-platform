@@ -2644,6 +2644,20 @@ function sc(a,b){document.getElementById('p').value=a;document.getElementById('s
     }, request))
 
 
+def _enrich_staff(b):
+    if not b: return []
+    from .models import WalkInIncidentTicket
+    ELECTED = {"CAPTAIN","COUNCILOR","SK_CHAIRMAN","SK_COUNCILOR"}
+    open_map = {}
+    for t in WalkInIncidentTicket.objects.filter(barangay=b, status="OPEN", linked_citizen_qr__startswith="STAFF:"):
+        parts = t.linked_citizen_qr.split(":")
+        if len(parts) >= 2 and parts[1].isdigit(): open_map[int(parts[1])] = t.icn_code
+    out = list(BarangayStaffProfile.objects.filter(barangay=b).order_by("role","full_name"))
+    for s_obj in out:
+        s_obj.is_elected = s_obj.role in ELECTED
+        s_obj.active_investigation_icn = open_map.get(s_obj.id, "")
+    return out
+
 def public_anonymous_report(request):
     import secrets
     from .models import BarangayTenant, AnonymousCommunityReport, ServiceEventQRFeedback
@@ -2683,19 +2697,6 @@ def public_anonymous_report(request):
                 ServiceEventQRFeedback.objects.create(barangay=target_brgy, event_or_service=ev, rating=rat, comment=cm)
                 fb_notice = "Thank you! Your anonymous service/event rating has been recorded."
 
-def _enrich_staff(b):
-        if not b: return []
-        from .models import WalkInIncidentTicket
-        ELECTED = {"CAPTAIN", "COUNCILOR", "SK_CHAIRMAN", "SK_COUNCILOR"}
-        open_map = {}
-        for t in WalkInIncidentTicket.objects.filter(barangay=b, status="OPEN", linked_citizen_qr__startswith="STAFF:"):
-            parts = t.linked_citizen_qr.split(":")
-            if len(parts) >= 2 and parts[1].isdigit(): open_map[int(parts[1])] = t.icn_code
-        out = list(BarangayStaffProfile.objects.filter(barangay=b).order_by("role", "full_name"))
-        for s_obj in out:
-            s_obj.is_elected = s_obj.role in ELECTED
-            s_obj.active_investigation_icn = open_map.get(s_obj.id, "")
-        return out
     return render(request, "governance/anonymous_report.html", {
         "barangays": barangays, "active_brgy": active_brgy, "event_label": event_label,
         "created_code": created_code, "lookup_rep": lookup_rep, "fb_notice": fb_notice, "error": error,
