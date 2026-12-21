@@ -895,6 +895,15 @@ def command_dashboard(request):
                     tkt.resolution_note = request.POST.get("resolution_note", "Resolved & Archived by Officer").strip()[:240]
                     tkt.save(update_fields=["status", "closed_at", "resolution_note"])
                     action_notice = f"Incident {tkt.icn_code} closed and archived."
+        elif act == "SET_STAFF_PASSWORD" and active_barangay and (request.user.is_superuser or (staff_profile and staff_profile.role == "CAPTAIN")):
+            sp = BarangayStaffProfile.objects.filter(barangay=active_barangay, id=request.POST.get("staff_id")).first()
+            npw = (request.POST.get("new_password") or "").strip()
+            if sp and len(npw) >= 8:
+                sp.user.set_password(npw); sp.user.is_active = True; sp.user.save()
+                cache.clear()
+                action_notice = f"Password updated & login lockout cleared for {sp.full_name} (username: {sp.user.username})."
+            else:
+                action_notice = "Action Blocked: Password must be at least 8 characters."
         elif act == "TOGGLE_STAFF_ACTIVE" and active_barangay and (request.user.is_superuser or (staff_profile and staff_profile.role == "CAPTAIN")):
             sp = BarangayStaffProfile.objects.filter(barangay=active_barangay, id=request.POST.get("staff_id")).first()
             if sp:
