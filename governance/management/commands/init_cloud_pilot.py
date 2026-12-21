@@ -89,3 +89,18 @@ class Command(BaseCommand):
                 u.set_password("BioasLagare2026!")
                 u.save()
                 BarangayStaffProfile.objects.create(user=u, barangay=brgy, full_name=fname, role=role, seat_code=seat, allowed_modules=mods, is_term_active=True, approval_status="ACTIVE")
+
+
+        prov = Province.objects.filter(code="PROV-NE").first() or Province.objects.first()
+        city = CityMunicipality.objects.filter(code="LGU-CAB").first() or CityMunicipality.objects.first()
+        for uname, fname, role, jlvl, dscope, acity, aprov in [
+            ("mayor.cab", "Hon. Myca Elizabeth R. Vergara", "MAYOR_LGU", "LGU_CITY", "NONE", city, prov),
+            ("gov.ne", "Hon. Aurelio M. Umali", "GOVERNOR_PROVINCE", "PROVINCE", "NONE", None, prov),
+            ("dilg.clgoo", "Dir. Jose Maria L. Santos (CLGOO Cabanatuan)", "DILG_OFFICER", "DILG", "CITY_MUNI", city, prov),
+            ("dilg.prov", "Dir. Elena C. Mendoza (DILG Nueva Ecija)", "DILG_OFFICER", "DILG", "PROVINCE", None, prov),
+        ]:
+            u, _ = User.objects.get_or_create(username=uname, defaults={"email": uname+"@dilg-lgu.gov.ph"})
+            u.set_password("BioasLagare2026!")
+            u.save()
+            if not BarangayStaffProfile.objects.filter(user=u).exists():
+                BarangayStaffProfile.objects.create(user=u, barangay=None, jurisdiction_level=jlvl, dilg_scope=dscope, assigned_city=acity, assigned_province=aprov, full_name=fname, role=role, is_term_active=True, approval_status="ACTIVE")
