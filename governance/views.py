@@ -896,13 +896,60 @@ def command_dashboard(request):
                     tkt.save(update_fields=["status", "closed_at", "resolution_note"])
                     action_notice = f"Incident {tkt.icn_code} closed and archived."
         elif act == "TOGGLE_STAFF_ACTIVE" and active_barangay and (request.user.is_superuser or (staff_profile and staff_profile.role == "CAPTAIN")):
+            from .models import WalkInIncidentTicket
+            from blotter.models import generate_yearly_icn
+            ELECTED_ROLES = {"CAPTAIN", "COUNCILOR", "SK_CHAIRMAN", "SK_COUNCILOR"}
             sp = BarangayStaffProfile.objects.filter(barangay=active_barangay, id=request.POST.get("staff_id")).first()
             if sp:
-                make_active = request.POST.get("target_status") == "ACTIVE"
-                sp.approval_status = "ACTIVE" if make_active else "SUSPENDED"
-                sp.is_term_active = make_active
+                tstat = request.POST.get("target_status")
+                if tstat == "ACTIVE":
+                    sp.approval_status = "ACTIVE"; sp.is_term_active = True
+                    sp.save(update_fields=["approval_status", "is_term_active"])
+                    action_notice = f"Official {sp.full_name} ({sp.get_role_display()}) is now ACTIVATED."
+                elif tstat in ("ICN_INVESTIGATE", "SUSPENDED"):
+                    if sp.role in ELECTED_ROLES:
+                        action_error = "Jurisdiction Rule (RA 7160): Elected Barangay officials can only be suspended under Tier 4: DILG Oversight."
+                    else:
+                        existing_icn = (request.POST.get("existing_icn_code") or "").strip().upper()
+                        case_notes = (request.POST.get("icn_order_ref") or "").strip()
+                        if not existing_icn and not case_notes:
+                            action_error = "Action Blocked: Link an existing ICN or enter administrative case documentation."
+                        else:
+                            cat = "STAFF_ADMIN_SUSPENSION" if tstat == "SUSPENDED" else "STAFF_ADMIN_INVESTIGATION"
+                            if existing_icn:
+                                tkt = WalkInIncidentTicket.objects.filter(barangay=active_barangay, icn_code=existing_icn).first()
+                                if tkt:
+                                    tkt.linked_citizen_qr = f"STAFF:{sp.id}:{sp.official_code}"
+                                    tkt.category = cat
+                                    if case_notes: tkt.description = (tkt.description + " | " + case_notes)[:1000]
+                                    tkt.save(update_fields=["linked_citizen_qr", "category", "description"])
+                                    icode = tkt.icn_code
+                                else:
+                                    icode = generate_yearly_icn(active_barangay)
+                                    WalkInIncidentTicket.objects.create(barangay=active_barangay, icn_code=icode, category=cat, description=f"[{sp.get_role_display()} {sp.full_name}] Ref {existing_icn}: {case_notes}", linked_citizen_qr=f"STAFF:{sp.id}:{sp.official_code}", created_by_name=actor_name, created_by_role=actor_role)
+                            else:
+                                icode = generate_yearly_icn(active_barangay)
+                                WalkInIncidentTicket.objects.create(barangay=active_barangay, icn_code=icode, category=cat, description=f"[{sp.get_role_display()} {sp.full_name}] {case_notes}", linked_citizen_qr=f"STAFF:{sp.id}:{sp.official_code}", created_by_name=actor_name, created_by_role=actor_role)
+                            if tstat == "SUSPENDED":
+                                sp.approval_status = "SUSPENDED"; sp.is_term_active = False
+                                sp.save(update_fields=["approval_status", "is_term_active"])
+                                action_notice = f"Official {sp.full_name} SUSPENDED under ICN {icode}."
+                            else:
+                                action_notice = f"Official {sp.full_name} tagged UNDER INVESTIGATION via ICN {icode} (active during investigation rollover)."
+        elif act == "DILG_ELECTED_DISCIPLINARY" and (j_level == "DILG" or request.user.is_superuser):
+            from .models import WalkInIncidentTicket
+            from blotter.models import generate_yearly_icn
+            sp = BarangayStaffProfile.objects.filter(id=request.POST.get("staff_id")).first()
+            order_ref = (request.POST.get("dilg_order_ref") or "").strip()
+            d_act = request.POST.get("dilg_action")
+            if sp and order_ref:
+                icode = generate_yearly_icn(sp.barangay)
+                is_susp = (d_act == "SUSPEND")
+                WalkInIncidentTicket.objects.create(barangay=sp.barangay, icn_code=icode, category="DILG_ELECTED_SUSPENSION", description=f"[DILG Tier 4 Order: {order_ref}] {d_act} - {sp.get_role_display()} {sp.full_name}", linked_citizen_qr=f"STAFF:{sp.id}:{sp.official_code}", created_by_name=actor_name, created_by_role="DILG Oversight")
+                sp.approval_status = "SUSPENDED" if is_susp else "ACTIVE"
+                sp.is_term_active = not is_susp
                 sp.save(update_fields=["approval_status", "is_term_active"])
-                action_notice = f"Official {sp.full_name} ({sp.get_role_display()}) is now {sp.approval_status}."
+                action_notice = f"DILG Order ({order_ref}) applied to {sp.full_name}: {sp.approval_status} (ICN {icode})."
         elif act == "ASSIGN_STAFF_MODULES" and active_barangay and (request.user.is_superuser or (staff_profile and staff_profile.role == "CAPTAIN")):
             sp = BarangayStaffProfile.objects.filter(barangay=active_barangay, id=request.POST.get("staff_id")).first()
             if sp:
@@ -2213,7 +2260,7 @@ def command_dashboard(request):
     template = engines["django"].from_string(html_path.read_text(encoding="utf-8"))
     return HttpResponse(template.render({
         "tier": tier, "module": module, "j_level": j_level, "d_scope": d_scope, "all_provinces": all_provinces, "visible_hierarchical_announcements": visible_hierarchical_announcements, "is_supervisory_readonly": is_supervisory_readonly, "inter_tier_requests": list(InterTierDataRequest.objects.select_related("target_barangay").filter(target_barangay__in=barangays)[:30]), "province": province, "city": city, "barangays": barangays, "active_barangay": active_barangay,
-        "theme": theme, "citizens": citizens, "all_repo_docs": all_repo_docs, "unified_citizen_vaults": unified_citizen_vaults, "pending_photo_citizens": pending_photo_citizens, "households": households, "citizen_reports": citizen_reports, "barangay_staff_list": (list(BarangayStaffProfile.objects.filter(barangay=active_barangay).order_by("role", "full_name")) if active_barangay else []), "all_module_choices": BarangayStaffProfile.ALL_MODULE_CHOICES, "barangay_staff_list": (list(BarangayStaffProfile.objects.filter(barangay=active_barangay).order_by("role", "full_name")) if active_barangay else []), "all_module_choices": BarangayStaffProfile.ALL_MODULE_CHOICES, "councilor_staff_list": councilor_staff_list, "it_last_report": request.session.pop("bioas_it_report", None), "official_workstations": [{ "id": d.id, "account_key": d.account_key, "device_label": d.device_label, "ip_prefix": d.ip_prefix, "is_approved": d.is_approved_workstation, "verified_at": d.verified_at, "staff_name": (BarangayStaffProfile.objects.filter(user_id=int(d.account_key.split(":")[1])).values_list("full_name", flat=True).first() or d.account_key) } for d in __import__("governance.models", fromlist=["TrustedLoginDevice"]).TrustedLoginDevice.objects.filter(account_key__startswith="OFF:").order_by("is_approved_workstation", "-verified_at")[:40]], "trusted_device_count": __import__("governance.models", fromlist=["TrustedLoginDevice"]).TrustedLoginDevice.objects.count(), "citizen_service_tickets": list(__import__("governance.models", fromlist=["CitizenServiceTicket"]).CitizenServiceTicket.objects.select_related("citizen").filter(barangay=active_barangay)[:60]) if active_barangay else [], "id_card_open_count": (__import__("governance.models", fromlist=["CitizenServiceTicket"]).CitizenServiceTicket.objects.filter(barangay=active_barangay, service_group="REGISTRY_ACCOUNT", ticket_type="Official Barangay ID Card Request").exclude(status__in=["RESOLVED", "CLOSED"]).count() if active_barangay else 0), "registry_open_count": (__import__("governance.models", fromlist=["CitizenServiceTicket"]).CitizenServiceTicket.objects.filter(barangay=active_barangay, service_group="REGISTRY_ACCOUNT").exclude(ticket_type="Official Barangay ID Card Request").exclude(status__in=["RESOLVED", "CLOSED"]).count() if active_barangay else 0), 
+        "theme": theme, "citizens": citizens, "all_repo_docs": all_repo_docs, "unified_citizen_vaults": unified_citizen_vaults, "pending_photo_citizens": pending_photo_citizens, "households": households, "citizen_reports": citizen_reports, "barangay_staff_list": _enrich_staff(active_barangay), "elected_barangay_officials": list(BarangayStaffProfile.objects.filter(role__in=["CAPTAIN", "COUNCILOR", "SK_CHAIRMAN", "SK_COUNCILOR"]).select_related("barangay", "barangay__city_municipality").order_by("barangay__name", "role")), "all_module_choices": BarangayStaffProfile.ALL_MODULE_CHOICES, "barangay_staff_list": _enrich_staff(active_barangay), "elected_barangay_officials": list(BarangayStaffProfile.objects.filter(role__in=["CAPTAIN", "COUNCILOR", "SK_CHAIRMAN", "SK_COUNCILOR"]).select_related("barangay", "barangay__city_municipality").order_by("barangay__name", "role")), "all_module_choices": BarangayStaffProfile.ALL_MODULE_CHOICES, "councilor_staff_list": councilor_staff_list, "it_last_report": request.session.pop("bioas_it_report", None), "official_workstations": [{ "id": d.id, "account_key": d.account_key, "device_label": d.device_label, "ip_prefix": d.ip_prefix, "is_approved": d.is_approved_workstation, "verified_at": d.verified_at, "staff_name": (BarangayStaffProfile.objects.filter(user_id=int(d.account_key.split(":")[1])).values_list("full_name", flat=True).first() or d.account_key) } for d in __import__("governance.models", fromlist=["TrustedLoginDevice"]).TrustedLoginDevice.objects.filter(account_key__startswith="OFF:").order_by("is_approved_workstation", "-verified_at")[:40]], "trusted_device_count": __import__("governance.models", fromlist=["TrustedLoginDevice"]).TrustedLoginDevice.objects.count(), "citizen_service_tickets": list(__import__("governance.models", fromlist=["CitizenServiceTicket"]).CitizenServiceTicket.objects.select_related("citizen").filter(barangay=active_barangay)[:60]) if active_barangay else [], "id_card_open_count": (__import__("governance.models", fromlist=["CitizenServiceTicket"]).CitizenServiceTicket.objects.filter(barangay=active_barangay, service_group="REGISTRY_ACCOUNT", ticket_type="Official Barangay ID Card Request").exclude(status__in=["RESOLVED", "CLOSED"]).count() if active_barangay else 0), "registry_open_count": (__import__("governance.models", fromlist=["CitizenServiceTicket"]).CitizenServiceTicket.objects.filter(barangay=active_barangay, service_group="REGISTRY_ACCOUNT").exclude(ticket_type="Official Barangay ID Card Request").exclude(status__in=["RESOLVED", "CLOSED"]).count() if active_barangay else 0), 
         "certificates": certificates, "actor_name": actor_name, "actor_role": actor_role, "desk_counts": {"sec_review": sum(1 for c in certificates if c.status == "PENDING_REVIEW"), "treas_or": sum(1 for c in certificates if c.status == "PENDING_OR"), "counc_end": sum(1 for c in certificates if c.status == "PENDING_COUNCILOR"), "capt_sign": sum(1 for c in certificates if c.status == "PENDING_CAPTAIN"), "ready_print": sum(1 for c in certificates if c.status == "READY_TO_PRINT"), "pending_201": sum(1 for cz in citizens if cz.status == "PENDING_APPROVAL"), "active_blotter": sum(1 for b in blotter_cases if b.blocks_clearance)}, "active_triage_certs": [c for c in certificates if c.status in ("PENDING_REVIEW", "PENDING_OR", "PENDING_COUNCILOR", "PENDING_CAPTAIN", "READY_TO_PRINT")], "hold_dispute_certs": [c for c in certificates if c.status in ("REJECTED_HOLD", "RETURNED_FOR_CORRECTION") or c.dispute_status == "DISPUTE_OPEN" or bool(c.hold_or_delay_reason)], "released_certs": [c for c in certificates if c.status in ("ISSUED_PRINTED", "RELEASED")], "cert_type_choices": __import__("documents.models", fromlist=["CertificateRequest"]).CertificateRequest.CERT_TYPES, "pending_or_certs": pending_or_certs, "blotter_cases": [b for b in blotter_cases if not b.is_vawc_confidential],
         "committee_entries": list(__import__("governance.models", fromlist=["CommitteeModuleEntry"]).CommitteeModuleEntry.objects.filter(barangay=active_barangay, module_code__in=visible_modules)[:60]) if active_barangay else [],
         "used_blotter_icns": (lambda _b: (__import__("governance.models", fromlist=["WalkInIncidentTicket"]).WalkInIncidentTicket and (
@@ -2636,6 +2683,19 @@ def public_anonymous_report(request):
                 ServiceEventQRFeedback.objects.create(barangay=target_brgy, event_or_service=ev, rating=rat, comment=cm)
                 fb_notice = "Thank you! Your anonymous service/event rating has been recorded."
 
+def _enrich_staff(b):
+        if not b: return []
+        from .models import WalkInIncidentTicket
+        ELECTED = {"CAPTAIN", "COUNCILOR", "SK_CHAIRMAN", "SK_COUNCILOR"}
+        open_map = {}
+        for t in WalkInIncidentTicket.objects.filter(barangay=b, status="OPEN", linked_citizen_qr__startswith="STAFF:"):
+            parts = t.linked_citizen_qr.split(":")
+            if len(parts) >= 2 and parts[1].isdigit(): open_map[int(parts[1])] = t.icn_code
+        out = list(BarangayStaffProfile.objects.filter(barangay=b).order_by("role", "full_name"))
+        for s_obj in out:
+            s_obj.is_elected = s_obj.role in ELECTED
+            s_obj.active_investigation_icn = open_map.get(s_obj.id, "")
+        return out
     return render(request, "governance/anonymous_report.html", {
         "barangays": barangays, "active_brgy": active_brgy, "event_label": event_label,
         "created_code": created_code, "lookup_rep": lookup_rep, "fb_notice": fb_notice, "error": error,
