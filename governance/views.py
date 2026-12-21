@@ -900,14 +900,14 @@ def command_dashboard(request):
             if sp:
                 picked = request.POST.getlist("assigned_modules")
                 sp.allowed_modules = picked if picked else ["OVERVIEW"]
-                sp.save(update_fields=["allowed_modules"])
+                sp.approval_status="ACTIVE"; sp.is_term_active=True; sp.save(update_fields=["allowed_modules","approval_status","is_term_active"])
                 action_notice = f"Updated module access for {sp.full_name} ({sp.get_role_display()})."
         elif act == "ASSIGN_STAFF_MODULES" and active_barangay and (request.user.is_superuser or (staff_profile and staff_profile.role == "CAPTAIN")):
             sp = BarangayStaffProfile.objects.filter(barangay=active_barangay, id=request.POST.get("staff_id")).first()
             if sp:
                 picked = request.POST.getlist("assigned_modules")
                 sp.allowed_modules = picked if picked else ["OVERVIEW"]
-                sp.save(update_fields=["allowed_modules"])
+                sp.approval_status="ACTIVE"; sp.is_term_active=True; sp.save(update_fields=["allowed_modules","approval_status","is_term_active"])
                 action_notice = f"Updated module access for {sp.full_name} ({sp.get_role_display()})."
         elif act == "ISSUE_WALKIN_CERT" and active_barangay:
             _wicn = request.POST.get("walkin_icn", "").strip()
