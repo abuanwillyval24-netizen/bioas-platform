@@ -70,3 +70,15 @@ class Command(BaseCommand):
             for _code, _title, _body in _cert_tpls:
                 OfficialFormTemplate.objects.get_or_create(barangay=_b, category="CERTIFICATE_TEMPLATE", form_code=_code, defaults={"title": _title, "description": "Configurable official print template for " + _title, "body_template": _body, "updated_by": "System Seeder"})
 
+
+        from governance.models import BarangayStaffProfile
+        if not BarangayStaffProfile.objects.filter(barangay=brgy).exists():
+            for uname, fname, role, seat, mods in [
+                ("capt.lagare", "Hon. Juanito S. Reyes", "CAPTAIN", "PB-01", ""),
+                ("sec.lagare", "Lourdes M. Villanueva", "SECRETARY", "SEC-01", "CITIZENS,CITIZENS_INTAKE,LEDGER_201,HOUSEHOLDS,SHARED_GALLERY,DOCS_REPO,CITIZEN_REPORTS,CERTIFICATES,BLOTTER,LEGISLATION,TURNOVER,POLICY,TEMPLATES"),
+                ("treas.lagare", "Marco A. Bautista", "TREASURER", "TRS-01", "TREASURY,WELFARE,FLEET,AUDIT,POLICY,TEMPLATES"),
+            ]:
+                u, _ = User.objects.get_or_create(username=uname, defaults={"email": uname+"@lagare.gov.ph"})
+                u.set_password("BioasLagare2026!")
+                u.save()
+                BarangayStaffProfile.objects.create(user=u, barangay=brgy, full_name=fname, role=role, seat_code=seat, allowed_modules=mods, is_term_active=True)
