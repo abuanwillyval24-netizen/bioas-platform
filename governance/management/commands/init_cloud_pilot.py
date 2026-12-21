@@ -34,7 +34,7 @@ class Command(BaseCommand):
         if not brgy:
             prov, _ = Province.objects.get_or_create(code="PROV-NE", defaults={"name": "Nueva Ecija"})
             city, _ = CityMunicipality.objects.get_or_create(code="LGU-CAB", defaults={"province": prov, "name": "Cabanatuan City"})
-            brgy = BarangayTenant.objects.create(tenant_code="BRGY-LAGARE", city_municipality=city, name="Barangay Lagare")
+            brgy = BarangayTenant.objects.create(tenant_code="BRGY-CAB-LAGARE", city_municipality=city, name="Barangay Lagare")
 
         if not CitizenProfile.objects.filter(barangay=brgy).exists():
             hh1 = safe_create(Household, {"barangay": brgy, "household_code": "HH-LAG-001", "household_head_name": "Juanito S. Reyes", "monthly_income_bracket": "PHP 15,000 - 25,000"})
@@ -72,6 +72,13 @@ class Command(BaseCommand):
 
 
         from governance.models import BarangayStaffProfile
+        if brgy and brgy.tenant_code != "BRGY-CAB-LAGARE":
+            brgy.tenant_code = "BRGY-CAB-LAGARE"
+            brgy.save(update_fields=["tenant_code"])
+        for _sp in BarangayStaffProfile.objects.filter(barangay=brgy):
+            if not (_sp.official_code or "").startswith("OFF-BRGY-CAB-LAGARE-"):
+                _sp.official_code = ""
+                _sp.save()
         if not BarangayStaffProfile.objects.filter(barangay=brgy).exists():
             for uname, fname, role, seat, mods in [
                 ("capt.lagare", "Hon. Juanito S. Reyes", "CAPTAIN", "PB-01", ""),
