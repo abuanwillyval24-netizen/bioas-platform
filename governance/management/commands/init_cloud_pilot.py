@@ -81,4 +81,4 @@ class Command(BaseCommand):
                 u, _ = User.objects.get_or_create(username=uname, defaults={"email": uname+"@lagare.gov.ph"})
                 u.set_password("BioasLagare2026!")
                 u.save()
-                BarangayStaffProfile.objects.create(user=u, barangay=brgy, full_name=fname, role=role, seat_code=seat, allowed_modules=mods, is_term_active=True)
+                BarangayStaffProfile.objects.create(user=u, barangay=brgy, full_name=fname, role=role, seat_code=seat, allowed_modules=mods, is_term_active=True, approval_status="ACTIVE")
