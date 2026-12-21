@@ -936,6 +936,29 @@ def command_dashboard(request):
                                 action_notice = f"Official {sp.full_name} SUSPENDED under ICN {icode}."
                             else:
                                 action_notice = f"Official {sp.full_name} tagged UNDER INVESTIGATION via ICN {icode} (active during investigation rollover)."
+        elif act == "DILG_CREATE_GEO_UNIT" and ((j_level == "DILG" and d_scope == "NATIONAL") or request.user.is_superuser):
+            gtype = request.POST.get("geo_type")
+            gcode = (request.POST.get("psgc_code") or "").strip().upper()
+            gname = (request.POST.get("geo_name") or "").strip()
+            greg = (request.POST.get("region_name") or "").strip()
+            glegal = (request.POST.get("legal_basis") or "").strip()
+            if not gcode or not gname or not glegal:
+                action_error = "DILG National Registry: PSGC Code, Name, and Republic Act / Ordinance Legal Basis are required."
+            elif gtype == "PROVINCE":
+                pr, cr = Province.objects.get_or_create(name=gname, defaults={"code": gcode[:20], "region": greg or "New Region (RA / Plebiscite)"})
+                if not cr and greg: pr.region = greg; pr.save(update_fields=["region"])
+                action_notice = f"DILG National Registry: Province/HUC {pr.name} ({pr.code}) under {pr.region} recorded (Basis: {glegal})."
+            elif gtype in ("CITY", "MUNICIPALITY"):
+                pr = Province.objects.filter(id=request.POST.get("parent_province_id")).first()
+                if pr:
+                    cm, _ = CityMunicipality.objects.get_or_create(province=pr, name=gname, defaults={"code": gcode[:25], "lgu_type": gtype})
+                    action_notice = f"DILG National Registry: {cm.get_lgu_type_display()} {cm.name} ({cm.code}) under {pr.name} recorded (Basis: {glegal})."
+            elif gtype == "BARANGAY":
+                cm = CityMunicipality.objects.filter(id=request.POST.get("parent_city_id")).first()
+                bcls = request.POST.get("brgy_class", "RURAL")
+                if cm:
+                    bt, _ = BarangayTenant.objects.get_or_create(city_municipality=cm, name=gname, defaults={"tenant_code": f"BRGY-{gcode}"[:30], "barangay_classification": bcls, "provision_status": "PENDING_APPROVAL"})
+                    action_notice = f"DILG National Registry: Barangay {bt.name} ({bt.tenant_code}) under {cm.name} recorded (Basis: {glegal})."
         elif act == "DILG_ELECTED_DISCIPLINARY" and (j_level == "DILG" or request.user.is_superuser):
             from .models import WalkInIncidentTicket
             from blotter.models import generate_yearly_icn

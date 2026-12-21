@@ -30,6 +30,7 @@ button{width:100%;margin-top:16px;padding:11px;background:#1d4ed8;color:#fff;bor
   </form>
   {% else %}
   <form method="post">{% csrf_token %}
+    <label>Sign In As (Supervisory Tier &amp; DILG Scope) *</label><select name="sup_tier_sel" required style="width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #cbd5e1;border-radius:8px;font-size:.88rem;font-weight:700;background:#f8fafc;"><option value="LGU_CITY">Tier 2: City / Municipal LGU (Mayor / LGU Oversight)</option><option value="PROVINCE">Tier 3: Provincial Government (Governor / Provincial Oversight)</option><optgroup label="Tier 4: DILG 4-Scope Supervisory Hierarchy"><option value="DILG:CITY_MUNI">Tier 4 — DILG City / Municipal Field Office (CLGOO / MLGOO)</option><option value="DILG:PROVINCE">Tier 4 — DILG Provincial Office</option><option value="DILG:REGION">Tier 4 — DILG Regional Office (18 Regions)</option><option value="DILG:NATIONAL">Tier 4 — DILG National Central Office (Apex Registry)</option></optgroup></select>
     <label>Supervisory Official Unique Code *</label>
     <input name="ref_code" value="{{ ref_code }}" required placeholder="e.g., OFF-DILG-2026-0001">
     <label>Official Username *</label>

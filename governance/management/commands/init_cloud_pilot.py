@@ -91,8 +91,52 @@ class Command(BaseCommand):
                 BarangayStaffProfile.objects.create(user=u, barangay=brgy, full_name=fname, role=role, seat_code=seat, allowed_modules=mods, is_term_active=True, approval_status="ACTIVE")
 
 
-        prov = Province.objects.filter(code="PROV-NE").first() or Province.objects.first()
-        city = CityMunicipality.objects.filter(code="LGU-CAB").first() or CityMunicipality.objects.first()
+        import json, os
+        jpath = os.path.join(os.path.dirname(__file__), "..", "..", "data", "psgc_3q_2026_hierarchy.json")
+        if os.path.exists(jpath) and Province.objects.count() < 80:
+            reg_m, prov_m = {}, {}
+            for item in json.load(open(jpath, encoding="utf-8")):
+                cd, nm, lv = item["code"], item["name"], item["lvl"]
+                r2, p5, c7 = cd[:2], cd[:5], cd[:7]
+                if lv == "Reg": reg_m[r2] = nm
+                elif lv == "Prov":
+                    rn = reg_m.get(r2, f"Region {r2}")
+                    pr, _ = Province.objects.get_or_create(name=nm, defaults={"code": p5, "region": rn})
+                    if pr.region != rn: pr.region = rn; pr.save(update_fields=["region"])
+                    prov_m[p5] = pr
+                elif lv in ("City", "Mun"):
+                    pr = prov_m.get(p5)
+                    if not pr:
+                        rn = reg_m.get(r2, f"Region {r2}")
+                        pr, _ = Province.objects.get_or_create(name=f"{rn} (Independent / HUC)", defaults={"code": f"{r2}HUC", "region": rn})
+                        prov_m[p5] = pr
+                    lt = "CITY" if lv == "City" else "MUNICIPALITY"
+                    if not CityMunicipality.objects.filter(province=pr, name__iexact=nm).exists() and not CityMunicipality.objects.filter(code=c7).exists():
+                        CityMunicipality.objects.create(province=pr, code=c7, name=nm, lgu_type=lt)
+        import json, os
+        jpath = os.path.join(os.path.dirname(__file__), "..", "..", "data", "psgc_3q_2026_hierarchy.json")
+        if os.path.exists(jpath) and Province.objects.count() < 80:
+            reg_m, prov_m = {}, {}
+            for item in json.load(open(jpath, encoding="utf-8")):
+                cd, nm, lv = item["code"], item["name"], item["lvl"]
+                r2, p5, c7 = cd[:2], cd[:5], cd[:7]
+                if lv == "Reg": reg_m[r2] = nm
+                elif lv == "Prov":
+                    rn = reg_m.get(r2, f"Region {r2}")
+                    pr, _ = Province.objects.get_or_create(name=nm, defaults={"code": p5, "region": rn})
+                    if pr.region != rn: pr.region = rn; pr.save(update_fields=["region"])
+                    prov_m[p5] = pr
+                elif lv in ("City", "Mun"):
+                    pr = prov_m.get(p5)
+                    if not pr:
+                        rn = reg_m.get(r2, f"Region {r2}")
+                        pr, _ = Province.objects.get_or_create(name=f"{rn} (Independent / HUC)", defaults={"code": f"{r2}HUC", "region": rn})
+                        prov_m[p5] = pr
+                    lt = "CITY" if lv == "City" else "MUNICIPALITY"
+                    if not CityMunicipality.objects.filter(province=pr, name__iexact=nm).exists() and not CityMunicipality.objects.filter(code=c7).exists():
+                        CityMunicipality.objects.create(province=pr, code=c7, name=nm, lgu_type=lt)
+        prov = Province.objects.filter(name__icontains="Nueva Ecija").first() or Province.objects.first()
+        city = CityMunicipality.objects.filter(name__icontains="Cabanatuan").first() or CityMunicipality.objects.first()
         for uname, fname, role, jlvl, dscope, acity, aprov in [
             ("mayor.cab", "Hon. Myca Elizabeth R. Vergara", "MAYOR_LGU", "LGU_CITY", "NONE", city, prov),
             ("gov.ne", "Hon. Aurelio M. Umali", "GOVERNOR_PROVINCE", "PROVINCE", "NONE", None, prov),

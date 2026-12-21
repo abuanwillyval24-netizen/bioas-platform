@@ -30,6 +30,7 @@ def supervisory_login(request):
         return redirect("/")
     error, notice, otp_pending, otp_masked_email = "", "", False, ""
     ref_code = (request.POST.get("ref_code") or "").strip().upper()
+    sup_tier_sel = (request.POST.get("sup_tier_sel") or "").strip().upper()
     username_in = (request.POST.get("username") or "").strip()
     raw_tok, dev_tok, ua_str, client_ip, ip_prefix, dev_hash, is_mobile = _dev_ctx(request)
     bf_ip = f"bioas_sup_ip:{client_ip}"
@@ -70,6 +71,12 @@ def supervisory_login(request):
             elif not ref_code or (prof.official_code or "").upper() != ref_code:
                 cache.set(bf_ip, cache.get(bf_ip, 0) + 1, 900)
                 error = "Invalid Supervisory Official Code, Username, or Password."
+            elif sup_tier_sel == "LGU_CITY" and prof.jurisdiction_level != "LGU_CITY":
+                error = "Scope Mismatch: This account is not a Tier 2 City/Municipal LGU official."
+            elif sup_tier_sel == "PROVINCE" and prof.jurisdiction_level != "PROVINCE":
+                error = "Scope Mismatch: This account is not a Tier 3 Provincial Government official."
+            elif sup_tier_sel.startswith("DILG:") and (prof.jurisdiction_level != "DILG" or prof.dilg_scope != sup_tier_sel.split(":")[1]):
+                error = f"Scope Mismatch: Selected DILG scope ({sup_tier_sel.split(chr(58))[1]}) does not match your credential ({prof.get_dilg_scope_display()})."
             elif not prof.is_term_active or prof.approval_status != "ACTIVE":
                 error = "This supervisory seat term has ended or is inactive."
             else:
