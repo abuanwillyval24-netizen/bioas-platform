@@ -895,19 +895,27 @@ def command_dashboard(request):
                     tkt.resolution_note = request.POST.get("resolution_note", "Resolved & Archived by Officer").strip()[:240]
                     tkt.save(update_fields=["status", "closed_at", "resolution_note"])
                     action_notice = f"Incident {tkt.icn_code} closed and archived."
+        elif act == "TOGGLE_STAFF_ACTIVE" and active_barangay and (request.user.is_superuser or (staff_profile and staff_profile.role == "CAPTAIN")):
+            sp = BarangayStaffProfile.objects.filter(barangay=active_barangay, id=request.POST.get("staff_id")).first()
+            if sp:
+                make_active = request.POST.get("target_status") == "ACTIVE"
+                sp.approval_status = "ACTIVE" if make_active else "SUSPENDED"
+                sp.is_term_active = make_active
+                sp.save(update_fields=["approval_status", "is_term_active"])
+                action_notice = f"Official {sp.full_name} ({sp.get_role_display()}) is now {sp.approval_status}."
         elif act == "ASSIGN_STAFF_MODULES" and active_barangay and (request.user.is_superuser or (staff_profile and staff_profile.role == "CAPTAIN")):
             sp = BarangayStaffProfile.objects.filter(barangay=active_barangay, id=request.POST.get("staff_id")).first()
             if sp:
                 picked = request.POST.getlist("assigned_modules")
                 sp.allowed_modules = picked if picked else ["OVERVIEW"]
-                sp.approval_status="ACTIVE"; sp.is_term_active=True; sp.save(update_fields=["allowed_modules","approval_status","is_term_active"])
+                sp.save(update_fields=["allowed_modules"])
                 action_notice = f"Updated module access for {sp.full_name} ({sp.get_role_display()})."
         elif act == "ASSIGN_STAFF_MODULES" and active_barangay and (request.user.is_superuser or (staff_profile and staff_profile.role == "CAPTAIN")):
             sp = BarangayStaffProfile.objects.filter(barangay=active_barangay, id=request.POST.get("staff_id")).first()
             if sp:
                 picked = request.POST.getlist("assigned_modules")
                 sp.allowed_modules = picked if picked else ["OVERVIEW"]
-                sp.approval_status="ACTIVE"; sp.is_term_active=True; sp.save(update_fields=["allowed_modules","approval_status","is_term_active"])
+                sp.save(update_fields=["allowed_modules"])
                 action_notice = f"Updated module access for {sp.full_name} ({sp.get_role_display()})."
         elif act == "ISSUE_WALKIN_CERT" and active_barangay:
             _wicn = request.POST.get("walkin_icn", "").strip()
