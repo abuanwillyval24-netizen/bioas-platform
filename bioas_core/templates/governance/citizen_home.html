@@ -2095,7 +2095,7 @@ document.addEventListener('DOMContentLoaded',function(){
 
       <div style="margin-bottom:10px;">
         <label id="vFrontLabel" style="display:block;font-size:.8rem;font-weight:700;margin-bottom:4px;">🪪 Front of ID (Take Photo or Select File)</label>
-        <div id="vFrontBoxWrap" style="display:flex;align-items:center;gap:6px;width:100%;padding:4px 8px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;"><input type="file" id="vFrontInput" accept="image/*" onchange="previewAndProcessVaultImage(this);if(window.autoScanId){window.autoScanId(this);}" style="flex:1;min-width:0;border:0;padding:4px 0;font-size:15px;background:transparent;"></div>
+        <style>#vFrontBoxWrap{display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;align-items:center!important;gap:8px!important;width:100%!important;padding:6px 10px!important;border:1px solid #cbd5e1!important;border-radius:8px!important;background:#fff!important}#vFrontBoxWrap input[type="file"]{width:100%!important;min-width:0!important;border:0!important;padding:0!important;margin:0!important;font-size:15px!important;background:transparent!important}#vFrontBoxWrap button{margin:0!important;flex-shrink:0!important}</style><div id="vFrontBoxWrap"><input type="file" id="vFrontInput" accept="image/*" onchange="previewAndProcessVaultImage(this);if(window.autoScanId){window.autoScanId(this);}"></div>
       </div>
 
       <div id="vScannerControls" style="display:none;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px;padding:10px;margin-bottom:10px;">
@@ -2164,13 +2164,13 @@ function openVaultCropper(cat, label, aspect){
   document.getElementById('vaultModalTitle').textContent = '📸 ' + label;
   var inp = document.getElementById('vFrontInput');
   
-  var _vfl = document.getElementById('vFrontLabel'); if(_vfl) _vfl.textContent = (cat === 'VALID_ID') ? '?? Front of ID (Take Photo or Select File)' : '?? Select or Take Photo';
+  var _vfl = document.getElementById('vFrontLabel'); if(_vfl) _vfl.textContent = (cat === 'VALID_ID') ? '\uD83E\uDEAA Front of ID (Take Photo or Select File)' : '\uD83D\uDCF7 Select or Take Photo';
   _vAspect = aspect;
   openVaultModal();
 }
 
 function openSmartDocScanner(){
-  var _vfl = document.getElementById('vFrontLabel'); if(_vfl) _vfl.textContent = '?? Select or Scan Document';
+  var _vfl = document.getElementById('vFrontLabel'); if(_vfl) _vfl.textContent = '\uD83D\uDCC4 Select or Scan Document';
   document.getElementById('vaultUploadForm').reset();
   document.getElementById('vPreviewWrap').style.display='none';
   document.getElementById('vScannerControls').style.display='block';
