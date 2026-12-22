@@ -1885,10 +1885,18 @@ window.showBus=function(ico,title,msg,done,rl){
     var html=await r.text();
     var doc=new DOMParser().parseFromString(html,'text/html');
     var openAccs=Array.prototype.slice.call(document.querySelectorAll('#bioasVaultModal .bv-acc.open')).map(function(el){return el.id;}).filter(Boolean);
-    var curVault=document.getElementById('bioasVaultModal'),newVault=doc.getElementById('bioasVaultModal');
+    var curVault=document.getElementById('tabVault'),newVault=doc.getElementById('tabVault');
     if(curVault&&newVault){
       curVault.innerHTML=newVault.innerHTML;
-      openAccs.forEach(function(aid){var el=document.getElementById(aid);if(el)el.classList.add('open');});
+      var cm=document.getElementById('vaultCropperModal');if(cm)cm.style.display='none';
+      if(typeof hideBus==='function')hideBus();
+      try{
+        if(sessionStorage.getItem('bioas_open_photo_acc')==='1'){
+          sessionStorage.removeItem('bioas_open_photo_acc');
+          var btn=Array.from(curVault.querySelectorAll('button, .bv-acc-hdr')).find(function(el){return el.textContent.indexOf('Citizen Photo Vault')!==-1;});
+          if(btn)btn.click();
+        }
+      }catch(ex){}
       if(window._bindSigPinch)window._bindSigPinch();
     }
     var curDeck=document.getElementById('bioasIdDeckModal'),newDeck=doc.getElementById('bioasIdDeckModal');
@@ -1966,24 +1974,7 @@ document.addEventListener('DOMContentLoaded',function(){
   if(pw){pw.addEventListener('touchstart',function(ev){if(ev.touches&&ev.touches[0])_tx0=ev.touches[0].clientX;},{passive:true});
     pw.addEventListener('touchend',function(ev){if(!ev.changedTouches||!ev.changedTouches[0])return;var dx=ev.changedTouches[0].clientX-_tx0;if(Math.abs(dx)>35){window.switchVaultPreviewSide(window._vSide==='front'?'back':'front');}},{passive:true});}
 });
-window._bioasVaultSubmit=async function(e){
-  e.preventDefault();var fI=document.getElementById('vFrontInput'),bI=document.getElementById('vBackInput');
-  var hasF=(fI&&fI.files&&fI.files[0])||(typeof _vProcessedBlob!=='undefined'&&_vProcessedBlob);
-  var hasB=(bI&&bI.files&&bI.files[0])||(typeof _vBackBlob!=='undefined'&&_vBackBlob);
-  if(!hasF&&!hasB){alert('Please take a photo or select a file first.');return false;}
-  if(window._bioasIdMismatch){window.showBus('\uD83D\uDEAB','Wrong ID Type Detected',window._bioasIdMismatch,true,false);return false;}
-  window.showBus('\u23F3','Saving ID to Digital Vault...','Encrypting your trimmed ID (Front & Back) into your RA 10173 Vault.',false,false);
-  var cE=document.getElementById('vCat'),iE=document.getElementById('vIdType');
-  if(cE&&!cE.value)cE.value=(iE&&iE.value&&iE.value!=='NONE')?'VALID_ID':'OTHER_DOC';
-  var fd=new FormData(document.getElementById('vaultUploadForm'));
-  if(typeof _vProcessedBlob!=='undefined'&&_vProcessedBlob)fd.set('front_file',_vProcessedBlob,'vault_id_front.jpg');
-  else if(fI&&fI.files&&fI.files[0])fd.set('front_file',fI.files[0]);
-  if(typeof _vBackBlob!=='undefined'&&_vBackBlob)fd.set('back_file',_vBackBlob,'vault_id_back.jpg');
-  else if(bI&&bI.files&&bI.files[0])fd.set('back_file',bI.files[0]);
-  try{var r=await fetch('/citizen/vault/upload/',{method:'POST',credentials:'same-origin',body:fd});var j=await r.json();
-    if(j.ok){window.showBus('\u2705','ID Saved to Digital Vault!','Your ID is trimmed to standard card dimensions, verified, and ready in My IDs.',true,true);}
-    else{hideBus();alert(j.error||'Upload failed');}
-  }catch(err){hideBus();alert('Network error while uploading ID.');}return false;};
+
 window.deleteVaultItem=function(itemId){
   var ex=document.getElementById('bioasVaultDelConfirm');if(ex)ex.remove();
   var box=document.createElement('div');box.id='bioasVaultDelConfirm';
