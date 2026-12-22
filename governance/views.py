@@ -2669,7 +2669,7 @@ function sc(a,b){document.getElementById('p').value=a;document.getElementById('s
 
 def _enrich_staff(b):
     if not b: return []
-    from .models import WalkInIncidentTicket
+    from .models import WalkInIncidentTicket, BarangayStaffProfile
     ELECTED = {"CAPTAIN","COUNCILOR","SK_CHAIRMAN","SK_COUNCILOR"}
     open_map = {}
     for t in WalkInIncidentTicket.objects.filter(barangay=b, status="OPEN", linked_citizen_qr__startswith="STAFF:"):
