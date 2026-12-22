@@ -27,3 +27,5 @@ tzdata==2026.6
 whitenoise==6.12.0
 django-anymail[brevo]
 pypdf>=4.0.0
+
+psycopg2-binary

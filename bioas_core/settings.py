@@ -54,7 +54,8 @@ TEMPLATES = [{
 }]
 
 WSGI_APPLICATION = 'bioas_core.wsgi.application'
-DATABASES = {'default': {'ENGINE': 'django.db.backends.sqlite3', 'NAME': BASE_DIR / 'db.sqlite3'}}
+import dj_database_url
+DATABASES = dict(default=dj_database_url.config(default=chr(115)+chr(113)+chr(108)+chr(105)+chr(116)+chr(101)+chr(58)+chr(47)+chr(47)+chr(47)+str(BASE_DIR / (chr(100)+chr(98)+chr(46)+chr(115)+chr(113)+chr(108)+chr(105)+chr(116)+chr(101)+chr(51))), conn_max_age=600))
 LANGUAGE_CODE = 'en-us'
 TIME_ZONE = 'Asia/Manila'
 USE_I18N = True
