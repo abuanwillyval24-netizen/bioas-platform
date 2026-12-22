@@ -24,6 +24,12 @@ class Command(BaseCommand):
     help = "Initialize default cloud superuser and Barangay Lagare pilot baseline if empty"
 
     def handle(self, *args, **options):
+        try:
+            self._run_seed()
+        except Exception as exc:
+            print(exc)
+
+    def _run_seed(self):
         User = get_user_model()
         if not User.objects.filter(is_superuser=True).exists():
             uname = os.environ.get("DJANGO_ADMIN_USER", "admin")
