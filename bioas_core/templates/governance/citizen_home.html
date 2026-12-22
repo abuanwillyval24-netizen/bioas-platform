@@ -67,7 +67,7 @@
 <style id="bioas-kb-zoom-css">@media(max-width:900px){body.cit-kb-open #citMobPillNav{opacity:0!important;pointer-events:none!important;transform:translateY(120px)!important}}</style>
 <style id="bioas-desktop-app-shell">
 @media (min-width: 901px) {
-#citMobIdBack,#bioasDrawerBackdrop,#bioasProfileDrawer,#citDevBadge,#citViewBtn,#citSummonBanner,.stats-row,main.cit-main>h2:first-of-type,main.cit-main>div[style*='grid-template-columns:repeat(auto-fit'],footer,.site-footer,.portal-footer{display:none!important}
+#citMobIdBack,#citDevBadge,#citViewBtn,#citSummonBanner,.stats-row,main.cit-main>h2:first-of-type,main.cit-main>div[style*='grid-template-columns:repeat(auto-fit'],footer,.site-footer,.portal-footer{display:none!important}
 body>header>div,.topbar>div,nav.topbar>div{max-width:1120px!important;width:calc(100% - 48px)!important;margin:0 auto!important}
 body:not(.cit-mob-id-open) .navy-sidebar,body.cit-mob-id-open .navy-sidebar .side-nav{display:none!important}
 body.cit-mob-id-open .navy-sidebar{display:block!important;width:100%!important;max-width:560px!important;margin:0 auto!important;border-radius:22px!important;padding:24px!important;border:1.5px solid #cbd5e1!important}
@@ -110,6 +110,7 @@ body.cit-mob-service-open #citMobBackBar{display:flex!important;margin:0 0 16px 
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
         {% if citizen %}<span id="citDevBadge" style="background:#f1f5f9;color:#334155;border:1px solid #cbd5e1;padding:4px 9px;border-radius:999px;font-size:.71rem;font-weight:700;"></span>
         <button type="button" onclick="document.getElementById('citBellModal').style.display='flex'" title="All Transaction Notifications" style="position:relative;background:#eff6ff;color:#1e3a8a;border:1px solid #93c5fd;padding:4px 10px;border-radius:7px;font-size:.82rem;font-weight:800;cursor:pointer;">🔔 <span id="citBellCount" style="background:{% if pending_blotter_interviews_count %}#dc2626;color:#fff{% else %}#fbbf24;color:#0f172a{% endif %};padding:1px 6px;border-radius:999px;font-size:.68rem;font-weight:900;">{{ recent_certs|length|add:recent_reports|length|add:my_reservations|length|add:my_service_tickets|length|add:pending_blotter_interviews_count }}</span></button>
+        <button type="button" onclick="openBioasDrawer()" title="My Profile" aria-label="Open My Profile" style="width:36px;height:36px;border-radius:50%;border:2px solid #1e3a8a;background:#eff6ff;padding:0;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;">{% if citizen.photo_data_uri or citizen.photo %}<img src="{% if citizen.photo_data_uri %}{{ citizen.photo_data_uri }}{% else %}{{ citizen.photo.url }}{% endif %}" style="width:100%;height:100%;object-fit:cover;">{% else %}<span style="font-size:.95rem;font-weight:900;color:#1e3a8a;">{{ citizen.full_name|slice:":1"|default:"??" }}</span>{% endif %}</button>
         <button type="button" id="citViewBtn" onclick="toggleCitView()" style="background:#eff6ff;color:#1e3a8a;border:1px solid #93c5fd;padding:4px 10px;border-radius:7px;font-size:.73rem;font-weight:800;cursor:pointer;">Mobile View</button>
         {% else %}<a href="/login/?role=CITIZEN" style="background:#1e3a8a;color:#fff;padding:6px 13px;border-radius:7px;text-decoration:none;font-size:.76rem;font-weight:800;">&larr; Back to Unified Sign-In</a>{% endif %}
       </div>
@@ -142,6 +143,14 @@ body.cit-mob-service-open #citMobBackBar{display:flex!important;margin:0 0 16px 
   </div>
 </div>
 {% endif %}
+<div id="citTopSearchWrap" style="max-width:1120px;margin:12px auto 0;padding:0 16px;position:relative;z-index:40;">
+  <div style="position:relative;display:flex;align-items:center;background:#fff;border:1.5px solid #cbd5e1;border-radius:999px;padding:0 14px;height:42px;box-shadow:0 2px 8px rgba(15,23,42,.04);">
+    <span style="font-size:.95rem;margin-right:8px;color:#64748b;">??</span>
+    <input type="search" id="citGlobalSearch" oninput="filterCitPortalSearch(this.value)" placeholder="Search announcements, certificates, services, vault, or cases..." style="flex:1;border:0;outline:none;background:transparent;font-size:.86rem;color:#0f172a;min-height:36px;padding:0;">
+    <button type="button" id="citSearchClear" onclick="var i=document.getElementById('citGlobalSearch');i.value='';filterCitPortalSearch('');" style="display:none;border:0;background:#e2e8f0;color:#334155;width:22px;height:22px;border-radius:50%;font-size:.75rem;font-weight:800;cursor:pointer;">?</button>
+  </div>
+  <div id="citSearchQuickHits" style="display:none;position:absolute;left:16px;right:16px;top:48px;background:#fff;border:1px solid #cbd5e1;border-radius:14px;box-shadow:0 14px 30px rgba(15,23,42,.14);padding:6px;z-index:950;"></div>
+</div>
 <div class="wrap">
     {% if error %}<div class="card" style="border-left:5px solid #dc2626;background:#fef2f2;color:#991b1b;font-weight:700;">{{ error }}</div>{% endif %}{% if error %}<div id="citErrModal" style="position:fixed;inset:0;background:rgba(15,23,42,.58);backdrop-filter:blur(2px);z-index:10060;display:flex;align-items:center;justify-content:center;padding:16px;"><div style="background:#fff;max-width:420px;width:100%;border-radius:16px;padding:24px;box-shadow:0 24px 48px rgba(15,23,42,.3);border-top:5px solid #dc2626;text-align:center;"><div style="width:48px;height:48px;border-radius:50%;margin:0 auto 12px;background:#fee2e2;color:#dc2626;display:flex;align-items:center;justify-content:center;font-size:1.4rem;font-weight:900;">!</div><h3 style="margin:0 0 8px;font-size:1.06rem;color:#991b1b;">Action Could Not Be Completed</h3><p style="margin:0 0 18px;font-size:.86rem;line-height:1.5;color:#475569;">{{ error }}</p><button type="button" onclick="this.parentElement.parentElement.remove()" class="btn" style="width:100%;background:#dc2626;">Close &amp; Fix</button></div></div>{% endif %}
     {% if otp_stage == "VERIFY" %}
@@ -2405,5 +2414,33 @@ window._confirmCitizenSignOut=function(url){
   box.appendChild(card);document.body.appendChild(box);
   document.getElementById('bsoCancel').onclick=function(){box.remove();};
   document.getElementById('bsoConfirm').onclick=function(){window.location.href=url;};
+};
+</script>
+<script>
+window.filterCitPortalSearch=function(q){
+  var term=(q||'').trim().toLowerCase();
+  var clr=document.getElementById('citSearchClear'),hits=document.getElementById('citSearchQuickHits');
+  if(clr)clr.style.display=term?'inline-block':'none';
+  document.querySelectorAll('.cit-feed-card,[data-feed-cat]').forEach(function(el){
+    el.style.display=(!term||el.textContent.toLowerCase().indexOf(term)!==-1)?'':'none';
+  });
+  if(!hits)return;
+  if(!term){hits.style.display='none';hits.innerHTML='';return;}
+  var routes=[
+    {k:'certificate clearance residency indigency',label:'?? Request Barangay Certificate',fn:"openCitTab('tabCerts')"},
+    {k:'id qr digital identification',label:'?? My Official Digital ID & QR',fn:"if(typeof openCitDigitalId==='function')openCitDigitalId()"},
+    {k:'vault 2x2 1x1 passport photo signature valid id',label:'?? My Digital Vault (Photos & Valid IDs)',fn:"openCitTab('tabVault')"},
+    {k:'201 profile record update',label:'?? Update My 201 Profile',fn:"openCitTab('tabProfile')"},
+    {k:'blotter case summons complaint dispute',label:'?? Blotter & Case Tracker',fn:"openCitTab('tabBlotter')"},
+    {k:'facility reservation court hall equipment',label:'??? Facility & Equipment Reservation',fn:"openCitTab('tabReserve')"},
+    {k:'helpdesk ticket support inquiry',label:'?? Barangay Helpdesk Ticket',fn:"openCitTab('tabTickets')"},
+    {k:'password settings theme account',label:'?? Account & Theme Settings',fn:"openCitTab('tabSettings')"}
+  ];
+  var matched=routes.filter(function(r){return r.k.indexOf(term)!==-1||r.label.toLowerCase().indexOf(term)!==-1;});
+  if(!matched.length){hits.style.display='none';return;}
+  hits.innerHTML=matched.map(function(m){
+    return '<button type="button" onclick="document.getElementById(\'citSearchQuickHits\').style.display=\'none\';'+m.fn+'" style="display:block;width:100%;text-align:left;padding:9px 12px;border:0;background:transparent;border-radius:9px;font-size:.84rem;font-weight:700;color:#0f172a;cursor:pointer;" onmouseover="this.style.background=\'#eff6ff\'" onmouseout="this.style.background=\'transparent\'">'+m.label+'</button>';
+  }).join('');
+  hits.style.display='block';
 };
 </script>
