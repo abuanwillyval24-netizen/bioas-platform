@@ -1887,13 +1887,18 @@ window.showBus=function(ico,title,msg,done,rl){
     var openAccs=Array.prototype.slice.call(document.querySelectorAll('#bioasVaultModal .bv-acc.open')).map(function(el){return el.id;}).filter(Boolean);
     var curVault=document.getElementById('tabVault'),newVault=doc.getElementById('tabVault');
     if(curVault&&newVault){
+      var wasSub=document.body.classList.contains('cit-vault-sub-open');
+      var subTitleEl=document.getElementById('citVaultSubTitle');
+      var prevSubTitle=(wasSub&&subTitleEl)?subTitleEl.textContent.trim():'';
       curVault.innerHTML=newVault.innerHTML;
       var cm=document.getElementById('vaultCropperModal');if(cm)cm.style.display='none';
       if(typeof hideBus==='function')hideBus();
       try{
-        if(sessionStorage.getItem('bioas_open_photo_acc')==='1'){
-          sessionStorage.removeItem('bioas_open_photo_acc');
-          var btn=Array.from(curVault.querySelectorAll('button, .bv-acc-hdr')).find(function(el){return el.textContent.indexOf('Citizen Photo Vault')!==-1;});
+        var openPhoto=(sessionStorage.getItem('bioas_open_photo_acc')==='1');
+        sessionStorage.removeItem('bioas_open_photo_acc');
+        var targetLabel=openPhoto?'Citizen Photo Vault':prevSubTitle;
+        if(targetLabel){
+          var btn=Array.from(curVault.querySelectorAll('button, .bv-acc-hdr')).find(function(el){return el.textContent.toLowerCase().indexOf(targetLabel.toLowerCase())!==-1;});
           if(btn)btn.click();
         }
       }catch(ex){}
