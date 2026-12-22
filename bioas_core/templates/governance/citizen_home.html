@@ -1151,6 +1151,211 @@ window._confirmCitizenSignOut=function(url){
 })();
 </script>
 
+<script id="bioas-smart-photo-studio">
+(function(){
+  var st = { whiteBg: true, showName: false, suit: 'none' };
+  var PHOTO_CATS = {
+    PHOTO_2X2: { tag: '2x2 (600x600)', w: 600, h: 600 },
+    PHOTO_1X1: { tag: '1x1 (300x300)', w: 300, h: 300 },
+    PHOTO_PASSPORT: { tag: 'Passport 35x45mm', w: 413, h: 531 },
+    PHOTO_WHOLE: { tag: 'Whole Body (2:3)', w: 600, h: 900 }
+  };
+  var SUITS_M = [
+    { id: 'none', label: 'Original' },
+    { id: 'm_suit', label: 'Black Suit & Tie' },
+    { id: 'm_navy', label: 'Navy Blazer' },
+    { id: 'm_barong', label: 'Barong Tagalog' }
+  ];
+  var SUITS_F = [
+    { id: 'none', label: 'Original' },
+    { id: 'f_blazer', label: 'Black Blazer' },
+    { id: 'f_navy', label: 'Navy Suit' },
+    { id: 'f_filipiniana', label: 'Filipiniana Blouse' }
+  ];
+  function getSexGroup(){
+    var box = document.getElementById('vPhotoStudioControls');
+    var raw = ((box && box.getAttribute('data-sex')) || '').toLowerCase();
+    return raw.indexOf('fem') !== -1 || raw === 'f' ? 'F' : 'M';
+  }
+  function buildSuitButtons(){
+    var wrap = document.getElementById('vSuitChoices');
+    var gTag = document.getElementById('vStudioGenderTag');
+    if(!wrap) return;
+    var grp = getSexGroup();
+    if(gTag) gTag.textContent = grp === 'F' ? 'Female 201' : 'Male 201';
+    var list = grp === 'F' ? SUITS_F : SUITS_M;
+    wrap.innerHTML = list.map(function(item){
+      var act = st.suit === item.id;
+      return '<button type="button" onclick="selectStudioSuit(\'' + item.id + '\')" style="min-height:34px;padding:5px 10px;border-radius:8px;border:1px solid ' + (act ? '#1e3a8a' : '#cbd5e1') + ';background:' + (act ? '#1e3a8a' : '#fff') + ';color:' + (act ? '#fff' : '#0f172a') + ';font-size:.74rem;font-weight:800;cursor:pointer;">' + item.label + '</button>';
+    }).join('');
+    var fit = document.getElementById('vSuitFitWrap');
+    if(fit) fit.style.display = st.suit === 'none' ? 'none' : 'block';
+  }
+  function clearBgToWhite(ctx, w, h, tol){
+    var imgData = ctx.getImageData(0, 0, w, h), d = imgData.data;
+    var samples = [];
+    for(var x = 0; x < w; x += 4){
+      samples.push([d[x*4], d[x*4+1], d[x*4+2]]);
+      var bi = ((h - 1) * w + x) * 4;
+      samples.push([d[bi], d[bi+1], d[bi+2]]);
+    }
+    for(var y = 0; y < h; y += 4){
+      var li = (y * w) * 4, ri = (y * w + w - 1) * 4;
+      samples.push([d[li], d[li+1], d[li+2]], [d[ri], d[ri+1], d[ri+2]]);
+    }
+    var mr = 0, mg = 0, mb = 0;
+    samples.forEach(function(c){ mr += c[0]; mg += c[1]; mb += c[2]; });
+    mr /= samples.length; mg /= samples.length; mb /= samples.length;
+    var vis = new Uint8Array(w * h);
+    var stack = [];
+    function push(px, py){
+      if(px < 0 || py < 0 || px >= w || py >= h) return;
+      var idx = py * w + px;
+      if(vis[idx]) return;
+      var o = idx * 4;
+      var dist = Math.hypot(d[o] - mr, d[o+1] - mg, d[o+2] - mb);
+      if(dist <= tol * 1.45){ vis[idx] = 1; stack.push(idx); }
+    }
+    for(var i = 0; i < w; i++){ push(i, 0); push(i, h - 1); }
+    for(var j = 0; j < h; j++){ push(0, j); push(w - 1, j); }
+    while(stack.length){
+      var cur = stack.pop();
+      var cx = cur % w, cy = (cur - cx) / w, co = cur * 4;
+      d[co] = 255; d[co+1] = 255; d[co+2] = 255;
+      push(cx + 1, cy); push(cx - 1, cy); push(cx, cy + 1); push(cx, cy - 1);
+    }
+    ctx.putImageData(imgData, 0, 0);
+  }
+  function drawFormalOverlay(ctx, w, h, suitId, yOff){
+    if(!suitId || suitId === 'none') return;
+    ctx.save();
+    var topY = h * 0.62 + yOff;
+    var cx = w * 0.5;
+    var coat = '#111827', lapel = '#1f2937', shirt = '#ffffff', tie = '#991b1b';
+    if(suitId.indexOf('navy') !== -1){ coat = '#1e3a8a'; lapel = '#172554'; tie = '#1d4ed8'; }
+    if(suitId === 'm_barong' || suitId === 'f_filipiniana'){ coat = '#f8fafc'; lapel = '#e2e8f0'; }
+    ctx.fillStyle = coat;
+    ctx.beginPath();
+    ctx.moveTo(w * 0.04, h);
+    ctx.quadraticCurveTo(w * 0.08, topY + h * 0.04, cx - w * 0.16, topY);
+    ctx.lineTo(cx + w * 0.16, topY);
+    ctx.quadraticCurveTo(w * 0.92, topY + h * 0.04, w * 0.96, h);
+    ctx.closePath();
+    ctx.fill();
+    if(suitId === 'f_filipiniana'){
+      ctx.fillStyle = '#f1f5f9';
+      ctx.beginPath();
+      ctx.ellipse(w * 0.14, topY + h * 0.05, w * 0.11, h * 0.12, -0.35, 0, Math.PI * 2);
+      ctx.ellipse(w * 0.86, topY + h * 0.05, w * 0.11, h * 0.12, 0.35, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = shirt;
+    ctx.beginPath();
+    ctx.moveTo(cx - w * 0.13, topY);
+    ctx.lineTo(cx + w * 0.13, topY);
+    ctx.lineTo(cx, topY + h * 0.25);
+    ctx.closePath();
+    ctx.fill();
+    if(suitId === 'm_suit' || suitId === 'm_navy'){
+      ctx.fillStyle = tie;
+      ctx.beginPath();
+      ctx.moveTo(cx - w * 0.025, topY + h * 0.03);
+      ctx.lineTo(cx + w * 0.025, topY + h * 0.03);
+      ctx.lineTo(cx + w * 0.035, h);
+      ctx.lineTo(cx - w * 0.035, h);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.strokeStyle = lapel;
+    ctx.lineWidth = Math.max(2, w * 0.008);
+    ctx.beginPath();
+    ctx.moveTo(cx - w * 0.14, topY);
+    ctx.lineTo(cx - w * 0.02, topY + h * 0.26);
+    ctx.moveTo(cx + w * 0.14, topY);
+    ctx.lineTo(cx + w * 0.02, topY + h * 0.26);
+    ctx.stroke();
+    ctx.restore();
+  }
+  window.selectStudioSuit = function(id){ st.suit = id; buildSuitButtons(); window.renderSmartStudioPhoto(); };
+  window.toggleStudioWhiteBg = function(){
+    st.whiteBg = !st.whiteBg;
+    var b = document.getElementById('vBgWhiteBtn');
+    if(b){ b.textContent = st.whiteBg ? '? White BG: ON' : '? White BG: OFF'; b.style.background = st.whiteBg ? '#1e3a8a' : '#fff'; b.style.color = st.whiteBg ? '#fff' : '#0f172a'; }
+    window.renderSmartStudioPhoto();
+  };
+  window.toggleStudioNameStamp = function(){
+    st.showName = !st.showName;
+    var b = document.getElementById('vNameStampBtn');
+    if(b){ b.style.background = st.showName ? '#1e3a8a' : '#fff'; b.style.color = st.showName ? '#fff' : '#0f172a'; }
+    window.renderSmartStudioPhoto();
+  };
+  window.renderSmartStudioPhoto = function(){
+    if(!_vOrigImg) return;
+    var cat = (document.getElementById('vCat') || {}).value;
+    var spec = PHOTO_CATS[cat];
+    if(!spec) return;
+    var c = document.getElementById('vCanvas');
+    if(!c){ c = document.createElement('canvas'); }
+    c.width = spec.w; c.height = spec.h;
+    var ctx = c.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, c.width, c.height);
+    var zoom = (Number((document.getElementById('vCropZoom') || {}).value) || 108) / 100;
+    var yShift = Number((document.getElementById('vCropY') || {}).value) || -6;
+    var tol = Number((document.getElementById('vBgTol') || {}).value) || 44;
+    var suitY = Number((document.getElementById('vSuitY') || {}).value) || 0;
+    var targetAspect = spec.w / spec.h;
+    var sw = _vOrigImg.width, sh = _vOrigImg.height;
+    if(sw / sh > targetAspect){ sw = sh * targetAspect; } else { sh = sw / targetAspect; }
+    sw /= zoom; sh /= zoom;
+    var sx = (_vOrigImg.width - sw) / 2;
+    var sy = Math.max(0, Math.min(_vOrigImg.height - sh, (_vOrigImg.height - sh) * 0.35 + (yShift / 100) * _vOrigImg.height));
+    ctx.drawImage(_vOrigImg, sx, sy, sw, sh, 0, 0, c.width, c.height);
+    if(st.whiteBg) clearBgToWhite(ctx, c.width, c.height, tol);
+    if(cat !== 'PHOTO_WHOLE') drawFormalOverlay(ctx, c.width, c.height, st.suit, (suitY / 100) * c.height);
+    if(st.showName){
+      var box = document.getElementById('vPhotoStudioControls');
+      var nm = ((box && box.getAttribute('data-fullname')) || '').trim().toUpperCase();
+      if(nm){
+        var bh = Math.round(c.height * 0.11);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, c.height - bh, c.width, bh);
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(0, c.height - bh); ctx.lineTo(c.width, c.height - bh); ctx.stroke();
+        ctx.fillStyle = '#0f172a';
+        var fs = Math.max(14, Math.min(Math.round(c.width * 0.046), Math.floor((c.width * 0.9) / Math.max(8, nm.length * 0.58))));
+        ctx.font = '800 ' + fs + 'px system-ui, -apple-system, sans-serif';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(nm, c.width / 2, c.height - bh / 2);
+      }
+    }
+    var prevImg = document.getElementById('vPreviewImg');
+    if(prevImg) prevImg.src = c.toDataURL('image/jpeg', 0.92);
+    c.toBlob(function(blob){ _vProcessedBlob = blob; }, 'image/jpeg', 0.92);
+  };
+  var _origOpen = window.openVaultCropper;
+  window.openVaultCropper = function(cat, label, aspect){
+    st = { whiteBg: true, showName: false, suit: 'none' };
+    if(typeof _origOpen === 'function') _origOpen(cat, label, aspect);
+    var box = document.getElementById('vPhotoStudioControls');
+    var tag = document.getElementById('vStudioSizeTag');
+    var nb = document.getElementById('vNameStampBtn');
+    var wb = document.getElementById('vBgWhiteBtn');
+    if(nb){ nb.style.background = '#fff'; nb.style.color = '#0f172a'; }
+    if(wb){ wb.textContent = '? White BG: ON'; wb.style.background = '#1e3a8a'; wb.style.color = '#fff'; }
+    if(box) box.style.display = PHOTO_CATS[cat] ? 'block' : 'none';
+    if(tag && PHOTO_CATS[cat]) tag.textContent = PHOTO_CATS[cat].tag;
+    buildSuitButtons();
+  };
+  var _origRender = window.renderVaultCanvas;
+  window.renderVaultCanvas = function(img, aspect, autoTrim, bwEnhance){
+    var cat = (document.getElementById('vCat') || {}).value;
+    if(PHOTO_CATS[cat]){ window.renderSmartStudioPhoto(); return; }
+    if(typeof _origRender === 'function') _origRender(img, aspect, autoTrim, bwEnhance);
+  };
+})();
+</script>
 </body></html><div id="bioasPwaModal" onclick="if(event.target===this)this.style.display='none'" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,.72);z-index:10090;align-items:center;justify-content:center;padding:16px"><div style="background:#fff;border-radius:18px;max-width:460px;width:100%;padding:20px;box-shadow:0 20px 50px rgba(0,0,0,.35);text-align:center;position:relative"><button type="button" onclick="document.getElementById('bioasPwaModal').style.display='none'" style="position:absolute;top:12px;right:12px;border:0;background:#f1f5f9;border-radius:50%;width:30px;height:30px;font-weight:900;cursor:pointer">&times;</button><h3 style="margin:0 0 4px;color:#1e3a8a;font-size:1.05rem">&#128241; Install BIOAS Official Phone App</h3><p style="margin:0 0 12px;font-size:.78rem;color:#475569">Scan this QR code from Desktop/Kiosk with your phone camera, or tap Install below:</p><img src="/pwa-install-qr.png" alt="Install BIOAS QR" style="width:180px;height:180px;border:2px solid #cbd5e1;border-radius:12px;padding:6px;background:#fff"><div style="margin:12px 0"><button type="button" id="bioasNativeInstallBtn" onclick="triggerBioasNativeInstall()" style="display:none;width:100%;background:#0f766e;color:#fff;border:0;border-radius:10px;padding:11px;font-size:.88rem;font-weight:900;cursor:pointer">&#11015; Install App Directly Now</button></div><div style="text-align:left;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:10px 12px;font-size:.75rem;color:#334155;line-height:1.55"><div><strong>Android OS / HarmonyOS:</strong> Tap <em>Install App Directly Now</em> above (or browser menu <b>&vellip;</b> &rarr; <b>Install App / Add to Home Screen</b>).</div><div style="margin-top:6px"><strong>iOS Devices:</strong> Tap the <b>Share (&uarr;)</b> button at the bottom &rarr; <b>Add to Home Screen</b>.</div></div></div></div><script>var _bioasDeferredPrompt=null;if('serviceWorker' in navigator){navigator.serviceWorker.register('/service-worker.js').catch(function(){});}window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();_bioasDeferredPrompt=e;var b=document.getElementById('bioasNativeInstallBtn');if(b)b.style.display='block';});function openBioasPwaModal(){var m=document.getElementById('bioasPwaModal');if(m)window._bioasQmmTs=Date.now();m.style.setProperty('display','flex','important');}function triggerBioasNativeInstall(){if(_bioasDeferredPrompt){_bioasDeferredPrompt.prompt();_bioasDeferredPrompt.userChoice.finally(function(){_bioasDeferredPrompt=null;});}}if(location.search.indexOf('install_app=1')!==-1){window.addEventListener('load',function(){setTimeout(openBioasPwaModal,350);});}</script>
 <div id="citWithdrawModal" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,.72);z-index:2147483647;align-items:center;justify-content:center;padding:16px;">
   <div style="background:#fff;border-radius:14px;max-width:490px;width:100%;box-shadow:0 24px 60px rgba(15,23,42,.35);border-top:5px solid #be123c;overflow:hidden;">
@@ -1874,7 +2079,27 @@ document.addEventListener('DOMContentLoaded',function(){
         </div>
       </div>
 
-      <div id="vPreviewWrap" style="display:none;text-align:center;margin-bottom:10px;background:#0f172a;padding:8px;border-radius:10px;touch-action:pan-y;user-select:none;">
+      <div id="vPhotoStudioControls" data-sex="{{ citizen.get_sex_display|default:''|escapejs }}" data-fullname="{{ citizen.full_name|default:''|escapejs }}" style="display:none;background:#eff6ff;border:1.5px solid #bfdbfe;border-radius:12px;padding:12px;margin-bottom:10px;">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
+    <strong style="font-size:.82rem;color:#1e3a8a;">? Smart 201 Photo Studio (<span id="vStudioSizeTag">2x2</span>)</strong>
+    <button type="button" onclick="document.getElementById('vFrontInput').click()" style="min-height:32px;padding:4px 10px;border-radius:8px;border:1px solid #93c5fd;background:#fff;color:#1e3a8a;font-size:.75rem;font-weight:800;cursor:pointer;">?? Change Photo</button>
+  </div>
+  <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
+    <button type="button" id="vBgWhiteBtn" onclick="toggleStudioWhiteBg()" style="flex:1;min-width:120px;min-height:36px;padding:6px 10px;border-radius:8px;border:1px solid #1e3a8a;background:#1e3a8a;color:#fff;font-size:.75rem;font-weight:800;cursor:pointer;">? White BG: ON</button>
+    <button type="button" id="vNameStampBtn" onclick="toggleStudioNameStamp()" style="flex:1;min-width:130px;min-height:36px;padding:6px 10px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;color:#0f172a;font-size:.75rem;font-weight:800;cursor:pointer;">?? Insert 201 Name</button>
+  </div>
+  <div style="margin-bottom:8px;">
+    <div style="font-size:.73rem;font-weight:800;color:#334155;margin-bottom:5px;">?? Formal Attire Template (<span id="vStudioGenderTag">201 Matched</span>)</div>
+    <div id="vSuitChoices" style="display:flex;gap:6px;flex-wrap:wrap;"></div>
+  </div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:.72rem;color:#475569;font-weight:700;">
+    <label style="margin:0;">Crop Zoom <input id="vCropZoom" type="range" min="100" max="180" value="108" oninput="renderSmartStudioPhoto()" style="width:100%;min-height:22px;padding:0;"></label>
+    <label style="margin:0;">Head Position <input id="vCropY" type="range" min="-35" max="35" value="-6" oninput="renderSmartStudioPhoto()" style="width:100%;min-height:22px;padding:0;"></label>
+    <label style="margin:0;">BG Clean Level <input id="vBgTol" type="range" min="18" max="85" value="44" oninput="renderSmartStudioPhoto()" style="width:100%;min-height:22px;padding:0;"></label>
+    <label id="vSuitFitWrap" style="margin:0;display:none;">Suit Position <input id="vSuitY" type="range" min="-25" max="25" value="0" oninput="renderSmartStudioPhoto()" style="width:100%;min-height:22px;padding:0;"></label>
+  </div>
+</div>
+<div id="vPreviewWrap" style="display:none;text-align:center;margin-bottom:10px;background:#0f172a;padding:8px;border-radius:10px;touch-action:pan-y;user-select:none;">
         <div id="vSideTabs" style="display:flex;align-items:center;justify-content:center;gap:6px;margin-bottom:6px;">
           <button type="button" id="vTabFront" onclick="window.switchVaultPreviewSide('front')" style="padding:4px 12px;border-radius:999px;border:0;font-size:.74rem;font-weight:800;cursor:pointer;background:#2563eb;color:#fff;">🪪 Front</button>
           <button type="button" id="vTabBack" onclick="window.switchVaultPreviewSide('back')" style="padding:4px 12px;border-radius:999px;border:0;font-size:.74rem;font-weight:800;cursor:pointer;background:#334155;color:#cbd5e1;">🔄 Back</button>
