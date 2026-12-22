@@ -102,6 +102,13 @@ body.cit-mob-service-open #citMobBackBar{display:flex!important;margin:0 0 16px 
 }
 </style>
 <style id="bioas-mob-native-forms">@media(max-width:900px){body.cit-mob-service-open #citMobPillNav{display:none!important}body.cit-mob-service-open main.cit-main{padding:0 10px 32px!important}body.cit-mob-service-open .panel .card{border-radius:14px!important;padding:14px!important;margin-bottom:12px!important;box-shadow:0 1px 4px rgba(15,23,42,.06)!important;border:1px solid #e2e8f0!important}body.cit-mob-service-open .panel .grid-2{grid-template-columns:1fr!important;gap:10px!important}body.cit-mob-service-open .panel input:not([type=checkbox]):not([type=radio]),body.cit-mob-service-open .panel select,body.cit-mob-service-open .panel textarea{min-height:44px!important;font-size:16px!important;border-radius:11px!important}body.cit-mob-service-open .panel .btn{min-height:46px!important;font-size:.92rem!important;border-radius:12px!important}body.cit-mob-service-open .panel table,body.cit-mob-service-open .panel tbody,body.cit-mob-service-open .panel tr,body.cit-mob-service-open .panel td{display:block!important;width:100%!important}body.cit-mob-service-open .panel thead{display:none!important}body.cit-mob-service-open .panel tbody tr{background:#f8fafc!important;border:1px solid #cbd5e1!important;border-radius:12px!important;padding:11px 12px!important;margin-bottom:10px!important}body.cit-mob-service-open .panel tbody td{border:0!important;padding:3px 0!important;font-size:.84rem!important}}</style>
+<style id="bioasVaultPhotoHoverCss">
+#citTopSearchWrap{width:100%!important;max-width:1120px!important;margin:14px auto 0!important;padding:0 24px!important;box-sizing:border-box!important;}
+#bvAccPhotos .grid-2 > div,#citVaultSubView .grid-2 > div{transition:transform .2s ease,box-shadow .2s ease,border-color .2s ease,background-color .2s ease!important;cursor:pointer;}
+#bvAccPhotos .grid-2 > div:hover,#citVaultSubView .grid-2 > div:hover{transform:translateY(-4px)!important;border-color:#2563eb!important;background:#ffffff!important;box-shadow:0 12px 24px rgba(30,58,138,.14)!important;}
+#bvAccPhotos .grid-2 > div img,#citVaultSubView .grid-2 > div img{transition:transform .22s ease,box-shadow .22s ease!important;}
+#bvAccPhotos .grid-2 > div:hover img,#citVaultSubView .grid-2 > div:hover img{transform:scale(1.04)!important;box-shadow:0 6px 14px rgba(30,58,138,.22)!important;}
+</style>
 </head>
 <body>
   <div class="topbar">
@@ -144,9 +151,9 @@ body.cit-mob-service-open #citMobBackBar{display:flex!important;margin:0 0 16px 
 </div>
 {% endif %}
 <div id="citTopSearchWrap" style="max-width:1120px;margin:12px auto 0;padding:0 16px;position:relative;z-index:40;">
-  <div style="position:relative;display:flex;align-items:center;background:#fff;border:1.5px solid #cbd5e1;border-radius:999px;padding:0 14px;height:42px;box-shadow:0 2px 8px rgba(15,23,42,.04);">
-    <span style="font-size:.95rem;margin-right:8px;color:#64748b;">??</span>
-    <input type="search" id="citGlobalSearch" oninput="filterCitPortalSearch(this.value)" placeholder="Search announcements, certificates, services, vault, or cases..." style="flex:1;border:0;outline:none;background:transparent;font-size:.86rem;color:#0f172a;min-height:36px;padding:0;">
+  <div style="position:relative;display:flex;align-items:center;background:#fff;border:1.5px solid #cbd5e1;border-radius:999px;padding:0 14px;width:100%!important;height:46px!important;box-shadow:0 3px 12px rgba(15,23,42,.06)!important;transition:border-color .18s ease,box-shadow .18s ease!important;" onfocusin="this.style.borderColor='#1e3a8a';this.style.boxShadow='0 4px 16px rgba(30,58,138,.14)'" onfocusout="this.style.borderColor='#cbd5e1';this.style.boxShadow='0 3px 12px rgba(15,23,42,.06)'">
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;margin-right:10px;"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+    <input type="text" id="citGlobalSearch" oninput="filterCitPortalSearch(this.value)" placeholder="Search announcements, certificates, services, vault, or cases..." style="flex:1!important;width:100%!important;text-align:left!important;border:0!important;outline:none!important;background:transparent!important;font-size:.88rem!important;color:#0f172a!important;min-height:40px!important;padding:0!important;box-shadow:none!important;">
     <button type="button" id="citSearchClear" onclick="var i=document.getElementById('citGlobalSearch');i.value='';filterCitPortalSearch('');" style="display:none;border:0;background:#e2e8f0;color:#334155;width:22px;height:22px;border-radius:50%;font-size:.75rem;font-weight:800;cursor:pointer;">?</button>
   </div>
   <div id="citSearchQuickHits" style="display:none;position:absolute;left:16px;right:16px;top:48px;background:#fff;border:1px solid #cbd5e1;border-radius:14px;box-shadow:0 14px 30px rgba(15,23,42,.14);padding:6px;z-index:950;"></div>
