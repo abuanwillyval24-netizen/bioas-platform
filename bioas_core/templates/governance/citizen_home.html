@@ -1562,7 +1562,7 @@ window._bioasVaultSubmit=async function(e){
   if(!isPhoto&&typeof _vBackBlob!=='undefined'&&_vBackBlob)fd.set('back_file',_vBackBlob,'vault_id_back.jpg');
   else if(!isPhoto&&bI&&bI.files&&bI.files[0])fd.set('back_file',bI.files[0]);
   try{sessionStorage.setItem('bioas_cit_tab','tabVault');if(isPhoto)sessionStorage.setItem('bioas_open_photo_acc','1');}catch(err){}
-  try{var r=await fetch('/citizen/vault/upload/',{method:'POST',credentials:'same-origin',body:fd});var j=await r.json();
+  try{var r=await fetch('/citizen/vault/upload/',{method:'POST',credentials:'same-origin',body:fd});var rawTxt=await r.text();var j={};try{j=JSON.parse(rawTxt);}catch(pe){j={ok:false,error:'Upload error (HTTP '+r.status+'). Please ensure file is under 10MB.'};}
     if(j.ok){
       var dTitle=isPhoto?'Photo Saved to Personal Vault!':(isDoc?'Document Saved to Vault!':'ID Saved to Digital Vault!');
       var dMsg=isPhoto?'Your photo is cropped, enhanced, and saved in Citizen Photo Vault.':(isDoc?'Your document is saved in your Personal Vault.':'Your ID is trimmed to standard card dimensions, verified, and ready in My IDs.');

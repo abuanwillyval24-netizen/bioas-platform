@@ -2209,7 +2209,19 @@ def _encode_vault_img(f_obj, is_sig=False):
     if not f_obj:
         return ""
     f_obj.seek(0)
-    im = ImageOps.exif_transpose(Image.open(f_obj))
+    fname = (getattr(f_obj, "name", "") or "").lower()
+    ctype = (getattr(f_obj, "content_type", "") or "").lower()
+    if fname.endswith(".pdf") or "pdf" in ctype:
+        raw = f_obj.read()
+        f_obj.seek(0)
+        if len(raw) <= 6 * 1024 * 1024:
+            return "data:application/pdf;base64," + base64.b64encode(raw).decode("ascii")
+        return ""
+    try:
+        im = ImageOps.exif_transpose(Image.open(f_obj))
+    except Exception:
+        f_obj.seek(0)
+        return "" 
     if is_sig:
         out = _clean_signature_pil(im)
         buf = io.BytesIO()
