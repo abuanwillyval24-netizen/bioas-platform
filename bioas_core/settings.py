@@ -103,18 +103,22 @@ EMAIL_PROVIDER = os.environ.get("EMAIL_PROVIDER", "BREVO" if os.environ.get("BRE
 DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", os.environ.get("EMAIL_HOST_USER") or "noreply@bioas.gov.ph")
 
 if EMAIL_PROVIDER == "BREVO" and os.environ.get("BREVO_API_KEY"):
-    EMAIL_BACKEND = "anymail.backends.brevo.EmailBackend"
+    REAL_EMAIL_BACKEND = "anymail.backends.brevo.EmailBackend"
     ANYMAIL = {
         "BREVO_API_KEY": os.environ.get("BREVO_API_KEY", "").strip(),
     }
 elif EMAIL_PROVIDER == "SMTP":
-    EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
+    REAL_EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
     EMAIL_HOST = os.environ.get("EMAIL_HOST", "smtp.gmail.com")
     EMAIL_PORT = int(os.environ.get("EMAIL_PORT", "587"))
     EMAIL_USE_TLS = os.environ.get("EMAIL_USE_TLS", "True").lower() in ("true", "1", "yes")
     EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "")
     EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")
 else:
-    EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
+    REAL_EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
 
 X_FRAME_OPTIONS = "SAMEORIGIN"
+
+DILG_LIVE_DISPATCH = os.environ.get("DILG_LIVE_DISPATCH", "False").lower() in ("true", "1", "yes")
+SANDBOX_INTERCEPT_EMAIL = os.environ.get("SANDBOX_INTERCEPT_EMAIL", "Abuanwillyval24@gmail.com")
+EMAIL_BACKEND = "bioas_core.email_guard.SandboxGovGuardEmailBackend"
