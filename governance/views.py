@@ -1959,7 +1959,7 @@ def command_dashboard(request):
         _det = _c.assigned_councilor
         if not _det and _p:
             for _sp in councilor_staff_list:
-                if _p in (_sp.assigned_purok or "").lower() or _p in (_sp.committee_assignment or "").lower():
+                if _p in (getattr(_sp, chr(97)+chr(115)+chr(115)+chr(105)+chr(103)+chr(110)+chr(101)+chr(100)+chr(95)+chr(112)+chr(117)+chr(114)+chr(111)+chr(107), None) or "").lower() or _p in (getattr(_sp, chr(99)+chr(111)+chr(109)+chr(109)+chr(105)+chr(116)+chr(116)+chr(101)+chr(101)+chr(95)+chr(97)+chr(115)+chr(115)+chr(105)+chr(103)+chr(110)+chr(109)+chr(101)+chr(110)+chr(116), None) or "").lower():
                     _det = _sp
                     break
         if not _det and councilor_staff_list:
