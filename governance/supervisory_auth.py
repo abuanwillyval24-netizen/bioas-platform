@@ -182,3 +182,100 @@ def download_inter_tier_vault(request, dreq_id):
         details=f"Downloaded RA 10173 compliance attachment for {dreq.request_code}."
     )
     return FileResponse(dreq.response_attachment.open("rb"), as_attachment=True, filename=pathlib.Path(dreq.response_attachment.name).name)
+
+import hashlib, random, json
+from django.http import JsonResponse
+from django.core.mail import send_mail
+from django.shortcuts import render
+from datetime import timedelta
+from governance.models import SupervisorySeatApplication, BarangayStaffProfile, Province, CityMunicipality, BarangayTenant
+
+DILG_ROOT_OTP_TO = "blgs@dilg.gov.ph"
+DILG_ROOT_OTP_CC = "publicassistance@dilg.gov.ph"
+
+ROLE_MAPOUG = {
+    "OSEC": ("DILG_NATIONAL", "Secretary of the Interior and Local Government (OSEC)", "COTERMINOUS", "DILG_ROLE"),
+    "USLG": ("DILG_NATIONAL", "Undersecretary for Local Government (USLG)", "PERMANENT_CAREER", "DILG_ROLE"),
+    "BLGS": ("DILG_NATIONAL", "Bureau of Local Government Supervision (BLGS) Director", "PERMANENT_CAREER", "DILG_ROLE"),
+    "PACS": ("DILG_NATIONAL", "Public Assistance & Communication Service (PACS)", "PERMANENT_CAREER", "DILG_ROLE"),
+    "RD_DILG": ("DILG_FIELD", "DILG Regional Director", "PERMANENT_CAREER", "DILG_ROLE"),
+    "PD_DILG": ("DILG_FIELD", "DILG Provincial Director", "PERMANENT_CAREER", "DILG_ROLE"),
+    "CMLGOO": ("DILG_FIELD", "City / Municipal Local Government Operations Officer (C/MLGOO)", "PERMANENT_CAREER", "DILG_ROLE"),
+    "GOVERNOR": ("PROVINCE", "Provincial Governor (Tier 3)", "ELECTED_TERM", "GOVERNOR"),
+    "MAYOR": ("CITY", "City / Municipal Mayor (Tier 2)", "ELECTED_TERM", "MAYOR"),
+    "PUNONG_BARANGAY": ("BARANGAY", "Punong Barangay (Tier 1)", "ELECTED_TERM", "PUNONG_BARANGAY"),
+    "SK_CHAIR": ("BARANGAY", "SK Chairperson (Tier 1)", "ELECTED_TERM", "SK_CHAIR"),
+}
+
+def _check_psgc_occupancy(psgc_code, seat_role_code):
+    pscg_code = (psgc_code or "").strip().upper()
+    seat_role_code = (seat_role_code or "").strip().upper()
+    active_app = SupervisorySeatApplication.objects.filter(pscg_code=psgc_code, seat_role_code=seat_role_code, status__in=["APPROVED_INVITE_SENT", "RESENT_INVITE", "ACTIVATED"]).first()
+    if active_app:
+        return True, f"Seat Locked ({active_app.get_status_display()} - Ref {active_app.application_ref})"
+    return False, "Open for Official Claim & Verification"
+
+def api_seat_occupancy(request):
+    psgc = request.GET.get("psgc", "")
+    role = request.GET.get("role", "")
+    locked, msg = _check_psgc_occupancy(psgc, role)
+    pending_count = SupervisorySeatApplication.objects.filter(psgc_code=psgc.strip().upper(), seat_role_code=role.strip().upper(), status__in=["OTP_PENDING", "PENDING_REVIEW"]).count()
+    return JsonResponse({"locked": locked, "message": msg, "pending_claims": pending_count})
+
+@never_cache
+def apply_seat_wizard(request):
+    raw_tok, dev_tok, ua_str, client_ip, ip_prefix, dev_hash, is_mobile = _dev_ctx(request)
+    error, success, otp_app = "", "", None
+    national_live = BarangayStaffProfile.objects.filter(jurisdiction_level="DILG", dilg_scope="NATIONAL", is_term_active=True).exists()
+    if request.method == "POST":
+        action = (request.POST.get("action") or "submit").strip()
+        if action == "verify_otp":
+            app_ref = (request.POST.get("app_ref") or "").strip().upper()
+            otp_code = (request.POST.get("otp_code") or "").strip()
+            otp_app = SupervisorySeatApplication.objects.filter(application_ref=app_ref, status="OTP_PENDING").first()
+            if not otp_app:
+                error = "Invalid or expired DILG root OTP session."
+            elif hashlib.sha256(f"{otp_app.application_ref}:{otp_code}".encode()).hexdigest() != otp_app.otp_hash:
+                error = "Incorrect 6-digit OTP from blgs@dilg.gov.ph inbox. No next steps will follow until verified."
+            else:
+                otp_app.otp_verified_at = timezone.now()
+                otp_app.status = "PENDING_REVIEQ"
+                otp_app.save(update_fields=["otp_verified_at", "status"])
+                success = f"DILG National OTP Verified {otp_app.application_ref}! Your claim is now queued for root invite dispatch."
+                otp_app = None
+        else:
+            role_code = (request.POST.get("seat_role_code") or "").strip().upper()
+            psgc_code = (request.POST.get("psgc_code") or "").strip().upper()
+            j_label = (request.POST.get("jurisdiction_label") or "").strip()
+            full_name = (request.POST.get("applicant_full_name") or "").strip()
+            email = (request.POST.get("applicant_email") or "").strip().lower()
+            mobile = (request.POST.get("applicant_mobile") or "").strip()
+            proof_type = (request.POST.get("proof_document_type") or "COMELEC Proclamation / DILG Special Order").strip()
+            proof_file = request.FILES.get("proof_file")
+            meta = ROLE_MAPOUG.get(role_code)
+            locked, lock_msg = _check_psgc_occupancy(psgc_code, role_code)
+            cutoff = timezone.now() - timedelta(hours=24)
+            flooded = SupervisorySeatApplication.objects.filter(created_at__gte=cutoff, client_ip=client_ip).exists() or SupervisorySeatApplication.objects.filter(created_at__gte=cutoff, applicant_email=email).exists()
+            if not meta or not psgc_code or not full_name or not email:
+                error = "Please complete the PSGC jurisdiction, seat role, full name, and official email."
+            elif locked:
+                error = lock_msg
+            elif flooded:
+                error = "Anti-Flood Guard: Only 1 seat application is permitted per 24 hours from this device/IP or email."
+            elif meta[0] == "DILG_NATIONAL" and not email.endswith("@dilg.gov.ph"):
+                error = "DILG National strictly requires an official @dilg.gov.ph email address."
+            else:
+                is_nat = (meta[0] == "DILG_NATIONAL")
+                otp_plain = str(random.randint(100000, 999999)) if is_nat else ""
+                app = SupervisorySeatApplication.objects.create(target_tier=meta[0], psgc_code=psgc_code, jurisdiction_label=j_label or psgc_code, seat_role_code=role_code, seat_role_title=meta[1], tenure_type=meta[2], applicant_full_name=full_name, applicant_email=email, applicant_mobile=mobile, proof_document_type=proof_type, proof_file=proof_file, client_ip=client_ip, device_fingerprint=ua_str[:250], geolocation_hint=f"IP-Prefix {ip_prefix} | {chr(77)+chr(111)+chr(98)+chr(105)+chr(108)+chr(101) if is_mobile else chr(68)+chr(101)+chr(115)+chr(107)+chr(116)+chr(111)+chr(112)}", status="OTP_PENDING" if is_nat else "PENDING_REVIEW")
+                if is_nat:
+                    app.otp_hash = hashlib.sha256(f"{app.application_ref}:{otp_plain}".encode()).hexdigest()
+                    app.save(update_fields=["otp_hash"])
+                    send_mail(f"[BIOAS DILG Root Bootstrap] OTP {otp_plain} for {app.application_ref}", f"DILG Root Bootstrap OTP: {otp_plain} | Applicant: {full_name} ({email}) | IP: {client_ip}", None, [DILG_ROOT_OTP_TO, DILG_ROOT_OTP_CC], fail_silently=True)
+                    otp_app = app
+                else:
+                    success = f"Application {app.application_ref} submitted! Routed to supervising DILG office for verification."
+    provinces = list(Province.objects.values("code", "name", "region").order_by("region", "name"))
+    cities = list(CityMunicipality.objects.values("code", "name", "province__code").order_by("name"))
+    barangays = list(BarangayTenant.objects.values("tenant_code", "name", "city_municipality__code").order_by("name"))
+    return render(request, "governance/apply_seat.html", {"error": error, "success": success, "otp_app": otp_app, "national_live": national_live, "provinces_json": json.dumps(provinces), "cities_json": json.dumps(cities), "barangays_json": json.dumps(barangays)})

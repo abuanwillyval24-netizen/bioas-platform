@@ -1,4 +1,4 @@
-﻿from datetime import timedelta
+from datetime import timedelta
 from django.db import models
 from django.core.exceptions import ValidationError
 from django.utils import timezone
@@ -799,3 +799,68 @@ class InterTierDataRequest(models.Model):
 
     def __str__(self):
         return f"{self.request_code} -> {self.target_barangay.name}"
+
+
+class SupervisorySeatApplication(models.Model):
+    TIER_CHOICES = [
+        ("DILG_NATIONAL", "Tier 4: DILG National Central Office"),
+        ("DILG_FIELD", "Tier 4: DILG Field (Region / Province / C-MLGOO)"),
+        ("PROVINCE", "Tier 3: Provincial Governor / Province"),
+        ("CITY", "Tier 2: City / Municipal Mayor / LGU"),
+        ("BARANGAY", "Tier 1: Barangay / SK Elected Seat"),
+    ]
+    TENURE_CHOICES = [
+        ("ELECTED_TERM", "Elected (Fixed Term)"),
+        ("COTERMINOUS", "Coterminous / Political Appointee"),
+        ("PERMANENT_CAREER", "Permanent Career Civil Service / CESO"),
+    ]
+    STATUS_CHOICES = [
+        ("OTP_PENDING", "Awaiting blgs@dilg.gov.ph OTP Verification"),
+        ("PENDING_REVIEW", "Pending DILG Verification"),
+        ("APPROVED_INVITE_SENT", "Approved & Invite Dispatched (Seat Locked)"),
+        ("RESENT_INVITE", "Invite Re-Issued (Seat Locked)"),
+        ("ACTIVATED", "Activated (Incumbent Verified)"),
+        ("REJECTED_IMPOSTOR", "Rejected / Flagged Claim"),
+        ("REVOKED", "Revoked & Seat Reopened"),
+    ]
+
+    application_ref = models.CharField(max_length=40, unique=True, blank=True)
+    target_tier = models.CharField(max_length=25, choices=TIER_CHOICES, default="CITY")
+    psgc_code = models.CharField(max_length=30, db_index=True)
+    jurisdiction_label = models.CharField(max_length=200)
+    seat_role_code = models.CharField(max_length=50)
+    seat_role_title = models.CharField(max_length=150)
+    tenure_type = models.CharField(max_length=25, choices=TENURE_CHOICES, default="ELECTED_TERM")
+
+    applicant_full_name = models.CharField(max_length=180)
+    applicant_email = models.EmailField()
+    applicant_mobile = models.CharField(max_length=40, blank=True, default="")
+    proof_document_type = models.CharField(max_length=120, default="COMELEC Proclamation / DILG Special Order")
+    proof_file = models.FileField(upload_to="supervisory_app_proofs/", null=True, blank=True)
+
+    otp_hash = models.CharField(max_length=128, blank=True, default="")
+    otp_verified_at = models.DateTimeField(null=True, blank=True)
+
+    client_ip = models.GenericIPAddressField(null=True, blank=True)
+    device_fingerprint = models.CharField(max_length=255, blank=True, default="")
+    geolocation_hint = models.CharField(max_length=180, blank=True, default="")
+
+    status = models.CharField(max_length=30, choices=STATUS_CHOICES, default="PENDING_REVIEQ")
+    approvedBy = models.CharField(max_length=150, blank=True, default="")
+    review_notes = models.TextField(blank=True, default="")
+    invite_token = models.ForeignKey("OfficialInviteToken", on_delete=models.SET_NULL, null=True, blank=True)
+    invite_resent_count = models.PositiveIntegerField(default=0)
+    last_invite_sent_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def save(self, *args, **kwargs):
+        super().save(*args, **kwargs)
+        if not self.application_ref:
+            self.application_ref = f"APP-SUP-{timezone.now().year}-{self.id:04d}"
+            type(self).objects.filter(pk=self.pk).update(application_ref=self.application_ref)
+
+    def __str__(self):
+        return f"{self.application_ref} - {self.seat_role_title} ({self.jurisdiction_label})"
