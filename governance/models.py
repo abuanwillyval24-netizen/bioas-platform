@@ -8,6 +8,8 @@ class Province(models.Model):
     code = models.CharField(max_length=20, unique=True)
     name = models.CharField(max_length=120, unique=True)
     region = models.CharField(max_length=100, default="Region III (Central Luzon)")
+    is_active = models.BooleanField(default=True)
+    psgc_status = models.CharField(max_length=20, default="ACTIVE")
     governor_office_name = models.CharField(max_length=150, default="Office of the Provincial Governor")
     official_seal = models.ImageField(upload_to="seals/province/", blank=True, null=True)
     primary_color = models.CharField(max_length=7, default="#1E3A8A")
@@ -27,6 +29,8 @@ class CityMunicipality(models.Model):
     code = models.CharField(max_length=25, unique=True)
     name = models.CharField(max_length=120)
     lgu_type = models.CharField(max_length=20, choices=LGU_TYPES, default="CITY")
+    is_active = models.BooleanField(default=True)
+    psgc_status = models.CharField(max_length=20, default="ACTIVE")
     mayor_office_name = models.CharField(max_length=150, default="Office of the City Mayor")
     official_seal = models.ImageField(upload_to="seals/city/", blank=True, null=True)
     primary_color = models.CharField(max_length=7, default="#0F4C81")
@@ -49,6 +53,8 @@ class BarangayTenant(models.Model):
             return f"Hon. {cap.full_name}"
         return getattr(self, "punong_barangay_name", "") or "Hon. Punong Barangay"
 
+    is_active = models.BooleanField(default=True)
+    psgc_status = models.CharField(max_length=20, default="ACTIVE")
     PROVISION_STATUS = [
         ("PENDING_APPROVAL", "Pending City/DILG Provisioning"),
         ("TRIAL_ACTIVE", "Active Trial Pilot"),
@@ -864,3 +870,32 @@ class SupervisorySeatApplication(models.Model):
 
     def __str__(self):
         return f"{self.application_ref} - {self.seat_role_title} ({self.jurisdiction_label})"
+
+
+class GeographicChangeRequest(models.Model):
+    CHANGE_TYPES = [("ADD_REGION","Add New Region"),("ADD_PROVINCE","Create New Province"),("ADD_CITY_MUNI","Create City / Municipality"),("ADD_BARANGAY","Create New Barangay"),("SPLIT_MERGE_LGU","Split / Merge LGU or Province"),("TRANSFER_REGION","Transfer Regional Jurisdiction")]
+    STATES = [("DRAFT","Draft"),("INTAKE_SCREENED","Intake Screened (PACS / Field)"),("BLGS_VALIDATED","BLGS Validated & Staged"),("USLG_ENDORSED","USLG Endorsed & Boundary Cleared"),("OSEC_APPROVED","OSEC Approved & Activated Live"),("REJECTED","Rejected")]
+    request_ref = models.CharField(max_length=40, unique=True, blank=True)
+    change_type = models.CharField(max_length=25, choices=CHANGE_TYPES)
+    status = models.CharField(max_length=25, choices=STATES, default="DRAFT")
+    proposed_psgc_code = models.CharField(max_length=25)
+    proposed_name = models.CharField(max_length=150)
+    target_region = models.CharField(max_length=120, blank=True)
+    parent_province = models.ForeignKey(Province, on_delete=models.SET_NULL, null=True, blank=True)
+    parent_city = models.ForeignKey(CityMunicipality, on_delete=models.SET_NULL, null=True, blank=True)
+    legal_basis = models.CharField(max_length=255)
+    plebiscite_certificate = models.FileField(upload_to="dilg/plebiscite_certs/", blank=True, null=True)
+    boundary_description = models.TextField()
+    lgc_audit_notes = models.TextField(blank=True)
+    uslg_endorsement_notes = models.TextField(blank=True)
+    osec_signature_meta = models.CharField(max_length=255, blank=True)
+    staged_object_ref = models.CharField(max_length=80, blank=True)
+    submitted_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    class Meta:
+        ordering = ["-created_at"]
+    def save(self, *args, **kwargs):
+        super().save(*args, **kwargs)
+        if not self.request_ref:
+            self.request_ref = f"GEO-DILG-{timezone.now().year}-{self.id:04d}"
+            type(self).objects.filter(pk=self.pk).update(request_ref=self.request_ref)

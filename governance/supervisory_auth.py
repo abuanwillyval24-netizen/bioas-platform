@@ -1,3 +1,4 @@
+from django.db import transaction
 import pathlib
 import hashlib, random, secrets, time
 from django.conf import settings as dj_settings
@@ -143,6 +144,12 @@ def activate_official_invite(request, token):
             if app_rec:
                 app_rec.status = "ACTIVATED"
                 app_rec.save(update_fields=["status"])
+                if app_rec.target_tier == "DILG_NATIONAL":
+                    prior_emails = list(SupervisorySeatApplication.objects.filter(target_tier="DILG_NATIONAL", seat_role_code=app_rec.seat_role_code, status="ACTIVATED").exclude(id=app_rec.id).values_list("applicant_email", flat=True))
+                    for old_p in BarangayStaffProfile.objects.filter(jurisdiction_level="DILG", dilg_scope="NATIONAL", user__email__in=prior_emails, is_term_active=True).exclude(id=done_prof.id):
+                        old_p.is_term_active = False
+                        old_p.approval_status = "ARCHIVED_TRANSITION"
+                        old_p.save(update_fields=["is_term_active", "approval_status"])
                 if app_rec.tenure_type == "ELECTED_TERM":
                     for old_p in BarangayStaffProfile.objects.filter(jurisdiction_level=inv.jurisdiction_level, role=inv.role, barangay=inv.barangay, assigned_city=inv.assigned_city, assigned_province=inv.assigned_province, is_term_active=True).exclude(id=done_prof.id):
                         old_p.is_term_active = False
@@ -253,7 +260,7 @@ def apply_seat_wizard(request):
                 error = "Incorrect 6-digit OTP from blgs@dilg.gov.ph inbox. No next steps will follow until verified."
             else:
                 otp_app.otp_verified_at = timezone.now()
-                otp_app.status = "PENDING_REVIEQ"
+                otp_app.status = "PENDING_REVIEW"
                 otp_app.save(update_fields=["otp_verified_at", "status"])
                 success = f"DILG National OTP Verified {otp_app.application_ref}! Your claim is now queued for root invite dispatch."
                 otp_app = None
@@ -278,12 +285,14 @@ def apply_seat_wizard(request):
                 error = "Anti-Flood Guard: Only 1 seat application is permitted per 24 hours from this device/IP or email."
             elif not _is_desktop_workstation(request):
                 error = "Security Policy: Supervisory & Elected Seat Applications require a physical Desktop Workstation (mobile/tablet browsers blocked)."
-            elif meta[0] == "DILG_NATIONAL" and not email.endswith("@dilg.gov.ph"):
-                error = "DILG National strictly requires an official @dilg.gov.ph email address."
+            elif meta[0] == "DILG_NATIONAL" and not (email.count("@") == 1 and email.endswith("@dilg.gov.ph")) and email != "paccrecords@gmail.com":
+                error = "DILG National requires a strict @dilg.gov.ph address (or whitelisted paccrecords@gmail.com for manual review)."
             else:
-                is_nat = (meta[0] == "DILG_NATIONAL")
+                is_strict_dilg = (email.count("@") == 1 and email.endswith("@dilg.gov.ph"))
+                is_nat = (meta[0] == "DILG_NATIONAL" and is_strict_dilg)
+                is_manual_rev = (email == "paccrecords@gmail.com" or email.endswith("@gmail.com") or email.endswith("@yahoo.com"))
                 otp_plain = str(random.randint(100000, 999999)) if is_nat else ""
-                app = SupervisorySeatApplication.objects.create(target_tier=meta[0], psgc_code=psgc_code, jurisdiction_label=j_label or psgc_code, seat_role_code=role_code, seat_role_title=meta[1], tenure_type=meta[2], applicant_full_name=full_name, applicant_email=email, applicant_mobile=mobile, proof_document_type=proof_type, proof_file=proof_file, client_ip=client_ip, device_fingerprint=ua_str[:250], geolocation_hint=_ip_geo_hint(client_ip), status="OTP_PENDING" if is_nat else "PENDING_REVIEW")
+                app = SupervisorySeatApplication.objects.create(target_tier=meta[0], review_notes=("MANUAL_ADMIN_REVIEW" if is_manual_rev else ""), psgc_code=psgc_code, jurisdiction_label=j_label or psgc_code, seat_role_code=role_code, seat_role_title=meta[1], tenure_type=meta[2], applicant_full_name=full_name, applicant_email=email, applicant_mobile=mobile, proof_document_type=proof_type, proof_file=proof_file, client_ip=client_ip, device_fingerprint=ua_str[:250], geolocation_hint=_ip_geo_hint(client_ip), status="OTP_PENDING" if is_nat else "PENDING_REVIEW")
                 if is_nat:
                     app.otp_hash = hashlib.sha256(f"{app.application_ref}:{otp_plain}".encode()).hexdigest()
                     app.save(update_fields=["otp_hash"])
@@ -326,6 +335,29 @@ import secrets
 from django.shortcuts import redirect
 from governance.models import OfficialInviteToken
 
+
+SEAT_ID_MAP = {"OSEC":("SEAT_DILG_OSEC",4.1,"COTERMINOUS"),"USLG":("SEAT_DILG_USLG",4.2,"PERMANENT_CESO"),"BLGS":("SEAT_DILG_BLGS",4.3,"PERMANENT_CESO"),"PACS":("SEAT_DILG_PACS",4.4,"PERMANENT_UNIT")}
+RBAC_MATRIX = {"INTAKE_SCREEN":{"PACS"},"PUBLISH_ADVISORY":{"PACS"},"STAGE_GEO":{"BLGS"},"AUDIT_PSGC":{"BLGS"},"DRAFT_MC":{"BLGS","USLG"},"ENDORSE_USLG":{"USLG"},"BOUNDARY_MEDIATE":{"USLG","OSEC"},"PSGC_ATTEST":{"USLG","OSEC"},"FINAL_APPROVE_GEO":{"OSEC"},"SIGN_DIRECTIVE":{"OSEC"},"LCE_DISCIPLINARY":{"OSEC"},"APPROVE_TIER4_SEATS":{"OSEC"}}
+def get_dilg_seat_context(request):
+    u = getattr(request, "user", None)
+    osec_live = BarangayStaffProfile.objects.filter(jurisdiction_level="DILG", dilg_scope="NATIONAL", approval_status="ACTIVE", is_term_active=True, user__email__in=SupervisorySeatApplication.objects.filter(seat_role_code="OSEC", status="ACTIVATED").values_list("applicant_email", flat=True)).exists()
+    oic_active = not osec_live
+    if not u or not u.is_authenticated:
+        return {"seat_code":"","seat_id":"","rank":9.9,"tenure":"","oic_active":oic_active,"osec_live":osec_live}
+    if u.is_superuser:
+        return {"seat_code":"OSEC","seat_id":"SEAT_DILG_OSEC","rank":4.1,"tenure":"COTERMINOUS","oic_active":oic_active,"osec_live":osec_live}
+    app = SupervisorySeatApplication.objects.filter(target_tier="DILG_NATIONAL", applicant_email__iexact=u.email, status="ACTIVATED").order_by("-created_at").first()
+    sc = app.seat_role_code if app else ""
+    sid, rnk, ten = SEAT_ID_MAP.get(sc, ("", 9.9, ""))
+    return {"seat_code":sc,"seat_id":sid,"rank":rnk,"tenure":ten,"oic_active":oic_active,"osec_live":osec_live}
+def dilg_can(request, cap):
+    ctx = get_dilg_seat_context(request)
+    sc = ctx["seat_code"]
+    if sc in RBAC_MATRIX.get(cap, set()): return True
+    if sc == "USLG" and ctx["oic_active"] and cap in ("FINAL_APPROVE_GEO","SIGN_DIRECTIVE"): return True
+    if cap == "APPROVE_TIER4_SEATS" and not ctx["osec_live"] and sc in ("USLG","BLGS"): return True
+    return False
+
 def supervisory_seat_action(request):
     if not request.user.is_authenticated or request.method != "POST":
         return redirect("/?tier=DILG")
@@ -334,6 +366,8 @@ def supervisory_seat_action(request):
     allowed_ids = {a.id for a in _filter_seat_apps(request)}
     app = SupervisorySeatApplication.objects.filter(id=app_id, id__in=allowed_ids).first()
     if not app:
+        return redirect("/?tier=DILG")
+    if app.target_tier == "DILG_NATIONAL" and not dilg_can(request, "APPROVE_TIER4_SEATS"):
         return redirect("/?tier=DILG")
     actor = request.user.get_full_name() or request.user.username
     if action == "reject":
@@ -394,3 +428,44 @@ def _filter_seat_apps(request):
         brgys = list(BarangayTenant.objects.filter(city_municipality=sp.assigned_city).values_list("tenant_code", flat=True))
         pscgs.update([sp.assigned_city.code] + brgys)
     return list(qs.filter(psgc_code__in=pscgs)[:50])
+
+
+@transaction.atomic
+def geo_change_action(request):
+    if not request.user.is_authenticated or request.method != "POST": return redirect("/?tier=DILG")
+    step = (request.POST.get("step") or "").strip()
+    sc = get_dilg_seat_context(request)
+    stag = str(sc["seat_id"] or "DILG_FIELD") + " (UserID:" + str(request.user.id) + ")"
+    if step == "submit_intake":
+        sp = BarangayStaffProfile.objects.filter(user=request.user, is_term_active=True).first()
+        if not (dilg_can(request, "INTAKE_SCREEN") or (sp and sp.jurisdiction_level == "DILG")): return redirect("/?tier=DILG")
+        g = GeographicChangeRequest.objects.create(change_type=request.POST.get("change_type") or "ADD_BARANGAY", status="INTAKE_SCREENED", proposed_psgc_code=(request.POST.get("proposed_psgc_code") or "").strip(), proposed_name=(request.POST.get("proposed_name") or "").strip(), target_region=(request.POST.get("target_region") or "").strip(), parent_province_id=request.POST.get("parent_province_id") or None, parent_city_id=request.POST.get("parent_city_id") or None, legal_basis=(request.POST.get("legal_basis") or "").strip(), plebiscite_certificate=request.FILES.get("plebiscite_certificate"), boundary_description=(request.POST.get("boundary_description") or "").strip(), submitted_by=request.user)
+        SystemAuditLog.objects.create(action_type="GEO_INTAKE_SCREENED", actor_name=request.user.get_full_name() or request.user.username, actor_role=stag, reference_code=g.request_ref, details=g.proposed_name + " (" + g.proposed_psgc_code + ") routed to BLGS.")
+        return redirect("/?tier=DILG")
+    g = GeographicChangeRequest.objects.filter(id=request.POST.get("geo_id")).first()
+    if not g: return redirect("/?tier=DILG")
+    notes = (request.POST.get("notes") or "").strip()
+    if step == "blgs_validate" and g.status == "INTAKE_SCREENED" and dilg_can(request, "STAGE_GEO"):
+        if g.change_type == "ADD_PROVINCE":
+            o, _ = Province.objects.get_or_create(code=g.proposed_psgc_code, defaults={"name":g.proposed_name, "region":g.target_region or "Region III", "is_active":False, "psgc_status":"STAGED"})
+            g.staged_object_ref = "PROVINCE:" + str(o.id)
+        elif g.change_type in ("ADD_CITY_MUNI","SPLIT_MERGE_LGU") and g.parent_province:
+            o, _ = CityMunicipality.objects.get_or_create(code=g.proposed_psgc_code, defaults={"province":g.parent_province, "name":g.proposed_name, "is_active":False, "psgc_status":"STAGED"})
+            g.staged_object_ref = "CITY:" + str(o.id)
+        elif g.change_type == "ADD_BARANGAY" and g.parent_city:
+            o, _ = BarangayTenant.objects.get_or_create(tenant_code=g.proposed_psgc_code, defaults={"city_municipality":g.parent_city, "name":g.proposed_name, "is_active":False, "psgc_status":"STAGED"})
+            g.staged_object_ref = "BRGY:" + str(o.id)
+        g.status = "BLGS_VALIDATED"; g.lgc_audit_notes = notes; g.save()
+    elif step == "blgs_return" and g.status == "INTAKE_SCREENED" and dilg_can(request, "STAGE_GEO"):
+        g.status = "INTAKE_SCREENED"; g.lgc_audit_notes = "RETURNED BY BLGS: " + notes; g.save()
+    elif step == "uslg_endorse" and g.status == "BLGS_VALIDATED" and dilg_can(request, "ENDORSE_USLG"):
+        g.status = "USLG_ENDORSED"; g.uslg_endorsement_notes = notes; g.save()
+    elif step == "uslg_return" and g.status == "BLGS_VALIDATED" and dilg_can(request, "ENDORSE_USLG"):
+        g.status = "BLGS_VALIDATED"; g.uslg_endorsement_notes = "RETURNED BY USLG: " + notes; g.save()
+    elif step == "osec_approve" and g.status == "USLG_ENDORSED" and dilg_can(request, "FINAL_APPROVE_GEO"):
+        if g.staged_object_ref.startswith("PROVINCE:"): Province.objects.filter(id=int(g.staged_object_ref.split(":")[1])).update(is_active=True, psgc_status="ACTIVE")
+        elif g.staged_object_ref.startswith("CITY:"): CityMunicipality.objects.filter(id=int(g.staged_object_ref.split(":")[1])).update(is_active=True, psgc_status="ACTIVE")
+        elif g.staged_object_ref.startswith("BRGY:"): BarangayTenant.objects.filter(id=int(g.staged_object_ref.split(":")[1])).update(is_active=True, psgc_status="ACTIVE")
+        g.status = "OSEC_APPROVED"; g.osec_signature_meta = stag; g.save()
+    SystemAuditLog.objects.create(action_type="GEO_"+step.upper(), actor_name=request.user.get_full_name() or request.user.username, actor_role=stag, reference_code=g.request_ref, details=g.proposed_name + " -> " + g.status + " | " + notes)
+    return redirect("/?tier=DILG")

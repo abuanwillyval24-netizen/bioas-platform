@@ -32,3 +32,24 @@ class SupervisorySeatSecurityTests(TestCase):
         BarangayStaffProfile.objects.create(user=u, jurisdiction_level="DILG", dilg_scope="REGIONAL", assigned_region="Region III", full_name="RD3", role="DILG_ROLE", approval_status="ACTIVE", is_term_active=True)
         vis = _filter_seat_apps(type("R",(),{"user":u})())
         self.assertIn(a1, vis); self.assertNotIn(a2, vis)
+
+    def test_dilg_domain_and_pacc_manual_review(self):
+        r_bad = self.client.post("/apply-seat/", {"seat_role_code":"OSEC","psgc_code":"0000000000","applicant_full_name":"Fake","applicant_email":"x@https://evil.com","client_hw_mode":"desktop"}, HTTP_USER_AGENT="Mozilla/5.0 (Windows NT 10.0; Win64; x64)")
+        self.assertEqual(SupervisorySeatApplication.objects.count(), 0)
+        self.client.post("/apply-seat/", {"seat_role_code":"PACS","psgc_code":"0000000000","applicant_full_name":"PACC","applicant_email":"paccrecords@gmail.com","client_hw_mode":"desktop"}, HTTP_USER_AGENT="Mozilla/5.0 (Windows NT 10.0; Win64; x64)")
+        a = SupervisorySeatApplication.objects.first()
+        self.assertEqual(a.status, "PENDING_REVIEW"); self.assertEqual(a.review_notes, "MANUAL_ADMIN_REVIEW")
+
+    def test_tier4_rbac_oic_and_geo_state_machine(self):
+        from governance.models import GeographicChangeRequest
+        from governance.supervisory_auth import dilg_can
+        u_uslg = User.objects.create_user(username="uslg1", email="uslg@dilg.gov.ph", password="Pass123!")
+        BarangayStaffProfile.objects.create(user=u_uslg, jurisdiction_level="DILG", dilg_scope="NATIONAL", full_name="USLG", role="DILG_ROLE", approval_status="ACTIVE", is_term_active=True)
+        SupervisorySeatApplication.objects.create(target_tier="DILG_NATIONAL", psgc_code="0000000000", jurisdiction_label="Central", seat_role_code="USLG", seat_role_title="USLG", applicant_full_name="USLG", applicant_email="uslg@dilg.gov.ph", status="ACTIVATED")
+        req_u = type("R",(),{"user":u_uslg})()
+        self.assertTrue(dilg_can(req_u, "FINAL_APPROVE_GEO"))
+        u_osec = User.objects.create_user(username="osec1", email="osec@dilg.gov.ph", password="Pass123!")
+        BarangayStaffProfile.objects.create(user=u_osec, jurisdiction_level="DILG", dilg_scope="NATIONAL", full_name="OSEC", role="DILG_ROLE", approval_status="ACTIVE", is_term_active=True)
+        SupervisorySeatApplication.objects.create(target_tier="DILG_NATIONAL", psgc_code="0000000000", jurisdiction_label="Central", seat_role_code="OSEC", seat_role_title="OSEC", applicant_full_name="OSEC", applicant_email="osec@dilg.gov.ph", status="ACTIVATED")
+        self.assertFalse(dilg_can(req_u, "FINAL_APPROVE_GEO"))
+        self.assertTrue(dilg_can(type("R",(),{"user":u_osec})(), "FINAL_APPROVE_GEO"))
