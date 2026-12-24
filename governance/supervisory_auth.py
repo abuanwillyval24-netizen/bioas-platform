@@ -262,12 +262,14 @@ def apply_seat_wizard(request):
                 error = lock_msg
             elif flooded:
                 error = "Anti-Flood Guard: Only 1 seat application is permitted per 24 hours from this device/IP or email."
+            elif not _is_desktop_workstation(request):
+                error = "Security Policy: Supervisory & Elected Seat Applications require a physical Desktop Workstation (mobile/tablet browsers blocked)."
             elif meta[0] == "DILG_NATIONAL" and not email.endswith("@dilg.gov.ph"):
                 error = "DILG National strictly requires an official @dilg.gov.ph email address."
             else:
                 is_nat = (meta[0] == "DILG_NATIONAL")
                 otp_plain = str(random.randint(100000, 999999)) if is_nat else ""
-                app = SupervisorySeatApplication.objects.create(target_tier=meta[0], psgc_code=psgc_code, jurisdiction_label=j_label or psgc_code, seat_role_code=role_code, seat_role_title=meta[1], tenure_type=meta[2], applicant_full_name=full_name, applicant_email=email, applicant_mobile=mobile, proof_document_type=proof_type, proof_file=proof_file, client_ip=client_ip, device_fingerprint=ua_str[:250], geolocation_hint=f"IP-Prefix {ip_prefix} | {chr(77)+chr(111)+chr(98)+chr(105)+chr(108)+chr(101) if is_mobile else chr(68)+chr(101)+chr(115)+chr(107)+chr(116)+chr(111)+chr(112)}", status="OTP_PENDING" if is_nat else "PENDING_REVIEW")
+                app = SupervisorySeatApplication.objects.create(target_tier=meta[0], psgc_code=psgc_code, jurisdiction_label=j_label or psgc_code, seat_role_code=role_code, seat_role_title=meta[1], tenure_type=meta[2], applicant_full_name=full_name, applicant_email=email, applicant_mobile=mobile, proof_document_type=proof_type, proof_file=proof_file, client_ip=client_ip, device_fingerprint=ua_str[:250], geolocation_hint=_ip_geo_hint(client_ip), status="OTP_PENDING" if is_nat else "PENDING_REVIEW")
                 if is_nat:
                     app.otp_hash = hashlib.sha256(f"{app.application_ref}:{otp_plain}".encode()).hexdigest()
                     app.save(update_fields=["otp_hash"])
@@ -279,3 +281,63 @@ def apply_seat_wizard(request):
     cities = list(CityMunicipality.objects.values("code", "name", "province__code").order_by("name"))
     barangays = list(BarangayTenant.objects.values("tenant_code", "name", "city_municipality__code").order_by("name"))
     return render(request, "governance/apply_seat.html", {"error": error, "success": success, "otp_app": otp_app, "national_live": national_live, "provinces_json": json.dumps(provinces), "cities_json": json.dumps(cities), "barangays_json": json.dumps(barangays)})
+
+import urllib.request
+
+def _ip_geo_hint(ip_str):
+    if not ip_str or ip_str.startswith(("127.", "10.", "192.168.", "172.")):
+        return "Local / Private Network"
+    try:
+        url = f"http://ip-api.com/json/{ip_str}?fields=status,country,regionName,city,isp"
+        with urllib.request.urlopen(url, timeout=2) as r:
+            d = json.loads(r.read().decode())
+            if d.get("status") == "success":
+                return f"{d.get('city','')}, {d.get('regionName','')}, {d.get('country','')} [{d.get('isp','')}]"
+    except Exception:
+        pass
+    return "Region Unresolved"
+
+def _is_desktop_workstation(request):
+    ua = (request.META.get("HTTP_USER_AGENT") or "").lower()
+    sec_mob = (request.META.get("HTTP_SEC_CH_UA_MOBILE") or "").strip()
+    client_hw = (request.POST.get("client_hw_mode") or "").strip().lower()
+    if sec_mob == "?1" or client_hw == "mobile":
+        return False
+    for k in ("android", "iphone", "ipad", "ipod", "mobile", "tablet"):
+        if k in ua:
+            return False
+    return True
+
+import secrets
+from django.shortcuts import redirect
+from governance.models import OfficialInviteToken
+
+def supervisory_seat_action(request):
+    if not request.user.is_authenticated or request.method != "POST":
+        return redirect("/?tier=DILG")
+    app_id = request.POST.get("app_id")
+    action = (request.POST.get("action") or "").strip()
+    app = SupervisorySeatApplication.objects.filter(id=app_id).first()
+    if not app:
+        return redirect("/?tier=DILG")
+    actor = request.user.get_full_name() or request.user.username
+    if action == "reject":
+        app.status = "REJECTED_IMPOSTOR"
+        app.approvedBy = actor
+        app.review_notes = (request.POST.get("review_notes") or "Rejected by DILG").strip()
+        app.save(update_fields=["status", "approvedBy", "review_notes"])
+    elif action in ("approve", "resend"):
+        meta = ROLE_MAPOUG.get(app.seat_role_code, ("CITY", app.seat_role_title, "ELECTED_TERM", "MAYOR"))
+        j_map = {"DILG_NATIONAL": "DILG", "DILG_FIELD": "DILG", "PROVINCE": "PROVINCE", "CITY": "LGU_CITY", "BARANGAY": "BARANGAY"}
+        sc_map = {"OSEC": "NATIONAL", "USLG": "NATIONAL", "BLGS": "NATIONAL", "PACS": "NATIONAL", "RD_DILG": "REGIONAL", "PD_DILG": "PROVINCIAL", "CMLGOO": "CITY_MUNI"}
+        tok_str = secrets.token_urlsafe(32)
+        inv = OfficialInviteToken.objects.create(token=tok_str, full_name=app.applicant_full_name, email=app.applicant_email, role=meta[3], jurisdiction_level=j_map.get(app.target_tier, "LGU_CITY"), dilg_scope=sc_map.get(app.seat_role_code, "NONE"), assigned_city=CityMunicipality.objects.filter(code=app.psgc_code).first(), assigned_province=Province.objects.filter(code=app.psgc_code).first(), barangay=BarangayTenant.objects.filter(tenant_code=app.psgc_code).first(), invited_by=actor, expires_at=timezone.now() + timedelta(hours=48))
+        app.invite_resend_count = (app.invite_resend_count or 0) + (1 if action == "resend" else 0)
+        app.status = "RESENT_INVITE" if action == "resend" else "APPROVED_INVITE_SENT"
+        app.approvedBy = actor
+        app.invite_token = inv
+        app.last_invite_sent_at = timezone.now()
+        app.save()
+        act_url = request.build_absolute_uri(f"/activate-official/{tok_str}/")
+        send_mail(f"[BIOAS Official Seat Invite] {app.application_ref}", f"Ref: {app.application_ref} | Seat: {app.seat_role_title} | Link: {act_url}", None, [app.applicant_email], fail_silently=True)
+    return redirect("/?tier=DILG")
