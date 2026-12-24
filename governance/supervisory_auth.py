@@ -336,6 +336,18 @@ def supervisory_seat_action(request):
         app.approvedBy = actor
         app.review_notes = (request.POST.get("review_notes") or "Rejected by DILG").strip()
         app.save(update_fields=["status", "approvedBy", "review_notes"])
+    elif action == "revoke":
+        app.status = "REVOKED"
+        app.approvedBy = actor
+        app.review_notes = (request.POST.get("review_notes") or "Seat revoked & reopened by DILG").strip()
+        if app.invite_token:
+            app.invite_token.is_used = True
+            app.invite_token.save(update_fields=["is_used"])
+        app.save(update_fields=["status", "approvedBy", "review_notes"])
+        for sp in BarangayStaffProfile.objects.filter(user__email__iexact=app.applicant_email, is_term_active=True):
+            sp.is_term_active = False
+            sp.approval_status = "REVOKED"
+            sp.save(update_fields=["is_term_active", "approval_status"])
     elif action in ("approve", "resend"):
         meta = ROLE_MAPOUG.get(app.seat_role_code, ("CITY", app.seat_role_title, "ELECTED_TERM", "MAYOR"))
         j_map = {"DILG_NATIONAL": "DILG", "DILG_FIELD": "DILG", "PROVINCE": "PROVINCE", "CITY": "LGU_CITY", "BARANGAY": "BARANGAY"}
