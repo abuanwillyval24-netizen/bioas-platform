@@ -219,7 +219,7 @@ ROLE_MAPOUG = {
 def _check_psgc_occupancy(psgc_code, seat_role_code):
     pscg_code = (psgc_code or "").strip().upper()
     seat_role_code = (seat_role_code or "").strip().upper()
-    active_app = SupervisorySeatApplication.objects.filter(pscg_code=psgc_code, seat_role_code=seat_role_code, status__in=["APPROVED_INVITE_SENT", "RESENT_INVITE", "ACTIVATED"]).first()
+    active_app = SupervisorySeatApplication.objects.filter(psgc_code=psgc_code, seat_role_code=seat_role_code, status__in=["APPROVED_INVITE_SENT", "RESENT_INVITE", "ACTIVATED"]).first()
     if active_app:
         return True, f"Seat Locked ({active_app.get_status_display()} - Ref {active_app.application_ref})"
     return False, "Open for Official Claim & Verification"
