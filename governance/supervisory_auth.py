@@ -229,7 +229,12 @@ def api_seat_occupancy(request):
     role = request.GET.get("role", "")
     locked, msg = _check_psgc_occupancy(psgc, role)
     pending_count = SupervisorySeatApplication.objects.filter(psgc_code=psgc.strip().upper(), seat_role_code=role.strip().upper(), status__in=["OTP_PENDING", "PENDING_REVIEW"]).count()
-    return JsonResponse({"locked": locked, "message": msg, "pending_claims": pending_count})
+    ref = (request.GET.get("ref") or "").strip().upper()
+    ref_info = ""
+    if ref:
+        rec = SupervisorySeatApplication.objects.filter(application_ref=ref).first()
+        ref_info = f"{rec.application_ref}: {rec.get_status_display()} ({rec.seat_role_title} - {rec.jurisdiction_label})" if rec else "Reference number not found."
+    return JsonResponse({"locked": locked, "message": msg, "pending_claims": pending_count, "ref_info": ref_info})
 
 @never_cache
 def apply_seat_wizard(request):
@@ -362,6 +367,7 @@ def supervisory_seat_action(request):
         app.save()
         act_url = request.build_absolute_uri(f"/activate-official/{tok_str}/")
         send_mail(f"[BIOAS Official Seat Invite] {app.application_ref}", f"Ref: {app.application_ref} | Seat: {app.seat_role_title} | Link: {act_url}", None, [app.applicant_email], fail_silently=True)
+    SystemAuditLog.objects.create(barangay=BarangayTenant.objects.filter(tenant_code=app.psgc_code).first(), action_type=f"SEAT_{action.upper()}", actor_name=actor, actor_role="DILG Oversight", reference_code=app.application_ref, details=f"{app.seat_role_title} ({app.psgc_code}) -> {app.status} | Applicant: {app.applicant_full_name}")
     return redirect("/?tier=DILG")
 
 def _filter_seat_apps(request):

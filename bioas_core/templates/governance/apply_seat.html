@@ -91,7 +91,8 @@
           <button class="btn" type="submit" id="submitSeatBtn">Submit Seat Application &amp; Route for Verification &rarr;</button>
         </form>
       {% endif %}
-      <div style="margin-top:18px;text-align:center;font-size:13px"><a href="/supervisory-login/" style="color:#1e3A8A;text-decoration:none;font-weight:600">&larr; Already Approved and Activated? Sign In at Supervisory Portal</a></div>
+      <div style="margin-top:18px;padding:12px;border:1px solid #e2e8f0;border-radius:8px;background:#f8fafc"><div style="font-size:12px;font-weight:700;color:#334155;margin-bottom:6px">Track Existing Seat Application Reference</div><div style="display:flex;gap:6px"><input id="refCheckInp" placeholder="APP-SUP-2026-0001" style="flex:1;padding:8px 10px;border:1px solid #cbd5e1;border-radius:6px;font-size:13px"><button type="button" onclick="fetch('/api/seat-occupancy/?ref='+encodeURIComponent(document.getElementById('refCheckInp').value)).then(r=>r.json()).then(d=>{document.getElementById('refCheckMsg').textContent=d.ref_info;})" style="background:#0f172a;color:#fff;border:0;padding:8px 14px;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer">Check Status</button></div><div id="refCheckMsg" style="font-size:12px;color:#1e3a8a;font-weight:700;margin-top:6px"></div></div>
+<div style="margin-top:18px;text-align:center;font-size:13px"><a href="/supervisory-login/" style="color:#1e3A8A;text-decoration:none;font-weight:600">&larr; Already Approved and Activated? Sign In at Supervisory Portal</a></div>
     </div>
   </div>
   <script>
