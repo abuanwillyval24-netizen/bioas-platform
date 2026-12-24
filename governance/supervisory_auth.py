@@ -271,7 +271,7 @@ def apply_seat_wizard(request):
             full_name = (request.POST.get("applicant_full_name") or "").strip()
             email = (request.POST.get("applicant_email") or "").strip().lower()
             mobile = (request.POST.get("applicant_mobile") or "").strip()
-            proof_type = (request.POST.get("proof_document_type") or "COMELEC Proclamation / DILG Special Order").strip()
+            proof_type = (request.POST.get("proof_doc_type") or POST.get("proof_document_type") or "COMELEC Proclamation / DILG Special Order").strip()
             proof_file = request.FILES.get("proof_file")
             meta = ROLE_MAPOUG.get(role_code)
             locked, lock_msg = _check_psgc_occupancy(psgc_code, role_code)
