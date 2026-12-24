@@ -317,7 +317,8 @@ def supervisory_seat_action(request):
         return redirect("/?tier=DILG")
     app_id = request.POST.get("app_id")
     action = (request.POST.get("action") or "").strip()
-    app = SupervisorySeatApplication.objects.filter(id=app_id).first()
+    allowed_ids = {a.id for a in _filter_seat_apps(request)}
+    app = SupervisorySeatApplication.objects.filter(id=app_id, id__in=allowed_ids).first()
     if not app:
         return redirect("/?tier=DILG")
     actor = request.user.get_full_name() or request.user.username
@@ -341,3 +342,28 @@ def supervisory_seat_action(request):
         act_url = request.build_absolute_uri(f"/activate-official/{tok_str}/")
         send_mail(f"[BIOAS Official Seat Invite] {app.application_ref}", f"Ref: {app.application_ref} | Seat: {app.seat_role_title} | Link: {act_url}", None, [app.applicant_email], fail_silently=True)
     return redirect("/?tier=DILG")
+
+def _filter_seat_apps(request):
+    from governance.models import SupervisorySeatApplication, BarangayStaffProfile, Province, CityMunicipality, BarangayTenant
+    qs = SupervisorySeatApplication.objects.select_related("invite_token").all()
+    if request.user.is_superuser:
+        return list(qs[:50])
+    sp = BarangayStaffProfile.objects.filter(user=request.user).select_related("assigned_city", "assigned_province").first()
+    if not sp or sp.jurisdiction_level != "DILG":
+        return []
+    scope = (sp.dilg_scope or "").upper()
+    if scope == "NATIONAL":
+        return list(qs[:50])
+    pscgs = set()
+    if scope == "REGIONAL" and sp.assigned_region:
+        provs = list(Province.objects.filter(region=sp.assigned_region).values_list("code", flat=True))
+        cities = list(CityMunicipality.objects.filter(province__code__in=provs).values_list("code", flat=True))
+        pscgs.update(provs + cities)
+    elif scope == "PROVINCIAL" and sp.assigned_province:
+        cities = list(CityMunicipality.objects.filter(province=sp.assigned_province).values_list("code", flat=True))
+        brgys = list(BarangayTenant.objects.filter(city_municipality__code__in=cities).values_list("tenant_code", flat=True))
+        psggs.update([sp.assigned_province.code] + cities + brgys)
+    elif scope == "CITY_MUNI" and sp.assigned_city:
+        brgys = list(BarangayTenant.objects.filter(city_municipality=sp.assigned_city).values_list("tenant_code", flat=True))
+        pscgs.update([sp.assigned_city.code] + brgys)
+    return list(qs.filter(psgc_code__in=pscgs)[:50])

@@ -2279,8 +2279,8 @@ def command_dashboard(request):
                 body_template="REPUBLIC OF THE PHILIPPINES\nBARANGAY " + active_barangay.name.upper() + "\n\nDATA PRIVACY NOTICE & BARANGAY PURPOSE (RA 10173)\n\n1. Purpose of Collection: Your personal information, 2x2 photo, and supporting residency documents are collected exclusively for maintaining the official Registry of Barangay Inhabitants (RBI / 201 Master File), issuing Barangay Clearances/Certificates, health & social welfare delivery, and disaster response.\n2. Data Protection & Access: Records are protected under the Data Privacy Act of 2012 (RA 10173) and accessible only to authorized Barangay Officials.\n3. Resident Declaration: I certify that all information and documents submitted are true, accurate, and genuine.",
                 updated_by="System Default",
             )
-    from governance.models import SupervisorySeatApplication
-    seat_applications = list(SupervisorySeatApplication.objects.select_related("invite_token").all()[:50]) if tier == "DILG" else []
+    from governance.supervisory_auth import _filter_seat_apps
+    seat_applications = _filter_seat_apps(request) if tier == "DILG" else []
     tpl_name = "dilg_command.html" if tier == "DILG" else "dashboard.html"
     html_path = Path(__file__).resolve().parent.parent / "bioas_core" / "templates" / "governance" / tpl_name
     template = engines["django"].from_string(html_path.read_text(encoding="utf-8"))
