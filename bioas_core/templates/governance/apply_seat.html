@@ -96,23 +96,14 @@
     </div>
   </div>
   <script>
-    const PROVS = {{ provinces_json|safe }};
-    const CITIES = {{ cities_json|safe }};
-    const BRGYS = {{ barangays_json|safe }};
-    const roleSel = document.getElementById('zoleSel') || document.getElementById('roleSel');
-    const geoWrap = document.getElementById('geoWrap');
-    const regSel = document.getElementById('regSel');
-    const provSel = document.getElementById('brovSel') || document.getElementById('provSel');
-    const citySel = document.getElementById('citySel');
-    const brgySel = document.getElementById('brgySel');
-    const pscgInp = document.getElementById('psgcCodeInp');
-    const jSabelInp = document.getElementById('jLabelInp');
-    const badge = document.getElementById('SeatStatusBadge') || document.getElementById('seatStatusBadge');
-    const subBtn = document.getElementById('submitSeatBtn');
-    const regions = [...new Set(PROVS.map(p => p.region))].sort();
-    regions.forEach(p => { const o = document.createElement('option'); o.value = r; o.textContent = r; regSel.appendChild(o"ғgV7F6V66VB67B"&U6VfVSbt4T2ruU4rrt$u2ru52u6VFW2"vVw&7GRF7vRs6v4fVRss6&VĖfVRtDrF6VG&ff6RsV6RvVw&7GRF7v&6s&e6V7GRF7&Vu6VfVRv&6rvRs6G6V7GRF7t4trt"ruTu$$tru44"%6VFW2"bb&e6VfVRv&6rvRs'&w6V7GRF7uTu$$tru44"u6VFW2"bb6G6VfVRv&6rvRs66tfVR'&w6VfVR6G6VfVR&e6VfVR&Vu6VfVS6&VĖfVR'&w6VfVR'&w6VF5'&w6V6VV7FVDFWFWB6G6VfVR6G6VF56G6V6VV7FVDFWFWB&e6VfVR&e6VF5&e6V6VV7FVDFWFWB&Vu6VfVRТb6v4fVR&FvR674Rv&FvRVs&FvRFWD6FVBu6VV7B4t2W&6F7FF6V66VB7FGW2sb7V$'F7V$'FF6&VBG'VS&WGW&ТfWF6r6VB67W76v3rV6FUU$6VB66tfVRrg&SrV6FUU$6VB"FV&W2&W26ₒFVB&FvR674RB6VBv&FvR6VBrv&FvRVs&FvRFWD6FVBBW76vRBVFu62rrBVFu62rVFr&WfWrrrrb7V$'F7V$'fF6&VBB6VCғТ&Vu6VFDWfVDƗ7FVW"v6vRr&e6VW$DsFfVS"#6VV7B&f6RFs$e2fFW"&Vv&Vu6VfVRf$V667BF7VVB7&VFTVVVBvFrfVR6FSFWD6FVBS&e6VVD6B); });
-      const isMobHw=(navigator.maxTouchPoints>1&&window.matchMedia('(pointer:coarse)').matches)||Math.min(screen.width,screen.height)<768;document.getElementById('clientHwInp').value=isMobHw?'mobile':'desktop';if(isMobHw){badge.className='badge locked';badge.textContent='Mobile Device Detected - Supervisory Seat Application Idle (Desktop Workstation Required)';if(subBtn){subBvn.disabled=true;subBvn.textContent='Desktop Workstation Required';}}else{checkSeat();}
-    });
-    provSel.addEventListener('change', () => {
-      citySel.innerHTML = '<option value="">-- Select City / Municipality --</option>';
-      CITIES.filter(c => c.province__code === provSel.value).forEach(c => { const o = document.createElement('option'); o.value = c.code; o.textContent = c.name; citySel.appendChild(o"ғ6V66VBғ6G6VFDWfVDƗ7FVW"v6vRr'&w6VW$DsFfVS"#6VV7B&&vFs%$u2fFW"""6GV6ƗG6FR6G6VfVRf$V6"67BF7VVB7&VFTVVVBvFrfVR"FVE6FSFWD6FVB"S'&w6VVD6Bғ6V66VBғ'&w6VFDWfVDƗ7FVW"v6vRr6V66VB&U6VFDWfVDƗ7FVW"v6vRr6V66VB6V66VB67&C&GF
+const PROVS={{ provinces_json|safe }},CITIES={{ cities_json|safe }},BRGYS={{ barangays_json|safe }};
+const g=id=>document.getElementById(id),roleSel=g("roleSel"),geoWrap=g("geoWrap"),regSel=g("regSel"),provSel=g("provSel"),citySel=g("citySel"),brgySel=g("brgySel"),psgcInp=g("psgcCodeInp"),jLabelInp=g("jLabelInp"),badge=g("seatStatusBadge"),subBtn=g("submitSeatBtn");
+[...new Set(PROVS.map(x=>x.region))].sort().forEach(r=>{let o=document.createElement("option");o.value=o.textContent=r;regSel.appendChild(o);});
+function checkSeat(){const r=roleSel.value;if(["OSEC","USLG","BLGS","PACS"].includes(r)){geoWrap.style.display="none";psgcInp.value="0000000000";jLabelInp.value="DILG National Central Office";}else{geoWrap.style.display="block";provSel.style.display=regSel.value?"block":"none";citySel.style.display=(["CMLGOO","MAYOR","PUNONG_BARANGAY","SK_CHAIR"].includes(r)&&provSel.value)?"block":"none";brgySel.style.display=(["PUNONG_BARANGAY","SK_CHAIR"].includes(r)&&citySel.value)?"block":"none";psgcInp.value=brgySel.value||citySel.value||provSel.value||regSel.value;let s=brgySel.value?brgySel:(citySel.value?citySel:(provSel.value?provSel:regSel));jLabelInp.value=s.value?s.options[s.selectedIndex].text:"";}if(!psgcInp.value){badge.className="badge open";badge.textContent="Select PSGC jurisdiction to check seat status";if(subBtn)subBtn.disabled=true;return;}fetch("/api/seat-occupancy/?psgc="+encodeURIComponent(psgcInp.value)+"&role="+encodeURIComponent(r)).then(x=>x.json()).then(d=>{badge.className=d.locked?"badge locked":"badge open";badge.textContent=d.message+(d.pending_claims?" ("+d.pending_claims+" pending)":"");if(subBtn)subBtn.disabled=!!d.locked;});}
+regSel.onchange=()=>{provSel.innerHTML="<option value=>-- Select Province --</option>";PROVS.filter(x=>x.region===regSel.value).forEach(x=>{let o=document.createElement("option");o.value=x.code;o.textContent=x.name;provSel.appendChild(o);});checkSeat();};
+provSel.onchange=()=>{citySel.innerHTML="<option value=>-- Select City / Municipality --</option>";CITIES.filter(x=>x.province__code===provSel.value).forEach(x=>{let o=document.createElement("option");o.value=x.code;o.textContent=x.name;citySel.appendChild(o);});checkSeat();};
+citySel.onchange=()=>{brgySel.innerHTML="<option value=>-- Select Barangay --</option>";BRGYS.filter(x=>x.city_municipality__code===citySel.value).forEach(x=>{let o=document.createElement("option");o.value=x.tenant_code;o.textContent=x.name;brgySel.appendChild(o);});checkSeat();};
+brgySel.onchange=checkSeat;roleSel.onchange=checkSeat;const isMob=(navigator.maxTouchPoints>1&&window.matchMedia("(pointer:coarse)").matches)||Math.min(screen.width,screen.height)<768;g("clientHwInp").value=isMob?"mobile":"desktop";if(isMob){badge.className="badge locked";badge.textContent="Mobile Device Detected - Desktop Workstation Required";if(subBtn){subBtn.disabled=true;subBtn.textContent="Desktop Workstation Required";}}else{checkSeat();}
+</script>
+</body>
+</html>
