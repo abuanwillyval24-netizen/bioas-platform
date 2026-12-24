@@ -139,6 +139,15 @@ def activate_official_invite(request, token):
             )
             inv.is_used = True
             inv.save(update_fields=["is_used"])
+            app_rec = SupervisorySeatApplication.objects.filter(invite_token=inv).first()
+            if app_rec:
+                app_rec.status = "ACTIVATED"
+                app_rec.save(update_fields=["status"])
+                if app_rec.tenure_type == "ELECTED_TERM":
+                    for old_p in BarangayStaffProfile.objects.filter(jurisdiction_level=inv.jurisdiction_level, role=inv.role, barangay=inv.barangay, assigned_city=inv.assigned_city, assigned_province=inv.assigned_province, is_term_active=True).exclude(id=done_prof.id):
+                        old_p.is_term_active = False
+                        old_p.approval_status = "TERM_ENDED"
+                        old_p.save(update_fields=["is_term_active", "approval_status"])
             TrustedLoginDevice.objects.update_or_create(account_key=f"OFF:{u.id}", device_token_hash=dev_hash, defaults={"device_label": ua_str, "ip_prefix": ip_prefix, "is_approved_workstation": True})
             try:
                 portal_url = request.build_absolute_uri("/supervisory-login/" if inv.jurisdiction_level != "BARANGAY" else "/login/")
