@@ -2281,7 +2281,7 @@ def command_dashboard(request):
             )
     from governance.supervisory_auth import _filter_seat_apps
     seat_applications = _filter_seat_apps(request) if tier == "DILG" else []
-    seat_audit_logs = list(SystemAuditLog.objects.filter(action_type__startswith="SEAT_").order_by("-created_at")[:25]) if tier == "DILG" else []
+    seat_audit_logs = list(SystemAuditLog.objects.filter(action_type__startswith="SEAT_").order_by("-timestamp")[:25]) if tier == "DILG" else []
     tpl_name = "dilg_command.html" if tier == "DILG" else "dashboard.html"
     html_path = Path(__file__).resolve().parent.parent / "bioas_core" / "templates" / "governance" / tpl_name
     template = engines["django"].from_string(html_path.read_text(encoding="utf-8"))
