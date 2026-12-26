@@ -462,22 +462,36 @@ def geo_change_action(request):
     if step == "submit_intake":
         sp = BarangayStaffProfile.objects.filter(user=request.user, is_term_active=True).first()
         if not (dilg_can(request, "INTAKE_SCREEN") or (sp and sp.jurisdiction_level == "DILG")): return redirect("/?tier=DILG")
-        g = GeographicChangeRequest.objects.create(change_type=request.POST.get("change_type") or "ADD_BARANGAY", status="INTAKE_SCREENED", proposed_psgc_code=(request.POST.get("proposed_psgc_code") or "").strip(), proposed_name=(request.POST.get("proposed_name") or "").strip(), target_region=(request.POST.get("target_region") or "").strip(), parent_province_id=request.POST.get("parent_province_id") or None, parent_city_id=request.POST.get("parent_city_id") or None, legal_basis=(request.POST.get("legal_basis") or "").strip(), plebiscite_certificate=request.FILES.get("plebiscite_certificate"), boundary_description=(request.POST.get("boundary_description") or "").strip(), submitted_by=request.user)
+        absorb = (request.POST.get("absorbed_psgc_codes") or "").strip()
+        bdesc = (request.POST.get("boundary_description") or "").strip()
+        if absorb: bdesc = f"[ABSORB:{absorb}] {bdesc}"
+        g = GeographicChangeRequest.objects.create(change_type=request.POST.get("change_type") or "ADD_BARANGAY", status="INTAKE_SCREENED", proposed_psgc_code=(request.POST.get("proposed_psgc_code") or "").strip(), proposed_name=(request.POST.get("proposed_name") or "").strip(), target_region=(request.POST.get("target_region") or "").strip(), parent_province_id=request.POST.get("parent_province_id") or None, parent_city_id=request.POST.get("parent_city_id") or None, legal_basis=(request.POST.get("legal_basis") or "").strip(), plebiscite_certificate=request.FILES.get("plebiscite_certificate"), boundary_description=bdesc, submitted_by=request.user)
         SystemAuditLog.objects.create(action_type="GEO_INTAKE_SCREENED", actor_name=request.user.get_full_name() or request.user.username, actor_role=stag, reference_code=g.request_ref, details=g.proposed_name + " (" + g.proposed_psgc_code + ") routed to BLGS.")
         return redirect("/?tier=DILG")
     g = GeographicChangeRequest.objects.filter(id=request.POST.get("geo_id")).first()
     if not g: return redirect("/?tier=DILG")
     notes = (request.POST.get("notes") or "").strip()
+    pcode = g.proposed_psgc_code.strip()
     if step == "blgs_validate" and g.status == "INTAKE_SCREENED" and dilg_can(request, "STAGE_GEO"):
         if g.change_type == "ADD_PROVINCE":
-            o, _ = Province.objects.get_or_create(code=g.proposed_psgc_code, defaults={"name":g.proposed_name, "region":g.target_region or "Region III", "is_active":False, "psgc_status":"STAGED"})
+            o, _ = Province.objects.get_or_create(code=pcode[:5], defaults={"name":g.proposed_name, "region":g.target_region or "Region III", "is_active":False, "psgc_status":"STAGED"})
             g.staged_object_ref = "PROVINCE:" + str(o.id)
         elif g.change_type in ("ADD_CITY_MUNI","SPLIT_MERGE_LGU") and g.parent_province:
-            o, _ = CityMunicipality.objects.get_or_create(code=g.proposed_psgc_code, defaults={"province":g.parent_province, "name":g.proposed_name, "is_active":False, "psgc_status":"STAGED"})
+            o, _ = CityMunicipality.objects.get_or_create(code=pcode[:7], defaults={"province":g.parent_province, "name":g.proposed_name, "is_active":False, "psgc_status":"STAGED"})
             g.staged_object_ref = "CITY:" + str(o.id)
-        elif g.change_type == "ADD_BARANGAY" and g.parent_city:
-            o, _ = BarangayTenant.objects.get_or_create(tenant_code=g.proposed_psgc_code, defaults={"city_municipality":g.parent_city, "name":g.proposed_name, "is_active":False, "psgc_status":"STAGED"})
+        elif g.change_type in ("ADD_BARANGAY","SPLIT_UNIT") and g.parent_city:
+            tcode = pcode if pcode.startswith("BRGY-") else f"BRGY-{pcode.zfill(10)}"
+            o, _ = BarangayTenant.objects.get_or_create(tenant_code=tcode, defaults={"city_municipality":g.parent_city, "name":g.proposed_name, "is_active":False, "psgc_status":"STAGED"})
             g.staged_object_ref = "BRGY:" + str(o.id)
+        elif g.change_type in ("RURAL_TO_URBAN","URBAN_TO_RURAL"):
+            tcode = pcode if pcode.startswith("BRGY-") else f"BRGY-{pcode.zfill(10)}"
+            o = BarangayTenant.objects.filter(tenant_code=tcode).first() or BarangayTenant.objects.filter(name__iexact=g.proposed_name).first()
+            if o: g.staged_object_ref = "BRGY:" + str(o.id)
+        elif g.change_type in ("UPGRADE_CITY","UPGRADE_HUC","RENAME_REASSIGN","MERGE_UNITS"):
+            cm = CityMunicipality.objects.filter(code__startswith=pcode[:7]).first() or CityMunicipality.objects.filter(name__iexact=g.proposed_name).first()
+            br = BarangayTenant.objects.filter(tenant_code__icontains=pcode).first()
+            if cm: g.staged_object_ref = "CITY:" + str(cm.id)
+            elif br: g.staged_object_ref = "BRGY:" + str(br.id)
         g.status = "BLGS_VALIDATED"; g.lgc_audit_notes = notes; g.save()
     elif step == "blgs_return" and g.status == "INTAKE_SCREENED" and dilg_can(request, "STAGE_GEO"):
         g.status = "INTAKE_SCREENED"; g.lgc_audit_notes = "RETURNED BY BLGS: " + notes; g.save()
@@ -486,9 +500,43 @@ def geo_change_action(request):
     elif step == "uslg_return" and g.status == "BLGS_VALIDATED" and dilg_can(request, "ENDORSE_USLG"):
         g.status = "BLGS_VALIDATED"; g.uslg_endorsement_notes = "RETURNED BY USLG: " + notes; g.save()
     elif step == "osec_approve" and g.status == "USLG_ENDORSED" and dilg_can(request, "FINAL_APPROVE_GEO"):
-        if g.staged_object_ref.startswith("PROVINCE:"): Province.objects.filter(id=int(g.staged_object_ref.split(":")[1])).update(is_active=True, psgc_status="ACTIVE")
-        elif g.staged_object_ref.startswith("CITY:"): CityMunicipality.objects.filter(id=int(g.staged_object_ref.split(":")[1])).update(is_active=True, psgc_status="ACTIVE")
-        elif g.staged_object_ref.startswith("BRGY:"): BarangayTenant.objects.filter(id=int(g.staged_object_ref.split(":")[1])).update(is_active=True, psgc_status="ACTIVE")
+        if g.staged_object_ref.startswith("PROVINCE:"):
+            pid = int(g.staged_object_ref.split(":")[1])
+            upd = {"is_active": True, "psgc_status": "ACTIVE"}
+            if g.proposed_name: upd["name"] = g.proposed_name
+            if g.target_region: upd["region"] = g.target_region
+            Province.objects.filter(id=pid).update(**upd)
+        elif g.staged_object_ref.startswith("CITY:"):
+            cid = int(g.staged_object_ref.split(":")[1])
+            cm = CityMunicipality.objects.filter(id=cid).first()
+            if cm:
+                cm.is_active = True; cm.psgc_status = "ACTIVE"
+                if g.proposed_name: cm.name = g.proposed_name
+                if g.change_type == "UPGRADE_CITY": cm.lgu_type = "CITY"
+                elif g.change_type == "UPGRADE_HUC":
+                    cm.lgu_type = "HUC"
+                    reg_n = g.target_region or (cm.province.region if cm.province else "Region III")
+                    huc_p, _ = Province.objects.get_or_create(name=f"{reg_n} (Independent / HUC)", defaults={"code": f"{cm.code[:2]}HUC", "region": reg_n})
+                    cm.province = huc_p
+                elif g.parent_province: cm.province = g.parent_province
+                cm.save()
+        elif g.staged_object_ref.startswith("BRGY:"):
+            bid = int(g.staged_object_ref.split(":")[1])
+            br = BarangayTenant.objects.filter(id=bid).first()
+            if br:
+                br.is_active = True; br.psgc_status = "ACTIVE"
+                if g.proposed_name: br.name = g.proposed_name
+                if g.parent_city: br.city_municipality = g.parent_city
+                if g.change_type == "RURAL_TO_URBAN": br.barangay_classification = "URBAN"
+                elif g.change_type == "URBAN_TO_RURAL": br.barangay_classification = "RURAL"
+                if g.plebiscite_certificate: br.classification_supporting_doc = g.plebiscite_certificate
+                br.classification_updated_at = timezone.now(); br.classification_updated_by = stag
+                br.save()
+        if g.boundary_description.startswith("[ABSORB:") and "]" in g.boundary_description:
+            raw_abs = g.boundary_description.split("]", 1)[0].replace("[ABSORB:", "")
+            for ac in [x.strip() for x in raw_abs.split(",") if x.strip()]:
+                BarangayTenant.objects.filter(tenant_code__icontains=ac).update(is_active=False, psgc_status="MERGED")
+                CityMunicipality.objects.filter(code__startswith=ac[:7]).update(is_active=False, psgc_status="MERGED")
         g.status = "OSEC_APPROVED"; g.osec_signature_meta = stag; g.save()
     SystemAuditLog.objects.create(action_type="GEO_"+step.upper(), actor_name=request.user.get_full_name() or request.user.username, actor_role=stag, reference_code=g.request_ref, details=g.proposed_name + " -> " + g.status + " | " + notes)
     return redirect("/?tier=DILG")
