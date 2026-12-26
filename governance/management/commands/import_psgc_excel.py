@@ -1,31 +1,31 @@
-import os, openpyxl
+import os, json, gzip, openpyxl
 from django.core.management.base import BaseCommand
 from governance.models import Province, CityMunicipality, BarangayTenant
 
 class Command(BaseCommand):
-    help = 'Import official PSA 10-digit PSGC Excel (18 Regions, Provinces/HUCs, Cities/Municipalities, and optional Barangays)'
+    help = 'Import official PSA 10-digit PSGC (18 Regions, Provinces/HUCs, Cities/Municipalities, and 42,010 Barangays)'
 
     def add_arguments(self, parser):
-        parser.add_argument('--file', default=os.path.expanduser('~/Downloads/PSGC-3Q-2026-Publication-Datafile.xlsx'))
-        parser.add_argument('--include-barangays', action='store_true', help='Also import all 42,010 Barangays as PENDING_APPROVAL tenants')
+        default_gz = os.path.join(os.path.dirname(__file__), '..', '..', 'data', 'psgc_3q2026.json.gz')
+        parser.add_argument('--file', default=default_gz)
+        parser.add_argument('--include-barangays', action='store_true', default=True)
 
     def handle(self, *args, **opts):
         fpath = opts['file']
         if not os.path.exists(fpath):
             self.stderr.write(f'File not found: {fpath}')
             return
-        wb = openpyxl.load_workbook(fpath, read_only=True)
-        ws = wb['PSGC']
+        if fpath.endswith('.gz'):
+            rows = json.loads(gzip.open(fpath, 'rt', encoding='utf-8').read())
+        else:
+            wb = openpyxl.load_workbook(fpath, read_only=True)
+            ws = wb['PSGC']
+            rows = [[str(r[1]).strip().zfill(10), str(r[2]).strip(), str(r[4] or '').strip(), str(r[6] or '').strip(), str(r[8] or '').strip().upper()] for r in ws.iter_rows(min_row=2, values_only=True) if r and r[1] and r[2]]
         reg_map, prov_map, city_map = {}, {}, {}
-        p_cnt = c_cnt = b_cnt = 0
-        for row in ws.iter_rows(min_row=2, values_only=True):
-            if not row or not row[1] or not row[2]:
-                continue
-            code = str(row[1]).strip().zfill(10)
-            name = str(row[2]).strip()
-            lvl = str(row[4] or '').strip()
-            cclass = str(row[6] or '').strip()
-            ur = str(row[8] or '').strip().upper()
+        existing_codes = set(BarangayTenant.objects.values_list('tenant_code', flat=True))
+        existing_pairs = set((cid, nm.lower()) for cid, nm in BarangayTenant.objects.values_list('city_municipality_id', 'name'))
+        b_batch = []
+        for code, name, lvl, cclass, ur in rows:
             r2, p5, c7 = code[:2], code[:5], code[:7]
             if lvl == 'Reg':
                 reg_map[r2] = name
@@ -36,7 +36,6 @@ class Command(BaseCommand):
                     prov.region = reg_name
                     prov.save(update_fields=['region'])
                 prov_map[p5] = prov
-                p_cnt += 1
             elif lvl in ('City', 'Mun'):
                 prov = prov_map.get(p5)
                 if not prov:
@@ -49,14 +48,17 @@ class Command(BaseCommand):
                 if not city:
                     city = CityMunicipality.objects.create(province=prov, code=c7, name=name, lgu_type=ltype)
                 city_map[c7] = city
-                c_cnt += 1
             elif lvl == 'Bgy' and opts['include_barangays']:
                 city = city_map.get(c7)
                 if not city:
                     continue
-                bclass = 'URBAN' if ur == 'U' else 'RURAL'
                 tcode = f'BRGY-{code}'
-                if not BarangayTenant.objects.filter(tenant_code=tcode).exists() and not BarangayTenant.objects.filter(city_municipality=city, name__iexact=name).exists():
-                    BarangayTenant.objects.create(city_municipality=city, tenant_code=tcode, name=name, barangay_classification=bclass, provision_status='PENDING_APPROVAL')
-                    b_cnt += 1
-        self.stdout.write(self.style.SUCCESS(f'PSGC Import Complete: {len(reg_map)} Regions, {p_cnt} Provinces, {c_cnt} Cities/Municipalities, {b_cnt} New Barangays.'))
+                if tcode in existing_codes or (city.id, name.lower()) in existing_pairs:
+                    continue
+                existing_codes.add(tcode)
+                existing_pairs.add((city.id, name.lower()))
+                bclass = 'URBAN' if ur == 'U' else 'RURAL'
+                b_batch.append(BarangayTenant(city_municipality=city, tenant_code=tcode, name=name, barangay_classification=bclass, status='PENDING_APPROVAL'))
+        if b_batch:
+            BarangayTenant.objects.bulk_create(b_batch, batch_size=1000, ignore_conflicts=True)
+        self.stdout.write(self.style.SUCCESS(f'PSGC Import Complete: {Province.objects.count()} Provinces, {CityMunicipality.objects.count()} Cities/Municipalities, {BarangayTenant.objects.count()} Total Barangays (+{len(b_batch)} new).'))

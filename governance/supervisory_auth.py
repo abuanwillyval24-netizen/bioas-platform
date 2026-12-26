@@ -244,6 +244,10 @@ def api_seat_occupancy(request):
     role = request.GET.get("role", "")
     locked, msg = _check_psgc_occupancy(psgc, role)
     pending_count = SupervisorySeatApplication.objects.filter(psgc_code=psgc.strip().upper(), seat_role_code=role.strip().upper(), status__in=["OTP_PENDING", "PENDING_REVIEW"]).count()
+    city_q = (request.GET.get("city") or "").strip()
+    if city_q:
+        bgys = list(BarangayTenant.objects.filter(city_municipality__code=city_q).values("tenant_code", "name").order_by("name"))
+        return JsonResponse({"barangays": bgys})
     ref = (request.GET.get("ref") or "").strip().upper()
     ref_info = ""
     if ref:
@@ -321,7 +325,7 @@ def apply_seat_wizard(request):
                     success = f"Application {app.application_ref} submitted! Routed to supervising DILG office for verification."
     provinces = list(Province.objects.values("code", "name", "region").order_by("region", "name"))
     cities = list(CityMunicipality.objects.values("code", "name", "province__code").order_by("name"))
-    barangays = list(BarangayTenant.objects.values("tenant_code", "name", "city_municipality__code").order_by("name"))
+    barangays = []
     return render(request, "governance/apply_seat.html", {"error": error, "success": success, "otp_app": otp_app, "national_live": _resolve_upstream_dilg()[0], "has_seated_dilg": _resolve_upstream_dilg()[0], "upstream_approver_email": _resolve_upstream_dilg()[1], "provinces_json": json.dumps(provinces), "cities_json": json.dumps(cities), "barangays_json": json.dumps(barangays)})
 
 import urllib.request
