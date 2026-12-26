@@ -213,6 +213,9 @@ ROLE_MAPOUG = {
     "OSEC": ("DILG_NATIONAL", "Secretary of the Interior and Local Government (OSEC)", "COTERMINOUS", "DILG_ROLE"),
     "USLG": ("DILG_NATIONAL", "Undersecretary for Local Government (USLG)", "PERMANENT_CAREER", "DILG_ROLE"),
     "BLGS": ("DILG_NATIONAL", "Bureau of Local Government Supervision (BLGS) Director", "PERMANENT_CAREER", "DILG_ROLE"),
+    "BLGS_LGRD": ("DILG_NATIONAL", "BLGS - Local Governance Relations Division (LGRD)", "CAREER_PERMANENT", "DILG_BLGS"),
+    "BLGS_PCMD": ("DILG_NATIONAL", "BLGS - Policy Compliance Monitoring Division (PCMD)", "CAREER_PERMANENT", "DILG_BLGS"),
+    "BLGD": ("DILG_NATIONAL", "Bureau of Local Government Development (BLGD)", "CAREER_PERMANENT", "DILG_BLGS"),
     "PACS": ("DILG_NATIONAL", "Public Assistance & Communication Service (PACS)", "PERMANENT_CAREER", "DILG_ROLE"),
     "RD_DILG": ("DILG_FIELD", "DILG Regional Director", "PERMANENT_CAREER", "DILG_ROLE"),
     "PD_DILG": ("DILG_FIELD", "DILG Provincial Director", "PERMANENT_CAREER", "DILG_ROLE"),
@@ -386,6 +389,29 @@ def supervisory_seat_action(request):
         return redirect("/?tier=DILG")
     app_id = request.POST.get("app_id")
     action = (request.POST.get("action") or "").strip()
+    if action == "provision_dilg_subrole":
+        sc = get_dilg_seat_context(request)
+        if not (request.user.is_superuser or dilg_can(request, "APPROVE_TIER4_SEATS") or sc.get("seat_id") in ("BLGS","USLG","OSEC")):
+            return redirect("/?tier=DILG")
+        rcode = (request.POST.get("sub_role_code") or "BLGS_LGRD").strip()
+        fname = (request.POST.get("applicant_full_name") or "").strip()
+        email = (request.POST.get("applicant_email") or "").strip().lower()
+        oref = (request.POST.get("order_ref") or "DILG Department Order").strip()
+        if not (fname and email.count("@") == 1 and email.endswith("@dilg.gov.ph")):
+            return redirect("/?tier=DILG")
+        meta = ROLE_MAPOUG.get(rcode, ("DILG_NATIONAL", rcode, "CAREER_PERMANENT", "DILG_BLGS"))
+        usec_sec_seated = BarangayStaffProfile.objects.filter(jurisdiction_level="DILG", role__in=["DILG_USLG","DILG_OSEC"], is_term_active=True, approval_status="ACTIVE", user__email__iendswith="@dilg.gov.ph").exists()
+        is_exec = request.user.is_superuser or sc.get("seat_id") in ("USLG","OSEC") or not usec_sec_seated
+        app = SupervisorySeatApplication.objects.create(target_tier="DILG_NATIONAL", seat_role_code=rcode, seat_role_title=meta[1], tenure_type=meta[2], psgc_code="0000000000", jurisdiction_label="DILG National Central Office", applicant_full_name=fname, applicant_email=email, proof_document_type=oref, proof_file=request.FILES.get("proof_file"), status="APPROVED_INVITE_SENT" if is_exec else "PENDING_REVIEW", review_notes="Provisioned by BLGS (Awaiting USEC/SEC Concurrence)" if not is_exec else "Approved & Dispatched by DILG Command")
+        actor = request.user.get_full_name() or request.user.username
+        if is_exec:
+            tok_str = secrets.token_urlsafe(32)
+            inv = OfficialInviteToken.objects.create(token=tok_str, full_name=fname, email=email, role=meta[3], jurisdiction_level="DILG", dilg_scope="NATIONAL", invited_by=actor, expires_at=timezone.now()+timedelta(hours=48))
+            app.approvedBy = actor; app.invite_token = inv; app.last_invite_sent_at = timezone.now(); app.save()
+            act_url = request.build_absolute_uri(f"/activate-official/{tok_str}/")
+            send_mail(f"[BIOAS Official DILG Division Invite] {app.application_ref}", f"Ref: {app.application_ref} | Division: {meta[1]} | Link: {act_url}", None, [email], fail_silently=True)
+        SystemAuditLog.objects.create(action_type="DILG_SUBROLE_PROVISIONED", actor_name=actor, actor_role="DILG National", reference_code=app.application_ref, details=f"{meta[1]} ({email}) -> {app.status}")
+        return redirect("/?tier=DILG")
     allowed_ids = {a.id for a in _filter_seat_apps(request)}
     app = SupervisorySeatApplication.objects.filter(id=app_id, id__in=allowed_ids).first()
     if not app:
