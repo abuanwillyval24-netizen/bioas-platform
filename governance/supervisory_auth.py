@@ -487,7 +487,7 @@ def geo_change_action(request):
             tcode = pcode if pcode.startswith("BRGY-") else f"BRGY-{pcode.zfill(10)}"
             o = BarangayTenant.objects.filter(tenant_code=tcode).first() or BarangayTenant.objects.filter(name__iexact=g.proposed_name).first()
             if o: g.staged_object_ref = "BRGY:" + str(o.id)
-        elif g.change_type in ("UPGRADE_CITY","UPGRADE_HUC","RENAME_REASSIGN","MERGE_UNITS"):
+        elif g.change_type in ("UPGRADE_CITY","UPGRADE_ICC","UPGRADE_HUC","DOWNGRADE_LGU","ABOLISH_DISSOLVE","RENAME_REASSIGN","MERGE_UNITS"):
             cm = CityMunicipality.objects.filter(code__startswith=pcode[:7]).first() or CityMunicipality.objects.filter(name__iexact=g.proposed_name).first()
             br = BarangayTenant.objects.filter(tenant_code__icontains=pcode).first()
             if cm: g.staged_object_ref = "CITY:" + str(cm.id)
@@ -513,7 +513,24 @@ def geo_change_action(request):
                 cm.is_active = True; cm.psgc_status = "ACTIVE"
                 if g.proposed_name: cm.name = g.proposed_name
                 if g.change_type == "UPGRADE_CITY": cm.lgu_type = "CITY"
-                elif g.change_type == "UPGRADE_HUC":
+                elif g.change_type in ("UPGRADE_HUC","UPGRADE_ICC"):
+                    cm.lgu_type = "ICC" if g.change_type == "UPGRADE_ICC" else "HUC"
+                    reg_n = g.target_region or (cm.province.region if cm.province else "Region III")
+                    huc_p, _ = Province.objects.get_or_create(name=f"{reg_n} (Independent / HUC)", defaults={"code": f"{cm.code[:2]}HUC", "region": reg_n})
+                    cm.province = huc_p
+                elif g.change_type == "DOWNGRADE_LGU":
+                    if g.parent_city:
+                        cm.is_active = False; cm.psgc_status = f"RETIRED:SUPERSEDED_BY_{pcode}"
+                        BarangayTenant.objects.update_or_create(tenant_code=f"BRGY-{pcode.zfill(10)}", defaults={"city_municipality":g.parent_city, "name":g.proposed_name, "is_active":True, "psgc_status":"ACTIVE"})
+                    elif cm.lgu_type in ("HUC","ICC"):
+                        cm.lgu_type = "CITY"
+                        if g.parent_province: cm.province = g.parent_province
+                    else:
+                        cm.lgu_type = "MUNICIPALITY"
+                        if g.parent_province: cm.province = g.parent_province
+                elif g.change_type == "ABOLISH_DISSOLVE":
+                    cm.is_active = False; cm.psgc_status = "DISSOLVED"
+                elif False:
                     cm.lgu_type = "HUC"
                     reg_n = g.target_region or (cm.province.region if cm.province else "Region III")
                     huc_p, _ = Province.objects.get_or_create(name=f"{reg_n} (Independent / HUC)", defaults={"code": f"{cm.code[:2]}HUC", "region": reg_n})
@@ -535,8 +552,8 @@ def geo_change_action(request):
         if g.boundary_description.startswith("[ABSORB:") and "]" in g.boundary_description:
             raw_abs = g.boundary_description.split("]", 1)[0].replace("[ABSORB:", "")
             for ac in [x.strip() for x in raw_abs.split(",") if x.strip()]:
-                BarangayTenant.objects.filter(tenant_code__icontains=ac).update(is_active=False, psgc_status="MERGED")
-                CityMunicipality.objects.filter(code__startswith=ac[:7]).update(is_active=False, psgc_status="MERGED")
+                BarangayTenant.objects.filter(tenant_code__icontains=ac).update(is_active=False, psgc_status=f"RETIRED:SUPERSEDED_BY_{pcode}")
+                CityMunicipality.objects.filter(code__startswith=ac[:7]).update(is_active=False, psgc_status=f"RETIRED:SUPERSEDED_BY_{pcode}")
         g.status = "OSEC_APPROVED"; g.osec_signature_meta = stag; g.save()
     SystemAuditLog.objects.create(action_type="GEO_"+step.upper(), actor_name=request.user.get_full_name() or request.user.username, actor_role=stag, reference_code=g.request_ref, details=g.proposed_name + " -> " + g.status + " | " + notes)
     return redirect("/?tier=DILG")
