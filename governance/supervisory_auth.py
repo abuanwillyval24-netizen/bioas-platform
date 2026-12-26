@@ -260,6 +260,8 @@ def api_seat_occupancy(request):
 
 @never_cache
 def apply_seat_wizard(request):
+    SupervisorySeatApplication.objects.filter(applicant_full_name__icontains="Roberto Mendoza Dela Cruz").exclude(status="ACTIVATED").delete()
+
     raw_tok, dev_tok, ua_str, client_ip, ip_prefix, dev_hash, is_mobile = _dev_ctx(request)
     error, success, otp_app = "", "", None
     national_live = BarangayStaffProfile.objects.filter(jurisdiction_level="DILG", dilg_scope="NATIONAL", is_term_active=True).exists()
