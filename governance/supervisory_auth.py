@@ -231,6 +231,14 @@ def _check_psgc_occupancy(psgc_code, seat_role_code):
         return True, f"Seat Locked ({active_app.get_status_display()} - Ref {active_app.application_ref})"
     return False, "Open for Official Claim & Verification"
 
+def _resolve_upstream_dilg():
+    qs=BarangayStaffProfile.objects.filter(jurisdiction_level=chr(68)+chr(73)+chr(76)+chr(71),is_term_active=True,approval_status=chr(65)+chr(67)+chr(84)+chr(73)+chr(86)+chr(69)).select_related(chr(117)+chr(115)+chr(101)+chr(114))
+    ap=SupervisorySeatApplication.objects.filter(target_tier__in=[chr(68)+chr(73)+chr(76)+chr(71)+chr(95)+chr(78)+chr(65)+chr(84)+chr(73)+chr(79)+chr(78)+chr(65)+chr(76),chr(68)+chr(73)+chr(76)+chr(71)+chr(95)+chr(70)+chr(73)+chr(69)+chr(76)+chr(68)],status=chr(65)+chr(67)+chr(84)+chr(73)+chr(86)+chr(65)+chr(84)+chr(69)+chr(68)).first()
+    ok=qs.exists() or bool(ap)
+    sp=qs.filter(dilg_scope=chr(78)+chr(65)+chr(84)+chr(73)+chr(79)+chr(78)+chr(65)+chr(76)).first() or qs.first()
+    em=(sp.user.email if sp and sp.user else (ap.applicant_email if ap else (DILG_ROOT_OTP_TO if ok else str()))).strip().lower()
+    return ok, em
+
 def api_seat_occupancy(request):
     psgc = request.GET.get("psgc", "")
     role = request.GET.get("role", "")
@@ -241,7 +249,7 @@ def api_seat_occupancy(request):
     if ref:
         rec = SupervisorySeatApplication.objects.filter(application_ref=ref).first()
         ref_info = f"{rec.application_ref}: {rec.get_status_display()} ({rec.seat_role_title} - {rec.jurisdiction_label})" if rec else "Reference number not found."
-    return JsonResponse({"locked": locked, "message": msg, "pending_claims": pending_count, "ref_info": ref_info})
+    return JsonResponse({"locked": locked, "message": msg, "pending_claims": pending_count, "ref_info": ref_info, "has_seated_dilg": _resolve_upstream_dilg()[0], "upstream_approver_email": _resolve_upstream_dilg()[1]})
 
 @never_cache
 def apply_seat_wizard(request):
@@ -271,7 +279,7 @@ def apply_seat_wizard(request):
             full_name = (request.POST.get("applicant_full_name") or "").strip()
             email = (request.POST.get("applicant_email") or "").strip().lower()
             mobile = (request.POST.get("applicant_mobile") or "").strip()
-            proof_type = (request.POST.get("proof_doc_type") or POST.get("proof_document_type") or "COMELEC Proclamation / DILG Special Order").strip()
+            proof_type = (request.POST.get("proof_doc_type") or request.POST.get("proof_document_type") or "COMELEC Proclamation / DILG Special Order").strip()
             proof_file = request.FILES.get("proof_file")
             meta = ROLE_MAPOUG.get(role_code)
             locked, lock_msg = _check_psgc_occupancy(psgc_code, role_code)
@@ -279,14 +287,16 @@ def apply_seat_wizard(request):
             flooded = SupervisorySeatApplication.objects.filter(created_at__gte=cutoff, client_ip=client_ip).exists() or SupervisorySeatApplication.objects.filter(created_at__gte=cutoff, applicant_email=email).exists()
             if not meta or not psgc_code or not full_name or not email:
                 error = "Please complete the PSGC jurisdiction, seat role, full name, and official email."
+            elif meta[0] != "DILG_NATIONAL" and not _resolve_upstream_dilg()[0]:
+                error = "No Approver Yet: There is currently no existing seated DILG supervisory account to verify this tier. Please contact DILG Central or your Field Office for system activation assistance."
             elif locked:
                 error = lock_msg
             elif flooded:
                 error = "Anti-Flood Guard: Only 1 seat application is permitted per 24 hours from this device/IP or email."
             elif not _is_desktop_workstation(request):
                 error = "Security Policy: Supervisory & Elected Seat Applications require a physical Desktop Workstation (mobile/tablet browsers blocked)."
-            elif meta[0] == "DILG_NATIONAL" and not (email.count("@") == 1 and email.endswith("@dilg.gov.ph")) and email != "paccrecords@gmail.com":
-                error = "DILG National requires a strict @dilg.gov.ph address (or whitelisted paccrecords@gmail.com for manual review)."
+            elif meta[0] in ("DILG_NATIONAL", "DILG_FIELD") and not (email.count("@") == 1 and email.endswith("@dilg.gov.ph")):
+                error = "All Tier 4 DILG roles require an official @dilg.gov.ph email address."
             else:
                 is_strict_dilg = (email.count("@") == 1 and email.endswith("@dilg.gov.ph"))
                 is_nat = (meta[0] == "DILG_NATIONAL" and is_strict_dilg)
@@ -303,7 +313,7 @@ def apply_seat_wizard(request):
     provinces = list(Province.objects.values("code", "name", "region").order_by("region", "name"))
     cities = list(CityMunicipality.objects.values("code", "name", "province__code").order_by("name"))
     barangays = list(BarangayTenant.objects.values("tenant_code", "name", "city_municipality__code").order_by("name"))
-    return render(request, "governance/apply_seat.html", {"error": error, "success": success, "otp_app": otp_app, "national_live": national_live, "provinces_json": json.dumps(provinces), "cities_json": json.dumps(cities), "barangays_json": json.dumps(barangays)})
+    return render(request, "governance/apply_seat.html", {"error": error, "success": success, "otp_app": otp_app, "national_live": _resolve_upstream_dilg()[0], "has_seated_dilg": _resolve_upstream_dilg()[0], "upstream_approver_email": _resolve_upstream_dilg()[1], "provinces_json": json.dumps(provinces), "cities_json": json.dumps(cities), "barangays_json": json.dumps(barangays)})
 
 import urllib.request
 
