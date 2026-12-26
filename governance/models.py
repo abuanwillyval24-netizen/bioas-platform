@@ -865,7 +865,7 @@ class SupervisorySeatApplication(models.Model):
     def save(self, *args, **kwargs):
         super().save(*args, **kwargs)
         if not self.application_ref:
-            self.application_ref = f"APP-SUP-{timezone.now().year}-{self.id:04d}"
+            import secrets; alph="ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; self.application_ref = f"APP-SUP-{timezone.now().year}-{''.join(secrets.choice(alph) for _ in range(8))}"
             type(self).objects.filter(pk=self.pk).update(application_ref=self.application_ref)
 
     def __str__(self):
