@@ -1,2 +1,2 @@
-release: python manage.py migrate --noinput && python manage.py import_psgc_excel --include-barangays
-web: gunicorn bioas_core.wsgi:application --bind 0.0.0.0: --workers 2 --timeout 120
+release: python manage.py migrate --noinput && python manage.py import_psgc_excel --include-barangays && python manage.py shell -c "from governance.models import SupervisorySeatApplication, OfficialInviteToken; SupervisorySeatApplication.objects.exclude(status='ACTIVATED').delete(); OfficialInviteToken.objects.filter(is_used=False).delete()"
+web: gunicorn bioas_core.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --timeout 120
