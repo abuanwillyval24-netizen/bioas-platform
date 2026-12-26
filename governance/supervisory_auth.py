@@ -275,6 +275,18 @@ def apply_seat_wizard(request):
                 error = "Incorrect 6-digit OTP from blgs@dilg.gov.ph inbox. No next steps will follow until verified."
             else:
                 otp_app.otp_verified_at = timezone.now()
+                if not _has_seated_dilg():
+                    meta = ROLE_MAPOUG.get(otp_app.seat_role_code, ("DILG_NATIONAL", otp_app.seat_role_title, "CAREER_PERMANENT", "DILG_BLGS"))
+                    tok_str = secrets.token_urlsafe(32)
+                    inv = OfficialInviteToken.objects.create(token=tok_str, full_name=otp_app.applicant_full_name, email=otp_app.applicant_email, role=meta[3], jurisdiction_level="DILG", dilg_scope="NATIONAL", invited_by="DILG Root OTP Bootstrap", expires_at=timezone.now() + timedelta(hours=48))
+                    otp_app.status = "APPROVED_INVITE_SENT"
+                    otp_app.approvedBy = "DILG Root OTP Bootstrap"
+                    otp_app.invite_token = inv
+                    otp_app.last_invite_sent_at = timezone.now()
+                    otp_app.save()
+                    act_url = request.build_absolute_uri(f"/activate-official/{tok_str}/")
+                    send_mail(f"[BIOAS Official Root Activation] {otp_app.application_ref}", f"Ref: {otp_app.application_ref} | Seat: {otp_app.seat_role_title} | Activation Link: {act_url}", None, [otp_app.applicant_email], fail_silently=True)
+                    return redirect(f"/activate-official/{tok_str}/")
                 otp_app.status = "PENDING_REVIEW"
                 otp_app.save(update_fields=["otp_verified_at", "status"])
                 success = f"DILG National OTP Verified {otp_app.application_ref}! Your claim is now queued for root invite dispatch."
