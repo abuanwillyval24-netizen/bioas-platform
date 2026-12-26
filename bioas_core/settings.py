@@ -114,6 +114,7 @@ elif EMAIL_PROVIDER == "SMTP":
     EMAIL_USE_TLS = os.environ.get("EMAIL_USE_TLS", "True").lower() in ("true", "1", "yes")
     EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "")
     EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")
+    EMAIL_TIMEOUT = int(os.environ.get(chr(34)+chr(69)+chr(77)+chr(65)+chr(73)+chr(76)+chr(95)+chr(84)+chr(73)+chr(77)+chr(69)+chr(79)+chr(85)+chr(84)+chr(34), chr(34)+chr(53)+chr(34)))
 else:
     REAL_EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
 
