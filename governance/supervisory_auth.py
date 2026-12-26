@@ -232,8 +232,8 @@ def _check_psgc_occupancy(psgc_code, seat_role_code):
     return False, "Open for Official Claim & Verification"
 
 def _resolve_upstream_dilg():
-    qs=BarangayStaffProfile.objects.filter(jurisdiction_level=chr(68)+chr(73)+chr(76)+chr(71),is_term_active=True,approval_status=chr(65)+chr(67)+chr(84)+chr(73)+chr(86)+chr(69)).select_related(chr(117)+chr(115)+chr(101)+chr(114))
-    ap=SupervisorySeatApplication.objects.filter(target_tier__in=[chr(68)+chr(73)+chr(76)+chr(71)+chr(95)+chr(78)+chr(65)+chr(84)+chr(73)+chr(79)+chr(78)+chr(65)+chr(76),chr(68)+chr(73)+chr(76)+chr(71)+chr(95)+chr(70)+chr(73)+chr(69)+chr(76)+chr(68)],status=chr(65)+chr(67)+chr(84)+chr(73)+chr(86)+chr(65)+chr(84)+chr(69)+chr(68)).first()
+    qs=BarangayStaffProfile.objects.filter(jurisdiction_level=chr(68)+chr(73)+chr(76)+chr(71),is_term_active=True,approval_status=chr(65)+chr(67)+chr(84)+chr(73)+chr(86)+chr(69)).select_related(chr(117)+chr(115)+chr(101)+chr(114)).filter(user__email__iendswith=chr(64)+chr(100)+chr(105)+chr(108)+chr(103)+chr(46)+chr(103)+chr(111)+chr(118)+chr(46)+chr(112)+chr(104))
+    ap=SupervisorySeatApplication.objects.filter(target_tier__in=[chr(68)+chr(73)+chr(76)+chr(71)+chr(95)+chr(78)+chr(65)+chr(84)+chr(73)+chr(79)+chr(78)+chr(65)+chr(76),chr(68)+chr(73)+chr(76)+chr(71)+chr(95)+chr(70)+chr(73)+chr(69)+chr(76)+chr(68)],status=chr(65)+chr(67)+chr(84)+chr(73)+chr(86)+chr(65)+chr(84)+chr(69)+chr(68),applicant_email__iendswith=chr(64)+chr(100)+chr(105)+chr(108)+chr(103)+chr(46)+chr(103)+chr(111)+chr(118)+chr(46)+chr(112)+chr(104)).first()
     ok=qs.exists() or bool(ap)
     sp=qs.filter(dilg_scope=chr(78)+chr(65)+chr(84)+chr(73)+chr(79)+chr(78)+chr(65)+chr(76)).first() or qs.first()
     em=(sp.user.email if sp and sp.user else (ap.applicant_email if ap else (DILG_ROOT_OTP_TO if ok else str()))).strip().lower()
