@@ -211,8 +211,8 @@ DILG_ROOT_OTP_CC = "publicassistance@dilg.gov.ph"
 
 ROLE_MAPOUG = {
     "OSEC": ("DILG_NATIONAL", "Secretary of the Interior and Local Government (OSEC)", "COTERMINOUS", "DILG_ROLE"),
-    "USLG": ("DILG_NATIONAL", "Undersecretary for Local Government (USLG)", "PERMANENT_CAREER", "DILG_ROLE"),
-    "BLGS": ("DILG_NATIONAL", "Bureau of Local Government Supervision (BLGS) Director", "PERMANENT_CAREER", "DILG_ROLE"),
+    "USLG": ("DILG_NATIONAL", "Undersecretary for Local Government (USLG)", "PERMANENT_CAREER", "DILG_USLG"),
+    "BLGS": ("DILG_NATIONAL", "Bureau of Local Government Supervision (BLGS) Director", "PERMANENT_CAREER", "DILG_BLGS"),
     "BLGS_LGRD": ("DILG_NATIONAL", "BLGS - Local Governance Relations Division (LGRD)", "CAREER_PERMANENT", "DILG_BLGS"),
     "BLGS_PCMD": ("DILG_NATIONAL", "BLGS - Policy Compliance Monitoring Division (PCMD)", "CAREER_PERMANENT", "DILG_BLGS"),
     "BLGD": ("DILG_NATIONAL", "Bureau of Local Government Development (BLGD)", "CAREER_PERMANENT", "DILG_BLGS"),
@@ -276,7 +276,7 @@ def apply_seat_wizard(request):
                 error = "Incorrect 6-digit OTP from blgs@dilg.gov.ph inbox. No next steps will follow until verified."
             else:
                 otp_app.otp_verified_at = timezone.now()
-                if otp_app.seat_role_code in ("OSEC", "USLG", "BLGS", "PACS"):
+                if otp_app.seat_role_code in ("USLG", "BLGS", "BLGS_LGRD", "BLGS_PCMD"):
                     meta = ROLE_MAPOUG.get(otp_app.seat_role_code, ("DILG_NATIONAL", otp_app.seat_role_title, "CAREER_PERMANENT", "DILG_BLGS"))
                     tok_str = secrets.token_urlsafe(32)
                     inv = OfficialInviteToken.objects.create(token=tok_str, full_name=otp_app.applicant_full_name, email=otp_app.applicant_email, role=meta[3], jurisdiction_level="DILG", dilg_scope="NATIONAL", invited_by="DILG Root OTP Bootstrap", expires_at=timezone.now() + timedelta(hours=48))
@@ -449,7 +449,16 @@ def supervisory_seat_action(request):
             sp.is_term_active = False
             sp.approval_status = "REVOKED"
             sp.save(update_fields=["is_term_active", "approval_status"])
+    elif action == "blgs_endorse":
+        app.review_notes = f"BLGS_ENDORSED by {actor} ({timezone.now().strftime('%Y-%m-%d %H:%M')})"
+        app.save(update_fields=["review_notes"])
     elif action in ("approve", "resend"):
+        has_blgs = BarangayStaffProfile.objects.filter(jurisdiction_level="DILG", role="DILG_BLGS", is_term_active=True, approval_status="ACTIVE").exists()
+        has_uslg = BarangayStaffProfile.objects.filter(jurisdiction_level="DILG", role="DILG_USLG", is_term_active=True, approval_status="ACTIVE").exists()
+        if not request.user.is_superuser and not (has_blgs and has_uslg):
+            return redirect("/?tier=DILG")
+        if not request.user.is_superuser and not (app.review_notes or "").startswith("BLGS_ENDORSED"):
+            return redirect("/?tier=DILG")
         meta = ROLE_MAPOUG.get(app.seat_role_code, ("CITY", app.seat_role_title, "ELECTED_TERM", "MAYOR"))
         j_map = {"DILG_NATIONAL": "DILG", "DILG_FIELD": "DILG", "PROVINCE": "PROVINCE", "CITY": "LGU_CITY", "BARANGAY": "BARANGAY"}
         sc_map = {"OSEC": "NATIONAL", "USLG": "NATIONAL", "BLGS": "NATIONAL", "PACS": "NATIONAL", "RD_DILG": "REGIONAL", "PD_DILG": "PROVINCIAL", "CMLGOO": "CITY_MUNI"}
@@ -596,3 +605,65 @@ def geo_change_action(request):
         g.status = "OSEC_APPROVED"; g.osec_signature_meta = stag; g.save()
     SystemAuditLog.objects.create(action_type="GEO_"+step.upper(), actor_name=request.user.get_full_name() or request.user.username, actor_role=stag, reference_code=g.request_ref, details=g.proposed_name + " -> " + g.status + " | " + notes)
     return redirect("/?tier=DILG")
+
+
+def download_seat_application_pdf(request, app_ref):
+    from io import BytesIO
+    from django.http import HttpResponse
+    from reportlab.lib.pagesizes import A4
+    from reportlab.pdfgen import canvas
+    app = SupervisorySeatApplication.objects.filter(application_ref__iexact=app_ref).first()
+    if not app:
+        return HttpResponse("Application record not found.", status=404)
+    buf = BytesIO()
+    c = canvas.Canvas(buf, pagesize=A4)
+    w, h = A4
+    c.setFont("Helvetica-Bold", 11)
+    c.drawCentredString(w/2, h-46, "REPUBLIC OF THE PHILIPPINES")
+    c.setFont("Helvetica-Bold", 12)
+    c.drawCentredString(w/2, h-62, "DEPARTMENT OF THE INTERIOR AND LOCAL GOVERNMENT (DILG)")
+    c.setFont("Helvetica", 9.5)
+    c.drawCentredString(w/2, h-76, "Bureau of Local Government Supervision (BLGS) | Office of the Undersecretary for Local Government (USLG)")
+    c.line(45, h-86, w-45, h-86)
+    c.setFont("Helvetica-Bold", 11.5)
+    c.drawCentredString(w/2, h-106, "OFFICIAL SEAT VERIFICATION, ENDORSEMENT & ACTIVATION REPORT")
+    rows = [
+        ("Application Reference:", app.application_ref),
+        ("Current Workflow Status:", f"{app.get_status_display()} ({app.status})"),
+        ("Target Governance Tier:", app.get_target_tier_display()),
+        ("Official Seat Role:", f"{app.seat_role_title} [{app.seat_role_code}]"),
+        ("Tenure Classification:", app.get_tenure_type_display()),
+        ("PSGC Jurisdiction:", f"{app.jurisdiction_label} (PSGC: {app.psgc_code})"),
+        ("Applicant Legal Name:", app.applicant_full_name),
+        ("Official Email / Mobile:", f"{app.applicant_email} | {app.applicant_mobile or 'N/A'}"),
+        ("Legal Proof Submitted:", f"{app.proof_document_type} ({'File Attached' if app.proof_file else 'No File'})"),
+        ("Forensic Origin Trace:", f"IP: {app.client_ip or 'Recorded'} | Region: {app.geolocation_hint or 'PH'}"),
+        ("Submitted Timestamp:", app.created_at.strftime("%B %d, %Y %I:%M %p")),
+        ("BLGS Endorsement Note:", app.review_notes or "Pending BLGS Endorsement"),
+        ("USEC Final Approver:", app.approvedBy or "Pending Undersecretary (USLG) Approval"),
+    ]
+    y = h - 135
+    for lbl, val in rows:
+        c.setFont("Helvetica-Bold", 9.5)
+        c.drawString(50, y, lbl)
+        c.setFont("Helvetica", 9.5)
+        c.drawString(210, y, str(val)[:78])
+        y -= 22
+    y -= 24
+    c.setFont("Helvetica-Bold", 10)
+    c.drawString(50, y, "INSTITUTIONAL SIGN-OFF & HARD-COPY CERTIFICATION (2-KEY DILG QUORUM)")
+    y -= 55
+    cols = [(50, "1. Screened & Verified By:", "BLGS - LGRD (blgs.lgrd@dilg.gov.ph)"), (225, "2. Endorsed By:", "Director, BLGS (blgs@dilg.gov.ph)"), (400, "3. Approved By:", "Undersecretary for Local Gov. (USLG)")]
+    for x, hdr, sub in cols:
+        c.setFont("Helvetica", 8.5)
+        c.drawString(x, y+34, hdr)
+        c.line(x, y, x+155, y)
+        c.setFont("Helvetica-Bold", 8)
+        c.drawString(x, y-11, sub)
+        c.setFont("Helvetica", 7.5)
+        c.drawString(x, y-22, "Signature over Printed Name / Date")
+    c.showPage()
+    c.save()
+    resp = HttpResponse(buf.getvalue(), content_type="application/pdf")
+    resp["Content-Disposition"] = f'attachment; filename="DILG_BIOAS_{app.application_ref}.pdf"'
+    return resp
