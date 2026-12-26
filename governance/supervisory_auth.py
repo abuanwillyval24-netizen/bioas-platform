@@ -275,7 +275,7 @@ def apply_seat_wizard(request):
                 error = "Incorrect 6-digit OTP from blgs@dilg.gov.ph inbox. No next steps will follow until verified."
             else:
                 otp_app.otp_verified_at = timezone.now()
-                if not _has_seated_dilg():
+                if otp_app.seat_role_code in ("OSEC", "USLG", "BLGS", "PACS"):
                     meta = ROLE_MAPOUG.get(otp_app.seat_role_code, ("DILG_NATIONAL", otp_app.seat_role_title, "CAREER_PERMANENT", "DILG_BLGS"))
                     tok_str = secrets.token_urlsafe(32)
                     inv = OfficialInviteToken.objects.create(token=tok_str, full_name=otp_app.applicant_full_name, email=otp_app.applicant_email, role=meta[3], jurisdiction_level="DILG", dilg_scope="NATIONAL", invited_by="DILG Root OTP Bootstrap", expires_at=timezone.now() + timedelta(hours=48))
