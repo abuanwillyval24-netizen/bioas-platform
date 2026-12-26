@@ -29,7 +29,7 @@
       <h2 style="margin:4px 0 0;font-size:20px">Supervisory &amp; Elected Seat Application Wizard</h2>
     </div>
     <div class="body">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:8px 12px;margin-bottom:12px;font-size:12px;color:#334155"><span><strong>Hierarchy Verification:</strong> <span id="devChainStateTxt">Live Database</span></span><label style="cursor:pointer;font-weight:700;color:#1e3a8a;display:flex;align-items:center;gap:6px"><input type="checkbox" id="devMockDilgToggle"> DILG Oversight Hierarchy: Active Seat Seated</label></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:8px 12px;margin-bottom:12px;font-size:12px;color:#334155"><span><strong>Hierarchy Validation:</strong> <span id="devChainStateTxt">{% if has_seated_dilg %}Active DILG Approver Seated{% else %}Bootstrap Mode (No DILG Root Seated Yet){% endif %}</span></span><span style="font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;background:#e2e8f0;color:#1e3a8a">Live DB Verified</span></div>
       <div class="sandbox">SANDBOX GUARD ACTIVE: All .gov.ph OTPs & dispatches are safely routed to the pilot sandbox inbox until DILG_LIVE_DISPATCH is enabled.</div>
       {% if error %}<div class="alert err">{{ error }}</div>{% endif %}
       {% if success %}<div class="alert ok">{{ success }}</div>{% endif %}
