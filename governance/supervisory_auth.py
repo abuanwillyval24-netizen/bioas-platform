@@ -280,7 +280,16 @@ def apply_seat_wizard(request):
             email = (request.POST.get("applicant_email") or "").strip().lower()
             mobile = (request.POST.get("applicant_mobile") or "").strip()
             proof_type = (request.POST.get("proof_doc_type") or request.POST.get("proof_document_type") or "COMELEC Proclamation / DILG Special Order").strip()
-            proof_file = request.FILES.get("proof_file")
+            proof_files = request.FILES.getlist("proof_file")
+            proof_file = proof_files[0] if len(proof_files) == 1 else None
+            if len(proof_files) > 1:
+                import io, zipfile
+                from django.core.files.base import ContentFile
+                zbuf = io.BytesIO()
+                with zipfile.ZipFile(zbuf, "w", zipfile.ZIP_DEFLATED) as zf:
+                    for idx, pf in enumerate(proof_files, 1):
+                        zf.writestr(f"{idx}_{pf.name}", pf.read())
+                proof_file = ContentFile(zbuf.getvalue(), name="Compiled_Supporting_Proofs.zip")
             meta = ROLE_MAPOUG.get(role_code)
             locked, lock_msg = _check_psgc_occupancy(psgc_code, role_code)
             cutoff = timezone.now() - timedelta(hours=24)
