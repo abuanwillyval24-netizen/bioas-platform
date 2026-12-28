@@ -2789,7 +2789,11 @@ from django.views.decorators.http import require_POST
 def update_staff_avatar(request):
     from django.http import JsonResponse
     if not request.user.is_authenticated:
-        return JsonResponse({"ok": False, "error": "Not authenticated"}, status=403)
+        if request.POST.get("next"):
+        from django.shortcuts import redirect
+        request.session["dilg_action_notice"] = "Official profile photo updated."
+        return redirect(request.POST.get("next"))
+    return JsonResponse({"ok": False, "error": "Not authenticated"}, status=403)
     prof = getattr(request.user, "staff_profile", None)
     if not prof:
         return JsonResponse({"ok": False, "error": "No staff profile linked to this account."}, status=400)
