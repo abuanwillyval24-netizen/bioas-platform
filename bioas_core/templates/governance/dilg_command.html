@@ -6,27 +6,27 @@
   {% for reg in psgc_tree %}
   <details class="pt-reg" data-label="{{ reg.region|lower }}" style="margin-bottom:4px">
     <summary style="cursor:pointer;padding:5px 7px;border-radius:6px;font-weight:800;color:#93c5fd;list-style:none;display:flex;justify-content:space-between;align-items:center">
-      <span>&#9656; {{ reg.region }}</span>
+      <span>&#9656; {{ reg.region }} {% if reg.is_live %}<span style='background:#16a34a;color:#fff;font-size:9px;padding:1px 5px;border-radius:99px;margin-left:4px'>&#10003; LIVE</span>{% endif %}</span>
       <span style="font-size:10px;background:#1e293b;color:#cbd5e1;padding:1px 6px;border-radius:99px">{{ reg.provinces|length }}</span>
     </summary>
     <div style="padding-left:8px;border-left:1px solid #334155;margin:3px 0 4px 8px">
       {% for pr in reg.provinces %}
       <details class="pt-prov" data-label="{{ pr.name|lower }}" style="margin-bottom:3px">
         <summary style="cursor:pointer;padding:4px 6px;border-radius:5px;font-weight:700;color:#e2e8f0;list-style:none;display:flex;justify-content:space-between">
-          <span>{{ pr.name }}</span>
+          <span>{{ pr.name }} {% if pr.is_live %}<span style='color:#4ade80;font-weight:900'>&#10003;</span>{% endif %}</span>
           <a href="?tier={{ tier }}&psgc_prov={{ pr.code }}" onclick="event.stopPropagation()" style="color:#fbbf24;text-decoration:none;font-size:10px">View</a>
         </summary>
         <div style="padding-left:8px;border-left:1px solid #334155;margin:2px 0 3px 6px">
           {% for ct in pr.cities %}
           <details class="pt-city" data-label="{{ ct.name|lower }}" style="margin-bottom:2px">
             <summary style="cursor:pointer;padding:3px 6px;border-radius:5px;color:#cbd5e1;list-style:none;display:flex;justify-content:space-between">
-              <span>{{ ct.name }}</span>
+              <span>{{ ct.name }} {% if ct.is_live %}<span style='color:#4ade80;font-weight:900'>&#10003;</span>{% endif %}</span>
               <a href="?tier={{ tier }}&psgc_city={{ ct.code }}" onclick="event.stopPropagation()" style="color:#38bdf8;text-decoration:none;font-size:10px">LGU</a>
             </summary>
             <div style="padding-left:10px;margin:2px 0">
               {% for bg in ct.brgys %}
               <a class="pt-brgy" data-label="{{ bg.name|lower }}" href="?tier={{ tier }}&psgc_city={{ ct.code }}&tenant={{ bg.code }}" style="display:block;padding:3px 6px;color:#94a3b8;text-decoration:none;border-radius:4px">
-                &bull; Brgy. {{ bg.name }}
+                &bull; Brgy. {{ bg.name }} <span style='background:#15803d;color:#fff;font-size:8.5px;padding:1px 5px;border-radius:99px;margin-left:4px'>LIVE</span>
               </a>
               {% empty %}
               <div style="padding:2px 6px;color:#64748b;font-style:italic;font-size:10.5px">No barangays loaded</div>
@@ -81,7 +81,62 @@ function filterPsgcTree(q){
 
 <div class="dlg-panel" data-panel="overview">
 <div class="kpi-grid"><div class="kpi-card" onclick="dlgShow('overview')"><div class="kpi-lbl">01. Oversight Scope</div><div class="kpi-val">{{ d_scope|default:tier }}</div><div class="kpi-sub">Active Tier {{ tier }} Authority</div></div><div class="kpi-card" onclick="dlgShow('compliance')"><div class="kpi-lbl">02. Supervised Barangays</div><div class="kpi-val">{{ barangays|length }}</div><div class="kpi-sub">Click to inspect LGU compliance</div></div><div class="kpi-card" onclick="dlgShow('compliance')"><div class="kpi-lbl">03. Provinces Covered</div><div class="kpi-val">{{ all_provinces|length }}</div><div class="kpi-sub">PSGC Geographic Registry</div></div><div class="kpi-card" onclick="dlgShow('seats')"><div class="kpi-lbl">04. Seat &amp; Turnover Queue</div><div class="kpi-val">{{ seat_applications|length }}</div><div class="kpi-sub">Click to review &amp; endorse seats</div></div></div>
-        {% include "governance/_hierarchical_tier_panel.html" %}
+        <div class="card" style="margin-top:14px">
+  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;border-bottom:1px solid #e2e8f0;padding-bottom:10px">
+    <div>
+      <strong style="font-size:15px;color:#0f172a">01B. Philippine Jurisdictions Crest Gallery ({{ psgc_gallery|length }})</strong>
+      <div style="font-size:11.5px;color:#64748b">Click any circular jurisdiction crest to open its live 201 Jurisdiction Master Sheet &amp; seat onboarding status.</div>
+    </div>
+    <input type="text" id="galPsgcInp" placeholder="Search Province, Region, or PSGC..." oninput="filterPsgcGal(this.value)" style="padding:7px 12px;border:1px solid #cbd5e1;border-radius:8px;font-size:12.5px;min-width:240px">
+  </div>
+  <div id="psgcGalGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:14px">
+    {% for g in psgc_gallery %}
+    <div class="pg-item" data-q="{{ g.name|lower }} {{ g.region|lower }} {{ g.code|lower }}" onclick="openJ201('{{ g.code|escapejs }}','{{ g.name|escapejs }}','{{ g.region|escapejs }}',{{ g.is_live|yesno:'true,false' }},{{ g.city_count }},{{ g.brgy_count }})" style="text-align:center;cursor:pointer;padding:10px 6px;border-radius:12px;border:1px solid {% if g.is_live %}#86efac{% else %}#e2e8f0{% endif %};background:{% if g.is_live %}#f0fdf4{% else %}#fff{% endif %};transition:transform .12s,box-shadow .12s" onmouseover="this.style.transform='translateY(-2px)';this.style.boxShadow='0 6px 16px rgba(15,23,42,.08)'" onmouseout="this.style.transform='';this.style.boxShadow=''">
+      <div style="width:54px;height:54px;border-radius:50%;margin:0 auto 7px;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:14px;color:#fff;background:{% if g.is_live %}linear-gradient(135deg,#15803d,#1e3a8a){% else %}linear-gradient(135deg,#334155,#64748b){% endif %};border:3px solid {% if g.is_live %}#22c55e{% else %}#cbd5e1{% endif %}">
+        {{ g.name|slice:":2"|upper }}
+      </div>
+      <div style="font-size:11.5px;font-weight:800;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ g.name }}</div>
+      <div style="font-size:10px;color:#64748b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ g.region }}</div>
+      {% if g.is_live %}
+      <span style="display:inline-block;margin-top:4px;background:#dcfce7;color:#166534;font-size:9.5px;font-weight:800;padding:2px 7px;border-radius:99px">&#10003; LIVE ({{ g.brgy_count }} Brgy)</span>
+      {% else %}
+      <span style="display:inline-block;margin-top:4px;background:#f1f5f9;color:#475569;font-size:9.5px;font-weight:700;padding:2px 7px;border-radius:99px">Pre-Onboard</span>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </div>
+</div>
+<div id="j201Modal" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,.65);backdrop-filter:blur(4px);z-index:9997;align-items:center;justify-content:center;padding:16px">
+  <div style="background:#fff;border-radius:16px;padding:24px 26px;max-width:480px;width:100%;box-shadow:0 24px 60px rgba(15,23,42,.4);border-top:6px solid #1e3a8a">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+      <span id="j201Badge" style="font-size:11px;font-weight:800;padding:3px 10px;border-radius:99px"></span>
+      <button type="button" onclick="document.getElementById('j201Modal').style.display='none'" style="background:none;border:0;font-size:18px;font-weight:800;color:#64748b;cursor:pointer">&times;</button>
+    </div>
+    <h3 id="j201Title" style="margin:0 0 4px;font-size:18px;color:#0f172a"></h3>
+    <div id="j201Sub" style="font-size:12px;color:#64748b;margin-bottom:14px"></div>
+    <div id="j201Body" style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:14px;font-size:13px;line-height:1.7;color:#1e293b;margin-bottom:16px"></div>
+    <div style="display:flex;gap:10px">
+      <a id="j201FilterBtn" href="#" style="flex:1;text-align:center;background:#1e3a8a;color:#fff;padding:10px;border-radius:8px;font-size:12.5px;font-weight:800;text-decoration:none">Open Jurisdiction Dossier &rarr;</a>
+      <a href="/apply-seat/" target="_blank" style="flex:1;text-align:center;background:#0f766e;color:#fff;padding:10px;border-radius:8px;font-size:12.5px;font-weight:800;text-decoration:none">Seat Activation Portal &rarr;</a>
+    </div>
+  </div>
+</div>
+<script>
+function filterPsgcGal(q){q=(q||'').trim().toLowerCase();document.querySelectorAll('#psgcGalGrid .pg-item').forEach(el=>{el.style.display=(!q||el.dataset.q.includes(q))?'block':'none';});}
+function openJ201(code,name,reg,live,cities,brgys){
+  const b=document.getElementById('j201Badge');
+  b.textContent=live?'✓ LIVE BIOAS JURISDICTION':'PRE-ONBOARD 201 SHELL';
+  b.style.background=live?'#dcfce7':'#f1f5f9';b.style.color=live?'#166534':'#475569';
+  document.getElementById('j201Title').textContent=name+' (PSGC: '+code+')';
+  document.getElementById('j201Sub').textContent=reg;
+  document.getElementById('j201Body').innerHTML=live
+    ? '<strong>Live Status:</strong> Active in BIOAS Registry<br><strong>Onboarded LGUs:</strong> '+cities+' City/Municipality<br><strong>Active Barangays:</strong> '+brgys+' Live Tenant(s)<br><strong>201 Master Records:</strong> Synchronized &amp; Audit-Ready'
+    : '<strong>Live Status:</strong> Not Yet Activated (Pre-Onboard 201 Shell)<br><strong>Enrolled Citizens:</strong> 0 (Awaiting LGU/Barangay Seat Activation)<br><strong>Clearances &amp; Blotter:</strong> 0 Records<br><strong>Action:</strong> Authorized officials may claim seats via Seat Activation Portal.';
+  document.getElementById('j201FilterBtn').href='?tier={{ tier }}&psgc_prov='+encodeURIComponent(code);
+  document.getElementById('j201Modal').style.display='flex';
+}
+</script>
+{% include "governance/_hierarchical_tier_panel.html" %}
         <table><thead><tr><th>PSGC / Code</th><th>Barangay</th><th>City &amp; Province</th><th>PSA Classification</th><th>DILG Tier 4 Reclassification</th></tr></thead><tbody>
           {% for b in barangays %}<tr><td><strong>{{ b.tenant_code }}</strong></td><td>{{ b.name }}</td><td>{{ b.city_municipality.name }}, {{ b.city_municipality.province.name }}</td><td><span class="badge">{{ b.get_barangay_classification_display }}</span></td><td>{% if j_level == "DILG" or request.user.is_superuser %}<form method="post" enctype="multipart/form-data" style="display:inline-flex;gap:6px;align-items:center;">{% csrf_token %}<input type="hidden" name="action" value="DILG_RECLASSIFY_BARANGAY"><input type="hidden" name="target_barangay_id" value="{{ b.id }}"><select name="new_classification" style="padding:4px 6px;border-radius:6px;border:1px solid #cbd5e1;font-size:.76rem;"><option value="RURAL" {% if b.barangay_classification == "RURAL" %}selected{% endif %}>Rural</option><option value="URBAN" {% if b.barangay_classification == "URBAN" %}selected{% endif %}>Urban (PSA PSGC)</option></select><input type="file" name="classification_supporting_doc" style="width:140px;font-size:.72rem;"><button type="submit" style="background:#1d4ed8;color:#fff;border:0;padding:5px 10px;border-radius:6px;font-size:.75rem;font-weight:800;cursor:pointer;">Apply PSGC</button></form>{% else %}<span style="color:#64748b;font-size:.76rem;">DILG Tier 4 Only</span>{% endif %}</td></tr>{% endfor %}
         </tbody></table></div>
