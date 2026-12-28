@@ -1,0 +1,35 @@
+﻿<div id="bioasGlobalConfirm" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,.65);backdrop-filter:blur(4px);z-index:9998;align-items:center;justify-content:center;padding:16px">
+  <div style="background:#fff;border-radius:16px;padding:24px 26px;max-width:410px;width:100%;box-shadow:0 24px 60px rgba(15,23,42,.4);border-top:6px solid #1e3a8a;text-align:left">
+    <span style="display:inline-block;background:#dbeafe;color:#1e3a8a;font-size:11px;font-weight:800;padding:3px 9px;border-radius:99px;margin-bottom:8px">DILG / BIOAS ACTION CONFIRMATION</span>
+    <h3 style="margin:0 0 6px;font-size:17px;color:#0f172a">Confirm Official Submission?</h3>
+    <p id="bioasGlobalConfirmTxt" style="margin:0 0 18px;font-size:13px;color:#475569;line-height:1.5">Please verify that your entered details are accurate before proceeding.</p>
+    <div style="display:flex;gap:10px;justify-content:flex-end">
+      <button type="button" id="bioasGlobalCancel" style="background:#f1f5f9;color:#334155;border:1px solid #cbd5e1;border-radius:8px;padding:9px 16px;font-size:13px;font-weight:700;cursor:pointer">Cancel</button>
+      <button type="button" id="bioasGlobalProceed" style="background:#1e3a8a;color:#fff;border:0;border-radius:8px;padding:9px 16px;font-size:13px;font-weight:800;cursor:pointer">Confirm &amp; Proceed &rarr;</button>
+    </div>
+  </div>
+</div>
+<div id="bioasGlobalHourglass" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,.72);backdrop-filter:blur(3px);z-index:9999;align-items:center;justify-content:center;flex-direction:column;color:#fff;text-align:center;padding:20px">
+  <div style="width:46px;height:46px;border:4px solid rgba(255,255,255,.25);border-top-color:#fbbf24;border-radius:50%;animation:bioasSpin .85s linear infinite;margin-bottom:14px"></div>
+  <div style="font-size:16px;font-weight:800;letter-spacing:.02em">&#9203; Processing Official Request...</div>
+  <div style="font-size:12.5px;color:#cbd5e1;margin-top:4px">Recording audit trail &amp; dispatching verification advisory. Please wait.</div>
+</div>
+<style>@keyframes bioasSpin{to{transform:rotate(360deg)}}</style>
+<script>
+(function(){
+  let targetForm=null;
+  const cm=document.getElementById('bioasGlobalConfirm'),hg=document.getElementById('bioasGlobalHourglass'),txt=document.getElementById('bioasGlobalConfirmTxt');
+  document.querySelectorAll('form[method="post"],form[method="POST"]').forEach(f=>{
+    f.addEventListener('submit',e=>{
+      if(e.defaultPrevented)return;
+      if(f.dataset.noConfirm==='1'||f.dataset.confirmed==='1'){if(hg)hg.style.display='flex';return;}
+      e.preventDefault();targetForm=f;
+      const btn=f.querySelector('button[type="submit"],input[type="submit"]');
+      if(txt&&btn)txt.innerHTML='You are about to execute: <strong>'+btn.textContent.trim()+'</strong>. Do you want to proceed?';
+      if(cm)cm.style.display='flex';
+    });
+  });
+  document.getElementById('bioasGlobalCancel').onclick=()=>{if(cm)cm.style.display='none';targetForm=null;};
+  document.getElementById('bioasGlobalProceed').onclick=()=>{if(cm)cm.style.display='none';if(hg)hg.style.display='flex';if(targetForm){targetForm.dataset.confirmed='1';targetForm.submit();}};
+})();
+</script>
