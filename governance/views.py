@@ -2788,12 +2788,9 @@ from django.views.decorators.http import require_POST
 @require_POST
 def update_staff_avatar(request):
     from django.http import JsonResponse
+    from django.shortcuts import redirect
     if not request.user.is_authenticated:
-        if request.POST.get("next"):
-        from django.shortcuts import redirect
-        request.session["dilg_action_notice"] = "Official profile photo updated."
-        return redirect(request.POST.get("next"))
-    return JsonResponse({"ok": False, "error": "Not authenticated"}, status=403)
+        return JsonResponse({"ok": False, "error": "Not authenticated"}, status=403)
     prof = getattr(request.user, "staff_profile", None)
     if not prof:
         return JsonResponse({"ok": False, "error": "No staff profile linked to this account."}, status=400)
@@ -2804,6 +2801,9 @@ def update_staff_avatar(request):
         return JsonResponse({"ok": False, "error": "Max file size is 5MB."}, status=400)
     prof.avatar = f
     prof.save(update_fields=["avatar"])
+    if request.POST.get("next"):
+        request.session["dilg_action_notice"] = "Official profile photo updated."
+        return redirect(request.POST.get("next"))
     return JsonResponse({"ok": True, "avatar_url": prof.avatar_url})
 @login_required
 def api_icn_201_lookup(request):
