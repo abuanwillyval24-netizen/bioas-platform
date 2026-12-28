@@ -1,4 +1,4 @@
-﻿PH_REGIONS_PROVINCES = [
+PH_REGIONS_PROVINCES = [
     ("NCR (National Capital Region)", [("1339", "City of Manila"), ("1374", "Metro Manila - Eastern (Mandaluyong/Marikina/Pasig/QC/San Juan)"), ("1375", "Metro Manila - Northern (Caloocan/Malabon/Navotas/Valenzuela)"), ("1376", "Metro Manila - Southern (Las Pinas/Makati/Muntinlupa/Paranaque/Pasay/Pateros/Taguig)")]),
     ("CAR (Cordillera Administrative Region)", [("1401", "Abra"), ("1481", "Apayao"), ("1411", "Benguet"), ("1427", "Ifugao"), ("1432", "Kalinga"), ("1444", "Mountain Province")]),
     ("Region I (Ilocos Region)", [("0128", "Ilocos Norte"), ("0129", "Ilocos Sur"), ("0133", "La Union"), ("0155", "Pangasinan")]),
@@ -28,7 +28,7 @@ SAMPLE_CITIES = {
 }
 
 def ensure_ph_psgc_seed():
-﻿    from django.db.models import Q
+    from django.db.models import Q
     from governance.models import Province, CityMunicipality
     if Province.objects.count() >= 75:
         return
