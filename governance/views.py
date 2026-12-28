@@ -2295,7 +2295,9 @@ def command_dashboard(request):
         p_qs = Province.objects.all() if (j_level == "DILG" and d_scope == "NATIONAL") else Province.objects.filter(id__in={c.province_id for c in c_qs})
         b_by_c = {}
         for b in b_list:
-            b_by_c.setdefault(b.city_municipality_id, []).append({"code": b.tenant_code, "name": b.name})
+            clean_n = b.name.replace("Barangay ", "").replace("Brgy. ", "").strip()
+            if clean_n.upper().startswith("BRGY-"): continue
+            b_by_c.setdefault(b.city_municipality_id, []).append({"code": b.tenant_code, "name": clean_n})
         c_by_p = {}
         for c in c_qs.order_by("name"):
             c_by_p.setdefault(c.province_id, []).append({"code": c.code, "name": c.name, "brgys": b_by_c.get(c.id, [])})
