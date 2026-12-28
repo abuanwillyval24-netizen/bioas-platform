@@ -44,8 +44,11 @@
           </div>
           <label class="label">6-Digit Root OTP Code *</label>
           <input class="inp" type="text" name="otp_code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" style="letter-spacing:6px;font-weight:800;font-size:16px;text-align:center" oninput="this.value=this.value.replace(/[^0-9]/g,'').slice(0,6)" maxlength="6" placeholder="123456" required>
-          <button class="btn" type="submit">Verify DILG Root OTP &amp; Continue &rarr;</button>
+          <div id="otpTimerBox" data-issued="{{ otp_app.last_invite_sent_at|default:otp_app.created_at|date:'c' }}" style="margin:10px 0;padding:8px 12px;border-radius:8px;background:#f8fafc;border:1px solid #cbd5e1;font-size:12.5px;font-weight:700;color:#1e3a8a;text-align:center">Checking OTP validity window...</div>
+          <button class="btn" type="submit" id="verifyOtpBtn">Verify DILG Root OTP &amp; Continue &rarr;</button>
         </form>
+        <form method="post" style="margin-top:8px">{% csrf_token %}<input type="hidden" name="action" value="resend_otp"><input type="hidden" name="app_ref" value="{{ otp_app.application_ref }}"><button type="submit" style="width:100%;padding:9px;background:#f1f5f9;color:#1e3a8a;border:1px solid #cbd5e1;border-radius:8px;font-size:12.5px;font-weight:800;cursor:pointer">&#8635; Generate New 6-Digit OTP (5-Min Validity)</button></form>
+        <script>(function(){const tb=document.getElementById('otpTimerBox');if(!tb)return;const exp=new Date(tb.dataset.issued).getTime()+300000;function tick(){const rem=Math.floor((exp-Date.now())/1000);if(rem<=0){tb.style.background='#fee2e2';tb.style.borderColor='#fca5a5';tb.style.color='#991b1b';tb.textContent='\u26a0 6-Digit OTP Expired (00:00) \u2014 Click Generate New 6-Digit OTP below.';return;}const m=String(Math.floor(rem/60)).padStart(2,'0'),s=String(rem%60).padStart(2,'0');tb.textContent='\u23f3 OTP Expires in '+m+':'+s+' (5-minute security window)';setTimeout(tick,1000);}tick();})();</script>
       {% else %}
         <form method="post" enctype="multipart/form-data">
           {% csrf_token %}

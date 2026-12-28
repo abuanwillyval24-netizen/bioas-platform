@@ -276,12 +276,26 @@ def apply_seat_wizard(request):
     national_live = BarangayStaffProfile.objects.filter(jurisdiction_level="DILG", dilg_scope="NATIONAL", is_term_active=True).exists()
     if request.method == "POST":
         action = (request.POST.get("action") or "submit").strip()
+        elif action == "resend_otp":
+            app_ref = (request.POST.get("app_ref") or "").strip().upper()
+            otp_app = SupervisorySeatApplication.objects.filter(application_ref=app_ref, status="OTP_PENDING").first()
+            if not otp_app:
+                error = "Invalid or expired DILG root OTP session."
+            else:
+                otp_plain = f"{secrets.randbelow(900000)+100000}"
+                otp_app.otp_hash = hashlib.sha256(f"{otp_app.application_ref}:{otp_plain}".encode()).hexdigest()
+                otp_app.last_invite_sent_at = timezone.now()
+                otp_app.save(update_fields=["otp_hash", "last_invite_sent_at"])
+                _send_dilg_gov_email(f"[DILG | BIOAS] Re-Issued Official Verification OTP - {otp_app.application_ref}", "RE-ISSUED ROOT OTP VERIFICATION (5-MIN VALIDITY)", "Bureau of Local Government Supervision (BLGS)", [("Application Ref", otp_app.application_ref), ("Applicant", f"{otp_app.applicant_full_name} ({otp_app.applicant_email})"), ("New 6-Digit OTP", otp_plain)], "A fresh 6-digit One-Time Passcode (valid for 5 minutes) has been generated.", None, [DILG_ROOT_OTP_TO, DILG_ROOT_OTP_CC])
+                success = f"A new 6-digit OTP (valid for 5 minutes) has been dispatched for {otp_app.application_ref}."
         if action == "verify_otp":
             app_ref = (request.POST.get("app_ref") or "").strip().upper()
             otp_code = (request.POST.get("otp_code") or "").strip()
             otp_app = SupervisorySeatApplication.objects.filter(application_ref=app_ref, status="OTP_PENDING").first()
             if not otp_app:
                 error = "Invalid or expired DILG root OTP session."
+            elif timezone.now() > (otp_app.last_invite_sent_at or otp_app.created_at) + timedelta(minutes=5):
+                error = "This 6-digit OTP has expired (5-minute validity limit). Click Generate New 6-Digit OTP below."
             elif hashlib.sha256(f"{otp_app.application_ref}:{otp_code}".encode()).hexdigest() != otp_app.otp_hash:
                 error = "Incorrect 6-digit OTP from blgs@dilg.gov.ph inbox. No next steps will follow until verified."
             else:
