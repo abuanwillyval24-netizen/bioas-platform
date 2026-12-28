@@ -680,34 +680,41 @@ def download_seat_application_pdf(request, app_ref):
     if not app:
         return HttpResponse("Application record not found.", status=404)
     esc = lambda t: str(t).encode("latin-1", "replace").decode("latin-1").replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
-    cx = lambda txt, sz, bold=False: max(45, int((595 - len(txt) * sz * (0.54 if bold else 0.50)) / 2))
+    cx = lambda txt, sz, bold=False: max(105, int((595 - len(txt) * sz * (0.54 if bold else 0.50)) / 2))
+    txt_op = lambda fnt, sz, x, y, val: f"BT {fnt} {sz} Tf 1 0 0 1 {x} {y} Tm ({esc(val)}) Tj ET"
 
     h1 = "REPUBLIC OF THE PHILIPPINES"
-    h2 = "DEPARTMENT OF THE INTERIOR AND LOCAL GOVERNMENT (DILG)"
-    h3 = "Bureau of Local Government Supervision (BLGS) | Office of the Undersecretary for Local Government (USLG)"
+    h2 = "DEPARTMENT OF THE INTERIOR AND LOCAL GOVERNMENT"
+    h3 = "Bureau of Local Government Supervision (BLGS) | Office of the Undersecretary (USLG)"
     h4 = "OFFICIAL SEAT VERIFICATION, ENDORSEMENT & ACTIVATION REPORT"
 
     ops = [
-        "0.118 0.227 0.541 RG 1.8 w 276 778 43 43 re S 0.8 w 279 781 37 37 re S",
-        "BT /F2 7.5 Tf 283 802 Td (DILG) Tj 0 -9 Td (SEAL) Tj ET",
-        f"BT /F2 10 Tf {cx(h1, 10, True)} 762 Td ({esc(h1)}) Tj ET",
-        f"BT /F2 11.5 Tf {cx(h2, 11.5, True)} 747 Td ({esc(h2)}) Tj ET",
-        f"BT /F1 8.5 Tf {cx(h3, 8.5, False)} 734 Td ({esc(h3)}) Tj ET",
-        "0.118 0.227 0.541 RG 1.4 w 45 723 m 550 723 l S",
-        f"BT /F2 11 Tf {cx(h4, 11, True)} 705 Td ({esc(h4)}) Tj ET",
+        "0.118 0.227 0.541 RG 1.8 w 45 752 46 46 re S 0.8 w 48 755 40 40 re S",
+        txt_op("/F2", 7.5, 53, 777, "REP. OF"),
+        txt_op("/F2", 7.0, 56, 767, "PHILS."),
+        "0.118 0.227 0.541 RG 1.8 w 504 752 46 46 re S 0.8 w 507 755 40 40 re S",
+        txt_op("/F2", 8.0, 517, 777, "DILG"),
+        txt_op("/F2", 7.0, 517, 767, "SEAL"),
+        txt_op("/F2", 10, cx(h1, 10, True), 785, h1),
+        txt_op("/F2", 11, cx(h2, 11, True), 770, h2),
+        txt_op("/F1", 8.5, cx(h3, 8.5, False), 757, h3),
+        "0.118 0.227 0.541 RG 1.5 w 45 742 m 550 742 l S",
+        txt_op("/F2", 11, cx(h4, 11, True), 722, h4),
     ]
 
     status_txt = app.get_status_display()
     is_pending = app.status in ("PENDING_REVIEW", "OTP_PENDING")
     badge_bg = "0.996 0.953 0.780" if is_pending else "0.863 0.988 0.906"
     badge_fg = "0.573 0.251 0.055" if is_pending else "0.086 0.396 0.204"
-    ops.append(f"{badge_bg} rg 185 683 225 16 re f {badge_fg} rg")
-    ops.append(f"BT /F2 8.5 Tf {cx('STATUS: ' + status_txt.upper(), 8.5, True)} 687 Td ({esc('STATUS: ' + status_txt.upper())}) Tj ET 0 0 0 rg")
+    st_banner = f"STATUS: {status_txt.upper()}"
+    ops.append(f"{badge_bg} rg 175 698 245 17 re f {badge_fg} rg")
+    ops.append(txt_op("/F2", 8.5, cx(st_banner, 8.5, True), 703, st_banner) + " 0 0 0 rg")
 
     has_file = bool(app.proof_pdf_blob or app.proof_file)
     role_clean = app.seat_role_title.replace(f"[{app.seat_role_code}]", "").strip()
     psgc_disp = f"{app.jurisdiction_label} (PSGC: {app.psgc_code})" if app.psgc_code and app.psgc_code != "0000000000" else f"{app.jurisdiction_label} (National Apex)"
     contact_disp = f"{app.applicant_email} | {app.applicant_mobile}" if app.applicant_mobile else app.applicant_email
+    doc_clean = app.proof_document_type.replace("(Compiled PDF)", "").strip()
 
     sections = [
         ("1. Application & Status Summary", [
@@ -724,7 +731,7 @@ def download_seat_application_pdf(request, app_ref):
         ("3. Applicant & Technical Audit", [
             ("Applicant Legal Name:", app.applicant_full_name),
             ("Contact Information:", contact_disp),
-            ("Supporting Documents:", f"{app.proof_document_type} ({'Compiled PDF Attached' if has_file else 'No File Attached'})"),
+            ("Supporting Documents:", f"{doc_clean} ({'Compiled PDF Attached' if has_file else 'No File Attached'})"),
             ("Forensic Origin Trace:", f"IP {app.client_ip or 'Recorded'} | {app.geolocation_hint or 'Philippines'}"),
         ]),
         ("4. Endorsement & Sign-Off Certification", [
@@ -733,23 +740,23 @@ def download_seat_application_pdf(request, app_ref):
         ]),
     ]
 
-    y = 656
+    y = 668
     for sec_title, rows in sections:
         ops.append(f"0.933 0.949 0.976 rg 45 {y-5} 505 19 re f 0.118 0.227 0.541 rg")
-        ops.append(f"BT /F2 10 Tf 52 {y} Td ({esc(sec_title)}) Tj ET 0 0 0 rg")
+        ops.append(txt_op("/F2", 10, 52, y, sec_title) + " 0 0 0 rg")
         y -= 21
         for lbl, val in rows:
             wrapped = textwrap.wrap(str(val), width=62) or [""]
-            ops.append(f"BT /F2 9.5 Tf 58 {y} Td ({esc(lbl)}) Tj ET")
+            ops.append(txt_op("/F2", 9.5, 58, y, lbl))
             for w_line in wrapped:
-                ops.append(f"BT /F1 9.5 Tf 205 {y} Td ({esc(w_line)}) Tj ET")
+                ops.append(txt_op("/F1", 9.5, 205, y, w_line))
                 y -= 15
             y -= 3
         y -= 8
 
     y -= 6
-    ops.append("0.796 0.835 0.882 RG 0.8 w 45 " + str(y+14) + " m 550 " + str(y+14) + " l S")
-    ops.append(f"BT /F2 9.5 Tf 45 {y} Td (3-TIER SIGN-OFF & INSTITUTIONAL CERTIFICATION) Tj ET")
+    ops.append(f"0.796 0.835 0.882 RG 0.8 w 45 {y+14} m 550 {y+14} l S")
+    ops.append(txt_op("/F2", 9.5, 45, y, "3-TIER SIGN-OFF & INSTITUTIONAL CERTIFICATION"))
     y -= 22
     cols = [
         (45, "Screened By:", "BLGS-LGRD"),
@@ -757,9 +764,11 @@ def download_seat_application_pdf(request, app_ref):
         (395, "Approved By:", "Undersecretary (USLG)"),
     ]
     for x, top_lbl, role_lbl in cols:
-        ops.append(f"BT /F2 9 Tf {x} {y} Td ({esc(top_lbl)}) Tj ET")
-        ops.append(f"0 0 0 RG 0.9 w {x} {y-44} m {x+150} {y-44} l S")
-        ops.append(f"BT /F2 9 Tf {x} {y-57} Td ({esc(role_lbl)}) Tj /F1 8.5 Tf {x} {y-70} Td (Printed Name & Signature) Tj {x} {y-83} Td (Date: __________________) Tj ET")
+        ops.append(txt_op("/F2", 9, x, y, top_lbl))
+        ops.append(f"0 0 0 RG 0.9 w {x} {y-42} m {x+150} {y-42} l S")
+        ops.append(txt_op("/F2", 9, x, y-55, role_lbl))
+        ops.append(txt_op("/F1", 8.5, x, y-68, "Printed Name & Signature"))
+        ops.append(txt_op("/F1", 8.5, x, y-81, "Date: __________________"))
 
     stream = "\n".join(ops).encode("latin-1")
     objs = [
