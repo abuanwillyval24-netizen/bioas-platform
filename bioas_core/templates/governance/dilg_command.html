@@ -36,6 +36,7 @@
 <script>
 const PSGC_DATA = JSON.parse(document.getElementById('psgcTreeData').textContent || '[]');
 let feState = { regIdx: null, provIdx: null, cityIdx: null, brgyIdx: null };
+
 function buildDirTree(q){
   q=(q||'').trim().toLowerCase();
   const host=document.getElementById('psgcSideTree'); if(!host)return;
@@ -129,15 +130,16 @@ function renderFe(){
   }
   const c=p.cities[cityIdx];
   if(brgyIdx===null){
-const items=c.brgys.map((b,bi)=>({b,bi})).filter(x=>!q||x.b.name.toLowerCase().includes(q));
-cv.innerHTML=items.length?''+items.map(({b,bi})=>feCard('📄','Brgy. '+b.name,'Code: '+b.code,'201 Master File',true,'navFe('+regIdx+','+provIdx+','+cityIdx+','+bi+')')).join('')+'':''+c.name+', '+p.name+' — Pre-Onboard LGU0 Barangays Activated • 0 Citizens EnrolledActivate LGU / Barangay Seat →';
-return;
-}
-const b=c.brgys[brgyIdx];
+    const items=c.brgys.map((b,bi)=>({b,bi})).filter(x=>!q||x.b.name.toLowerCase().includes(q));
+    cv.innerHTML=items.length?'<div class="fe-grid">'+items.map(({b,bi})=>feCard('&#128196;','Brgy. '+b.name,'Code: '+b.code,'201 Master File',true,'navFe('+regIdx+','+provIdx+','+cityIdx+','+bi+')')).join('')+'</div>':'<div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:12px;padding:20px;text-align:center"><strong style="font-size:14px">'+c.name+', '+p.name+' &mdash; Pre-Onboard LGU</strong><p style="font-size:12.5px;color:#64748b;margin:6px 0 14px">0 Barangays Activated &bull; 0 Citizens Enrolled</p><a href="/apply-seat/" target="_blank" style="display:inline-block;background:#1e3a8a;color:#fff;padding:9px 16px;border-radius:8px;font-size:12px;font-weight:800;text-decoration:none">Activate LGU / Barangay Seat &rarr;</a></div>';
+    return;
+  }
+  const b=c.brgys[brgyIdx];
 cv.innerHTML='✓ LIVE BARANGAY 201 DOSSIERBarangay '+b.name+' ('+b.code+')'+c.name+', '+p.name+' • '+r.region+'Load Compliance Ledger →← Back to '+c.name+'201 Registry & Supervisory Status: Active & Synchronized • Ready for DILG / LGU Compliance Inspection, Official Turnover Verification, and Cascading Directives.';
 }
 buildDirTree('');
 renderFe();
+
 {% include "governance/_hierarchical_tier_panel.html" %}
         <table><thead><tr><th>PSGC / Code</th><th>Barangay</th><th>City &amp; Province</th><th>PSA Classification</th><th>DILG Tier 4 Reclassification</th></tr></thead><tbody>
           {% for b in barangays %}<tr><td><strong>{{ b.tenant_code }}</strong></td><td>{{ b.name }}</td><td>{{ b.city_municipality.name }}, {{ b.city_municipality.province.name }}</td><td><span class="badge">{{ b.get_barangay_classification_display }}</span></td><td>{% if j_level == "DILG" or request.user.is_superuser %}<form method="post" enctype="multipart/form-data" style="display:inline-flex;gap:6px;align-items:center;">{% csrf_token %}<input type="hidden" name="action" value="DILG_RECLASSIFY_BARANGAY"><input type="hidden" name="target_barangay_id" value="{{ b.id }}"><select name="new_classification" style="padding:4px 6px;border-radius:6px;border:1px solid #cbd5e1;font-size:.76rem;"><option value="RURAL" {% if b.barangay_classification == "RURAL" %}selected{% endif %}>Rural</option><option value="URBAN" {% if b.barangay_classification == "URBAN" %}selected{% endif %}>Urban (PSA PSGC)</option></select><input type="file" name="classification_supporting_doc" style="width:140px;font-size:.72rem;"><button type="submit" style="background:#1d4ed8;color:#fff;border:0;padding:5px 10px;border-radius:6px;font-size:.75rem;font-weight:800;cursor:pointer;">Apply PSGC</button></form>{% else %}<span style="color:#64748b;font-size:.76rem;">DILG Tier 4 Only</span>{% endif %}</td></tr>{% endfor %}
