@@ -2302,7 +2302,7 @@ def command_dashboard(request):
             c_qs_b = CitizenProfile.objects.filter(barangay=b, status="ACTIVE_RESIDENT")
             b_stats = {
                 "residents": c_qs_b.count(),
-                "households": c_qs_b.exclude(household_code="").values("household_code").distinct().count(),
+                "households": c_qs_b.exclude(household_id__isnull=True).values("household_id").distinct().count(),
                 "male": c_qs_b.filter(sex="MALE").count(),
                 "female": c_qs_b.filter(sex="FEMALE").count(),
                 "voters": c_qs_b.filter(is_registered_voter=True).count(),
