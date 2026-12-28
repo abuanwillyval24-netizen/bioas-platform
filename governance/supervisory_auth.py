@@ -98,7 +98,7 @@ def supervisory_login(request):
                 masked = (em[:2] + "***" + em[em.find("@"):]) if "@" in em else "your official email"
                 request.session["bioas_sup_2fa"] = {"code": code, "acct_key": acct_key, "obj_id": user.id, "masked_email": masked, "attempts": 0, "expires_at": int(time.time()) + 300, "next_url": next_url}
                 try:
-                    send_mail("[BIOAS Supervisory Portal] Security OTP", f"Good day {prof.full_name}, new workstation ({client_ip}). Your 6-digit OTP is: {code} (valid 5 mins).", getattr(dj_settings, "DEFAULT_FROM_EMAIL", None), [em], fail_silently=False)
+                    _send_dilg_gov_email("[DILG | BIOAS] Supervisory Workstation Security OTP", "SUPERVISORY WORKSTATION 2FA VERIFICATION", prof.full_name, [("One-Time Passcode", code), ("Workstation IP", client_ip)], "A sign-in from an unrecognized workstation requires one-time passcode verification.", None, [em], fail_silently=False)
                 except Exception as err:
                     print("BIOAS_SUP_OTP_ERR:", repr(err))
                 otp_pending, otp_masked_email, notice = True, masked, f"Workstation verification OTP sent to {masked}."
@@ -158,7 +158,7 @@ def activate_official_invite(request, token):
             TrustedLoginDevice.objects.update_or_create(account_key=f"OFF:{u.id}", device_token_hash=dev_hash, defaults={"device_label": ua_str, "ip_prefix": ip_prefix, "is_approved_workstation": True})
             try:
                 portal_url = request.build_absolute_uri("/supervisory-login/" if inv.jurisdiction_level != "BARANGAY" else "/login/")
-                send_mail("[BIOAS] Official Account Activated", f"Good day {done_prof.full_name},\n\nYour BIOAS Official Account is active.\nUsername: {u.username}\nOfficial Unique Code: {done_prof.official_code}\nSign-In Portal: {portal_url}", getattr(dj_settings, "DEFAULT_FROM_EMAIL", None), [inv.email], fail_silently=True)
+                _send_dilg_gov_email("[DILG | BIOAS] Official Supervisory Account Activated", "OFFICIAL CREDENTIAL ACTIVATION CONFIRMATION", done_prof.full_name, [("Assigned Username", u.username), ("Supervisory Official Code", done_prof.official_code)], "Your official BIOAS account and workstation registration are now active.", portal_url, [inv.email])
             except Exception:
                 pass
     resp = render(request, "governance/activate_official.html", {"inv": inv, "error": error, "done_prof": done_prof})
@@ -208,6 +208,13 @@ from governance.models import SupervisorySeatApplication, BarangayStaffProfile, 
 
 DILG_ROOT_OTP_TO = "blgs@dilg.gov.ph"
 DILG_ROOT_OTP_CC = "publicassistance@dilg.gov.ph"
+
+def _send_dilg_gov_email(subj, heading, recip, rows, note, url, to_list, fail_silently=True):
+    txt = "REPUBLIC OF THE PHILIPPINES\nDEPARTMENT OF THE INTERIOR AND LOCAL GOVERNMENT (DILG)\nBIOAS Institutional Portal\n" + "-"*50 + f"\n{heading}\n\nDear {recip},\n\n{note}\n\n" + "\n".join(f"{k}: {v}" for k, v in rows) + (f"\n\nOfficial Portal Link: {url}" if url else "") + "\n\nDILG-NAPOLCOM Center, EDSA cor. Quezon Ave., Quezon City 1104 | RA 10173 Confidential"
+    tr = "".join(f"<tr><td style='padding:6px 10px;border-bottom:1px solid #e2e8f0;font-weight:700;color:#334155'>{k}</td><td style='padding:6px 10px;border-bottom:1px solid #e2e8f0;color:#0f172a'>{v}</td></tr>" for k, v in rows)
+    btn = f"<p style='margin:16px 0'><a href='{url}' style='background:#1e3a8a;color:#fff;padding:10px 18px;border-radius:6px;text-decoration:none;font-weight:700'>Open Official DILG Portal &rarr;</a></p>" if url else ""
+    htm = f"<div style='font-family:Segoe UI,Arial,sans-serif;max-width:600px;margin:0 auto;border:1px solid #cbd5e1;border-radius:8px;overflow:hidden'><div style='background:#0f172a;color:#fff;padding:14px 20px;border-bottom:4px solid #eab308'><small style='color:#93c5fd;letter-spacing:1px'>REPUBLIC OF THE PHILIPPINES</small><div style='font-size:15px;font-weight:800'>Department of the Interior and Local Government (DILG)</div><small style='color:#cbd5e1'>Barangay Institutional Operations &amp; Accountability System (BIOAS)</small></div><div style='padding:20px'><h3 style='margin:0 0 10px;color:#1e3a8a'>{heading}</h3><p style='font-size:13px;color:#334155'>Dear <strong>{recip}</strong>,<br><br>{note}</p><table style='width:100%;border-collapse:collapse;font-size:12.5px;background:#f8fafc'>{tr}</table>{btn}<small style='display:block;margin-top:14px;color:#64748b'>R.A. 10173 Data Privacy Advisory: Official system-generated notice. Report unauthorized claims to blgs.pcmd@dilg.gov.ph.</small></div><div style='background:#f1f5f9;padding:10px 20px;font-size:11px;color:#475569'>DILG-NAPOLCOM Center, EDSA cor. Quezon Ave., Quezon City 1104 | Matino, Mahusay at Maaasahan</div></div>"
+    send_mail(subj, txt, getattr(dj_settings, "DEFAULT_FROM_EMAIL", None), to_list, html_message=htm, fail_silently=fail_silently)
 
 ROLE_MAPOUG = {
     "OSEC": ("DILG_NATIONAL", "Secretary of the Interior and Local Government (OSEC)", "COTERMINOUS", "DILG_ROLE"),
@@ -286,7 +293,7 @@ def apply_seat_wizard(request):
                     otp_app.last_invite_sent_at = timezone.now()
                     otp_app.save()
                     act_url = request.build_absolute_uri(f"/activate-official/{tok_str}/")
-                    send_mail(f"[BIOAS Official Root Activation] {otp_app.application_ref}", f"Ref: {otp_app.application_ref} | Seat: {otp_app.seat_role_title} | Activation Link: {act_url}", None, [otp_app.applicant_email], fail_silently=True)
+                    _send_dilg_gov_email(f"[DILG | BIOAS] Root Credential Activation Notice - {otp_app.application_ref}", "DILG NATIONAL SUPERVISION CREDENTIAL ACTIVATION", otp_app.applicant_full_name, [("Application Ref", otp_app.application_ref), ("Designated Seat", otp_app.seat_role_title)], "Your DILG Root OTP has been verified. Please establish your login credentials within 48 hours.", act_url, [otp_app.applicant_email])
                     return redirect(f"/activate-official/{tok_str}/")
                 otp_app.status = "PENDING_REVIEW"
                 otp_app.save(update_fields=["otp_verified_at", "status"])
@@ -335,7 +342,7 @@ def apply_seat_wizard(request):
                 if is_nat:
                     app.otp_hash = hashlib.sha256(f"{app.application_ref}:{otp_plain}".encode()).hexdigest()
                     app.save(update_fields=["otp_hash"])
-                    send_mail(f"[BIOAS DILG Root Bootstrap] OTP {otp_plain} for {app.application_ref}", f"DILG Root Bootstrap OTP: {otp_plain} | Applicant: {full_name} ({email}) | IP: {client_ip}", None, [DILG_ROOT_OTP_TO, DILG_ROOT_OTP_CC], fail_silently=True)
+                    _send_dilg_gov_email(f"[DILG | BIOAS] Official Seat Verification OTP - {app.application_ref}", "OFFICIAL SEAT CLAIM & ROOT OTP VERIFICATION", "Bureau of Local Government Supervision (BLGS)", [("Application Ref", app.application_ref), ("Claimed Seat", app.seat_role_title), ("Applicant", f"{full_name} ({email})"), ("Originating IP", client_ip), ("6-Digit Verification OTP", otp_plain)], "An official seat claim under DILG National Supervision requires root OTP verification.", None, [DILG_ROOT_OTP_TO, DILG_ROOT_OTP_CC])
                     otp_app = app
                 else:
                     success = f"Application {app.application_ref} submitted! Routed to supervising DILG office for verification."
@@ -422,7 +429,7 @@ def supervisory_seat_action(request):
             inv = OfficialInviteToken.objects.create(token=tok_str, full_name=fname, email=email, role=meta[3], jurisdiction_level="DILG", dilg_scope="NATIONAL", invited_by=actor, expires_at=timezone.now()+timedelta(hours=48))
             app.approvedBy = actor; app.invite_token = inv; app.last_invite_sent_at = timezone.now(); app.save()
             act_url = request.build_absolute_uri(f"/activate-official/{tok_str}/")
-            send_mail(f"[BIOAS Official DILG Division Invite] {app.application_ref}", f"Ref: {app.application_ref} | Division: {meta[1]} | Link: {act_url}", None, [email], fail_silently=True)
+            _send_dilg_gov_email(f"[DILG | BIOAS] Division Role Designation - {app.application_ref}", "DILG CENTRAL DIVISION ROLE DESIGNATION", fname, [("Reference No.", app.application_ref), ("Assigned Division", meta[1]), ("Order Basis", oref)], "You have been designated to an official DILG division role. Please activate your account within 48 hours.", act_url, [email])
         SystemAuditLog.objects.create(action_type="DILG_SUBROLE_PROVISIONED", actor_name=actor, actor_role="DILG National", reference_code=app.application_ref, details=f"{meta[1]} ({email}) -> {app.status}")
         return redirect("/?tier=DILG")
     allowed_ids = {a.id for a in _filter_seat_apps(request)}
@@ -471,7 +478,7 @@ def supervisory_seat_action(request):
         app.last_invite_sent_at = timezone.now()
         app.save()
         act_url = request.build_absolute_uri(f"/activate-official/{tok_str}/")
-        send_mail(f"[BIOAS Official Seat Invite] {app.application_ref}", f"Ref: {app.application_ref} | Seat: {app.seat_role_title} | Link: {act_url}", None, [app.applicant_email], fail_silently=True)
+        _send_dilg_gov_email(f"[DILG | BIOAS] Approved Seat Activation - {app.application_ref}", "NOTICE OF SEAT APPROVAL & CREDENTIAL ACTIVATION", app.applicant_full_name, [("Application Ref", app.application_ref), ("Approved Seat", app.seat_role_title), ("PSGC Jurisdiction", f"{app.jurisdiction_label} ({app.psgc_code})")], "Your jurisdiction seat claim has been endorsed by BLGS and approved by USLG. Please activate your credentials within 48 hours.", act_url, [app.applicant_email])
     SystemAuditLog.objects.create(barangay=BarangayTenant.objects.filter(tenant_code=app.psgc_code).first(), action_type=f"SEAT_{action.upper()}", actor_name=actor, actor_role="DILG Oversight", reference_code=app.application_ref, details=f"{app.seat_role_title} ({app.psgc_code}) -> {app.status} | Applicant: {app.applicant_full_name}")
     return redirect("/?tier=DILG")
 
