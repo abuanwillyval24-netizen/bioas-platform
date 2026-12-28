@@ -249,6 +249,7 @@ class TermAssignment(models.Model):
     ]
     seat = models.ForeignKey(OfficialSeat, on_delete=models.PROTECT, related_name="assignments")
     official_full_name = models.CharField(max_length=150)
+    contact_number = models.CharField(max_length=40, blank=True, default="")
     contact_email_or_mobile = models.CharField(max_length=120, blank=True)
     term_label = models.CharField(max_length=60, default="2026–2029 Term")
     term_start = models.DateField(default=timezone.localdate)
@@ -414,6 +415,7 @@ class BarangayStaffProfile(models.Model):
     official_code = models.CharField(max_length=40, unique=True, null=True, blank=True, help_text="Unique Official Code assigned upon appointment/election; deactivated upon term turnover")
     is_term_active = models.BooleanField(default=True, help_text="False once term ends and post-election turnover completes")
     full_name = models.CharField(max_length=150)
+    contact_number = models.CharField(max_length=40, blank=True, default="")
     role = models.CharField(max_length=25, choices=ROLE_CHOICES)
     committee_or_unit = models.CharField(max_length=150, blank=True)
     term_start_date = models.DateField(null=True, blank=True)
@@ -748,6 +750,7 @@ class HierarchicalAnnouncement(models.Model):
 class OfficialInviteToken(models.Model):
     token = models.CharField(max_length=64, unique=True)
     full_name = models.CharField(max_length=150)
+    contact_number = models.CharField(max_length=40, blank=True, default="")
     email = models.EmailField()
     role = models.CharField(max_length=25, choices=BarangayStaffProfile.ROLE_CHOICES)
     jurisdiction_level = models.CharField(max_length=20, choices=BarangayStaffProfile.JURISDICTION_CHOICES, default="BARANGAY")

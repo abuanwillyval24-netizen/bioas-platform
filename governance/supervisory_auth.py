@@ -810,3 +810,137 @@ def confirm_official_email(request, token):
     except Exception:
         pass
     return render(request, "governance/activate_official.html", {"done_prof": prof, "email_confirmed": True, "audit_ts": ts_str, "audit_ip": client_ip})
+
+def update_supervisory_profile(request):
+    from django.shortcuts import redirect
+    from django.contrib.auth.decorators import login_required
+    if request.method != "POST" or not request.user.is_authenticated:
+        return redirect("/")
+    sp = getattr(request.user, "staff_profile", None)
+    tier = (request.POST.get("tier") or "DILG").strip()
+    new_name = (request.POST.get("full_name") or "").strip()
+    new_email = (request.POST.get("email") or "").strip().lower()
+    new_contact = (request.POST.get("contact_number") or "").strip()
+    reason = (request.POST.get("amendment_reason") or "").strip()
+    if not sp or not new_name or not new_email or not reason:
+        request.session["dilg_action_error"] = "Full Name, Official Email, and Reason for Amendment are required."
+        return redirect(f"/?tier={tier}")
+    old_name = sp.full_name or ""
+    old_email = request.user.email or ""
+    old_contact = sp.contact_number or ""
+    changes = []
+    if new_name != old_name:
+        changes.append(f"Name: '{old_name}' -> '{new_name}'")
+        sp.full_name = new_name
+    if new_email != old_email:
+        changes.append(f"Email: '{old_email}' -> '{new_email}'")
+        request.user.email = new_email
+        request.user.save(update_fields=["email"])
+    if new_contact != old_contact:
+        changes.append(f"Contact: '{old_contact or 'None'}' -> '{new_contact or 'None'}'")
+        sp.contact_number = new_contact
+    if not changes:
+        request.session["dilg_action_error"] = "No changes detected between current and submitted profile fields."
+        return redirect(f"/?tier={tier}")
+    sp.save(update_fields=["full_name", "contact_number"])
+    _, _, _, client_ip, _, _, _ = _dev_ctx(request)
+    SystemAuditLog.objects.create(
+        actor=request.user,
+        action_type="PROFILE_AMENDMENT",
+        target_model="BarangayStaffProfile",
+        target_id=str(sp.id),
+        description=f"[{sp.official_code or request.user.username}] {' | '.join(changes)} || Reason: {reason}",
+        ip_address=client_ip,
+    )
+    request.session["dilg_action_notice"] = f"Official profile amended and recorded in Paper-Trail Audit Log ({len(changes)} field(s) updated)."
+    return redirect(f"/?tier={tier}")
+
+
+def download_profile_amendment_pdf(request):
+    import textwrap
+    from django.http import HttpResponse
+    if not request.user.is_authenticated:
+        return HttpResponse("Unauthorized", status=401)
+    sp = getattr(request.user, "staff_profile", None)
+    logs = list(SystemAuditLog.objects.filter(actor=request.user, action_type="PROFILE_AMENDMENT").order_by("-timestamp")[:18])
+    esc = lambda t: str(t).encode("latin-1", "replace").decode("latin-1").replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
+    cx = lambda txt, sz, bold=False: max(105, int((595 - len(txt) * sz * (0.54 if bold else 0.50)) / 2))
+    txt_op = lambda fnt, sz, x, y, val: f"BT {fnt} {sz} Tf 1 0 0 1 {x} {y} Tm ({esc(val)}) Tj ET"
+    h1 = "REPUBLIC OF THE PHILIPPINES"
+    h2 = "DEPARTMENT OF THE INTERIOR AND LOCAL GOVERNMENT"
+    h3 = "BIOAS Supervisory Identity & Credential Governance Ledger"
+    h4 = "OFFICIAL ACCOUNT AMENDMENT & PAPER-TRAIL AUDIT REPORT"
+    ops = [
+        "0.118 0.227 0.541 RG 1.8 w 45 752 46 46 re S 0.8 w 48 755 40 40 re S",
+        txt_op("/F2", 7.5, 53, 777, "REP. OF"),
+        txt_op("/F2", 7.0, 56, 767, "PHILS."),
+        "0.118 0.227 0.541 RG 1.8 w 504 752 46 46 re S 0.8 w 507 755 40 40 re S",
+        txt_op("/F2", 8.0, 517, 777, "DILG"),
+        txt_op("/F2", 7.0, 517, 767, "AUDIT"),
+        txt_op("/F2", 10, cx(h1, 10, True), 785, h1),
+        txt_op("/F2", 11, cx(h2, 11, True), 770, h2),
+        txt_op("/F1", 8.5, cx(h3, 8.5, False), 757, h3),
+        "0.118 0.227 0.541 RG 1.5 w 45 742 m 550 742 l S",
+        txt_op("/F2", 11, cx(h4, 11, True), 722, h4),
+    ]
+    y = 692
+    ops.append(f"0.933 0.949 0.976 rg 45 {y-5} 505 19 re f 0.118 0.227 0.541 rg")
+    ops.append(txt_op("/F2", 10, 52, y, "1. Current Verified Official Seat Credentials") + " 0 0 0 rg")
+    y -= 21
+    cur_rows = [
+        ("Official Code / Username:", f"{getattr(sp, 'official_code', 'N/A')} ({request.user.username})"),
+        ("Current Legal Name:", getattr(sp, "full_name", request.user.username)),
+        ("Current Official Email:", request.user.email or "Not Set"),
+        ("Current Contact Number:", getattr(sp, "contact_number", "") or "Not Set"),
+        ("Jurisdiction & Scope:", f"{getattr(sp, 'jurisdiction_level', 'SUPERVISORY')} / {getattr(sp, 'dilg_scope', 'N/A')}"),
+    ]
+    for lbl, val in cur_rows:
+        ops.append(txt_op("/F2", 9.5, 58, y, lbl))
+        ops.append(txt_op("/F1", 9.5, 205, y, val))
+        y -= 16
+    y -= 10
+    ops.append(f"0.933 0.949 0.976 rg 45 {y-5} 505 19 re f 0.118 0.227 0.541 rg")
+    ops.append(txt_op("/F2", 10, 52, y, f"2. Chronological Paper-Trail Amendment Log ({len(logs)} Record(s))") + " 0 0 0 rg")
+    y -= 21
+    if not logs:
+        ops.append(txt_op("/F1", 9.5, 58, y, "No profile amendments recorded to date. Original seat credentials remain unchanged."))
+        y -= 20
+    else:
+        for lg in logs:
+            if y < 135:
+                break
+            ts = lg.timestamp.strftime("%Y-%m-%d %I:%M %p")
+            ops.append(txt_op("/F2", 8.5, 58, y, f"[{ts}] IP: {lg.ip_address or 'Recorded'}"))
+            y -= 13
+            for wl in textwrap.wrap(lg.description, width=82):
+                ops.append(txt_op("/F1", 8.5, 66, y, wl))
+                y -= 12
+            y -= 6
+    y = max(110, y - 14)
+    ops.append(f"0.796 0.835 0.882 RG 0.8 w 45 {y+14} m 550 {y+14} l S")
+    ops.append(txt_op("/F2", 9, 45, y, "Certified Correct By (Incumbent Official):"))
+    ops.append(f"0 0 0 RG 0.9 w 45 {y-36} m 245 {y-36} l S")
+    ops.append(txt_op("/F2", 9, 45, y-49, getattr(sp, "full_name", request.user.username)))
+    ops.append(txt_op("/F1", 8.5, 45, y-62, "Signature over Printed Name / Date"))
+    stream = "\n".join(ops).encode("latin-1")
+    objs = [
+        b"1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n",
+        b"2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n",
+        b"3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R /F2 6 0 R >> >> >> endobj\n",
+        f"4 0 obj << /Length {len(stream)} >> stream\n".encode("latin-1") + stream + b"\nendstream endobj\n",
+        b"5 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj\n",
+        b"6 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >> endobj\n",
+    ]
+    pdf = bytearray(b"%PDF-1.4\n")
+    xref = [0]
+    for o in objs:
+        xref.append(len(pdf))
+        pdf.extend(o)
+    xp = len(pdf)
+    pdf.extend(f"xref\n0 {len(xref)}\n0000000000 65535 f \n".encode("latin-1"))
+    for off in xref[1:]:
+        pdf.extend(f"{off:010d} 00000 n \n".encode("latin-1"))
+    pdf.extend(f"trailer << /Size {len(xref)} /Root 1 0 R >>\nstartxref\n{xp}\n%%EOF".encode("latin-1"))
+    resp = HttpResponse(bytes(pdf), content_type="application/pdf")
+    resp["Content-Disposition"] = 'inline; filename="DILG_Profile_PaperTrail_Report.pdf"'
+    return resp
