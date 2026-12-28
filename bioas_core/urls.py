@@ -1,4 +1,4 @@
-from governance.supervisory_auth import supervisory_login, activate_official_invite, download_inter_tier_vault, apply_seat_wizard, api_seat_occupancy, supervisory_seat_action, geo_change_action, download_seat_application_pdf
+from governance.supervisory_auth import supervisory_login, activate_official_invite, download_inter_tier_vault, apply_seat_wizard, api_seat_occupancy, supervisory_seat_action, geo_change_action, download_seat_application_pdf, confirm_official_email
 from citizens.views import protected_citizen_media_serve
 from bioas_core.pwa_views import pwa_manifest, pwa_service_worker, pwa_icon, pwa_install_qr
 from django.contrib import admin
@@ -29,6 +29,7 @@ urlpatterns = [
     path("login/", staff_login, name="staff_login"),
     path("supervisory-login/", supervisory_login, name="supervisory_login"),
     path("activate-official/<str:token>/", activate_official_invite, name="activate_official_invite"),
+    path("confirm-official-email/<str:token>/", confirm_official_email, name="confirm_official_email"),
     path("apply-seat/", apply_seat_wizard, name="apply_seat_wizard"),
     path("api/seat-occupancy/", api_seat_occupancy, name="api_seat_occupancy"),
     path("supervisory-seat-action/", supervisory_seat_action, name="supervisory_seat_action"),

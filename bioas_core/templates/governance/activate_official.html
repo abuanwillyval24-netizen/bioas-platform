@@ -1,50 +1,100 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>BIOAS Official Account Activation</title>
-<style>
-body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 20% 20%,#0f766e 0%,#0f172a 60%,#090d16 100%);font-family:system-ui,-apple-system,sans-serif;color:#0f172a;padding:18px;}
-.box{width:100%;max-width:480px;background:#fff;border-radius:16px;padding:28px;box-shadow:0 24px 48px rgba(0,0,0,.35);border-top:5px solid #16a34a;}
-h1{margin:0 0 6px;font-size:1.2rem;color:#0f172a;}
-.meta{background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:12px;font-size:.82rem;margin-bottom:14px;line-height:1.55;}
-label{display:block;font-size:.76rem;font-weight:800;color:#334155;margin:10px 0 4px;}
-input{width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #cbd5e1;border-radius:8px;font-size:.9rem;}
-button{width:100%;margin-top:16px;padding:11px;background:#16a34a;color:#fff;border:0;border-radius:8px;font-weight:800;font-size:.92rem;cursor:pointer;}
-.err{background:#fee2e2;color:#991b1b;padding:10px 12px;border-radius:8px;font-size:.82rem;font-weight:700;margin-bottom:12px;}
-.ok{background:#dcfce7;color:#166534;padding:14px;border-radius:10px;font-size:.85rem;line-height:1.6;}
-</style>
-</head>
-<body>
-<div class="box">
-  <h1>&#128737; BIOAS Official Credential Activation</h1>
-  {% if done_prof %}
-  <div class="ok">
-    <strong>Account Activated Successfully!</strong><br>
-    <strong>Official Name:</strong> {{ done_prof.full_name }}<br>
-    <strong>Assigned Username:</strong> <code>{{ done_prof.user.username }}</code><br>
-    <strong>Official Unique Code (Save This):</strong> <code>{{ done_prof.official_code }}</code><br><br>
-    <a href="{% if done_prof.jurisdiction_level == 'BARANGAY' %}/login/{% else %}/supervisory-login/{% endif %}" style="display:inline-block;background:#1d4ed8;color:#fff;padding:10px 16px;border-radius:8px;text-decoration:none;font-weight:800;">Proceed to Sign-In Portal &rarr;</a>
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>Official Credential Activation &mdash; DILG / BIOAS</title><style>*{box-sizing:border-box;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif}body{margin:0;min-height:100vh;background:linear-gradient(135deg,#0f172a 0%,#1e3a8a 55%,#0f766e 100%);color:#0f172a;padding:24px 14px}.shell{max-width:680px;margin:0 auto}.brand-bar{display:flex;justify-content:space-between;align-items:center;color:#fff;margin-bottom:16px;flex-wrap:wrap;gap:10px}.brand-bar h1{margin:0;font-size:1.25rem;font-weight:800}.brand-bar a{color:#fbbf24;text-decoration:none;font-size:.82rem;font-weight:700}.card{background:#fff;border-radius:16px;padding:26px 28px;box-shadow:0 24px 54px rgba(15,23,42,.35);border-top:5px solid #1e3a8a}.stepper{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:22px}.step-pill{background:#f1f5f9;border-radius:10px;padding:8px 10px;text-align:center;font-size:.72rem;font-weight:800;color:#64748b;border:1px solid #e2e8f0}.step-pill.active{background:#dbeafe;color:#1e3a8a;border-color:#1e3a8a}.step-pill.done{background:#dcfce7;color:#166534;border-color:#16a34a}.sec-hdr{font-size:.78rem;text-transform:uppercase;letter-spacing:.06em;color:#1e3a8a;font-weight:800;margin:6px 0 12px;padding-bottom:6px;border-bottom:1px solid #e2e8f0}.grid-2{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}label{display:block;font-size:.77rem;font-weight:700;color:#334155;margin-bottom:4px}input[type=text],input[type=password]{width:100%;height:42px;padding:0 12px;border:1px solid #cbd5e1;border-radius:9px;font-size:.88rem;background:#f8fafc;color:#0f172a}input:focus{outline:none;border-color:#1e3a8a;background:#fff;box-shadow:0 0 0 3px rgba(30,58,138,.12)}.btn{width:100%;margin-top:16px;padding:12px;background:#1e3a8a;color:#fff;border:0;border-radius:10px;font-size:.9rem;font-weight:800;cursor:pointer}.btn-sec{background:#f1f5f9;color:#334155;border:1px solid #cbd5e1}.btn-ok{background:#16a34a;color:#fff}.nav-row{display:grid;grid-template-columns:1fr 2fr;gap:10px;margin-top:16px}.nav-row .btn{margin-top:0}.meta{background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:14px;font-size:.84rem;line-height:1.7}.err{background:#fee2e2;color:#991b1b;padding:11px 14px;border-radius:9px;font-size:.83rem;font-weight:700;margin-bottom:14px}.ok{background:#dcfce7;color:#166534;padding:18px;border-radius:12px;font-size:.86rem;line-height:1.7;border:1px solid #86efac}.warn{background:#eff6ff;color:#1e3a8a;padding:18px;border-radius:12px;font-size:.86rem;line-height:1.7;border:1px solid #93c5fd}.pane{display:none}.pane.active{display:block}</style></head><body>
+<div class="shell">
+  <div class="brand-bar">
+    <h1>&#128737; DILG / BIOAS Official Credential Registration</h1>
+    <a href="/supervisory-login/">&larr; Supervisory Sign-In Portal</a>
   </div>
-  {% elif error and not inv or inv.is_used %}
-  <div class="err">{{ error }}</div>
-  {% else %}
-  {% if error %}<div class="err">{{ error }}</div>{% endif %}
-  <div class="meta">
-    <strong>Invited Official:</strong> {{ inv.full_name }} ({{ inv.email }})<br>
-    <strong>Assigned Role &amp; Tier:</strong> {{ inv.get_role_display }} &bull; {{ inv.get_jurisdiction_level_display }}
-    {% if inv.dilg_scope != 'NONE' %}<br><strong>DILG Scope:</strong> {{ inv.get_dilg_scope_display }}{% endif %}
+  <div class="card">
+    {% if done_prof and awaiting_email_confirm %}
+    <div class="stepper">
+      <div class="step-pill done">1. Seat Verified</div>
+      <div class="step-pill done">2. Username</div>
+      <div class="step-pill done">3. Password</div>
+      <div class="step-pill active">4. Email Confirm</div>
+    </div>
+    <div class="warn">
+      <strong style="font-size:1rem">&#128231; Action Required: Check Your Official Inbox to Activate</strong><br><br>
+      An official DILG / BIOAS confirmation advisory with your registration audit trail was dispatched to <strong>{{ done_prof.user.email }}</strong>. Click the confirmation button inside that email to activate your DILG National account.<br><br>
+      <div style="background:#fff;border:1px solid #bfdbfe;border-radius:8px;padding:12px;font-size:.82rem;color:#0f172a">
+        <strong>Registration Audit Trail Recorded:</strong><br>
+        &bull; <strong>Date &amp; Time:</strong> {{ audit_ts }}<br>
+        &bull; <strong>Originating IP Address:</strong> <code>{{ audit_ip }}</code><br>
+        &bull; <strong>Assigned Username:</strong> <code>{{ done_prof.user.username }}</code><br>
+        &bull; <strong>Supervisory Official Code (Save This):</strong> <code style="font-weight:800">{{ done_prof.official_code }}</code>
+      </div>
+    </div>
+    {% elif done_prof %}
+    <div class="stepper">
+      <div class="step-pill done">1. Seat Verified</div>
+      <div class="step-pill done">2. Username</div>
+      <div class="step-pill done">3. Password</div>
+      <div class="step-pill done">4. Activated</div>
+    </div>
+    <div class="ok">
+      <strong style="font-size:1rem">&#10004; Official Account Confirmed &amp; Workstation Activated!</strong><br><br>
+      <strong>Official Name:</strong> {{ done_prof.full_name }}<br>
+      <strong>Assigned Username:</strong> <code style="background:#fff;padding:2px 6px;border-radius:4px">{{ done_prof.user.username }}</code><br>
+      <strong>Official Unique Code (Save This):</strong> <code style="background:#fff;padding:2px 6px;border-radius:4px;font-weight:800">{{ done_prof.official_code }}</code><br>
+      {% if audit_ts %}<strong>Confirmed Audit Trace:</strong> {{ audit_ts }} (IP: <code>{{ audit_ip }}</code>)<br>{% endif %}<br>
+      <a href="{% if done_prof.jurisdiction_level == 'BARANGAY' %}/login/{% else %}/supervisory-login/{% endif %}" style="display:inline-block;background:#1d4ed8;color:#fff;padding:11px 18px;border-radius:8px;text-decoration:none;font-weight:800">Proceed to Sign-In Portal &rarr;</a>
+    </div>
+    {% elif error and not inv or inv.is_used %}
+    <div class="err">{{ error }}</div>
+    {% else %}
+    {% if error %}<div class="err">{{ error }}</div>{% endif %}
+    <div class="stepper">
+      <div class="step-pill active" id="sp1">1. Seat Identity</div>
+      <div class="step-pill" id="sp2">2. Username</div>
+      <div class="step-pill" id="sp3">3. Password</div>
+      <div class="step-pill" id="sp4">4. Workstation Seal</div>
+    </div>
+    <form method="post" id="actWizForm">{% csrf_token %}
+      <div class="pane active" id="pane1">
+        <div class="sec-hdr">Step 1 of 4 &mdash; Verified Official Seat &amp; Jurisdiction</div>
+        <div class="meta">
+          <div class="grid-2">
+            <div><strong>Invited Official:</strong><br>{{ inv.full_name }}</div>
+            <div><strong>Official Email:</strong><br>{{ inv.email }}</div>
+            <div><strong>Assigned Role:</strong><br>{{ inv.get_role_display }}</div>
+            <div><strong>Jurisdiction Tier:</strong><br>{{ inv.get_jurisdiction_level_display }}{% if inv.dilg_scope != 'NONE' %} ({{ inv.get_dilg_scope_display }}){% endif %}</div>
+          </div>
+        </div>
+        <button type="button" class="btn" onclick="goActStep(2)">Confirm Seat Identity &amp; Next &rarr;</button>
+      </div>
+      <div class="pane" id="pane2">
+        <div class="sec-hdr">Step 2 of 4 &mdash; Official Portal Username</div>
+        <div class="grid-2">
+          <div><label>Choose Username Base *</label><input type="text" name="username" id="actUserInp" required minlength="4" placeholder="e.g. rdelacruz" oninput="this.value=this.value.replace(/[^a-zA-Z0-9._]/g,'').toLowerCase();document.getElementById('prevUserOut').textContent=this.value?'dilg_'+this.value:'dilg_<username>'"></div>
+          <div><label>System Username Preview</label><div style="height:42px;display:flex;align-items:center;padding:0 12px;background:#f1f5f9;border:1px solid #cbd5e1;border-radius:9px;font-family:monospace;font-size:.88rem;font-weight:700;color:#1e3a8a" id="prevUserOut">dilg_&lt;username&gt;</div></div>
+        </div>
+        <div class="nav-row"><button type="button" class="btn btn-sec" onclick="goActStep(1)">&larr; Back</button><button type="button" class="btn" onclick="if(document.getElementById('actUserInp').value.trim().length<4){alert('Enter at least 4 characters.');return;}goActStep(3)">Next: Security Password &rarr;</button></div>
+      </div>
+      <div class="pane" id="pane3">
+        <div class="sec-hdr">Step 3 of 4 &mdash; Create &amp; Confirm Strong Password</div>
+        <div class="grid-2">
+          <div><label>Password (Min. 8 Characters) *</label><input type="password" name="password1" id="actPw1" required minlength="8" oninput="syncActPw()"></div>
+          <div><label>Confirm Password *</label><input type="password" name="password2" id="actPw2" required minlength="8" oninput="syncActPw()"></div>
+        </div>
+        <div id="pwGuide" style="font-size:12px;color:#64748b;margin-top:8px;font-weight:600">Enter at least 8 characters and match both fields.</div>
+        <div class="nav-row"><button type="button" class="btn btn-sec" onclick="goActStep(2)">&larr; Back</button><button type="button" class="btn" onclick="const p1=document.getElementById('actPw1').value,p2=document.getElementById('actPw2').value;if(p1.length<8||p1!==p2){alert('Passwords must match and be at least 8 characters.');return;}document.getElementById('revUserTxt').textContent=document.getElementById('prevUserOut').textContent;goActStep(4)">Next: Workstation Seal &rarr;</button></div>
+      </div>
+      <div class="pane" id="pane4">
+        <div class="sec-hdr">Step 4 of 4 &mdash; Workstation Binding &amp; Email Confirmation</div>
+        <div class="meta">
+          <strong>Official:</strong> {{ inv.full_name }} ({{ inv.email }})<br>
+          <strong>Assigned Username:</strong> <code id="revUserTxt"></code><br>
+          <strong>Audit &amp; Activation Rule:</strong> Your desktop IP &amp; timestamp will be logged and sent to <strong>{{ inv.email }}</strong> for final one-click email confirmation.
+        </div>
+        <label style="display:flex;gap:8px;align-items:flex-start;font-weight:600;font-size:12px;margin-top:12px;cursor:pointer"><input type="checkbox" required style="margin-top:2px"> I attest under R.A. 10173 &amp; DILG supervisory rules that I am the authorized incumbent for this seat.</label>
+        <div class="nav-row"><button type="button" class="btn btn-sec" onclick="goActStep(3)">&larr; Back</button><button type="submit" class="btn btn-ok">Submit &amp; Send Confirmation Email &rarr;</button></div>
+      </div>
+    </form>
+    <script>
+    function goActStep(n){[1,2,3,4].forEach(i=>{document.getElementById('pane'+i).classList.toggle('active',i===n);const sp=document.getElementById('sp'+i);sp.classList.remove('active','done');if(i<n)sp.classList.add('done');else if(i===n)sp.classList.add('active');});}
+    function syncActPw(){const p1=document.getElementById('actPw1').value,p2=document.getElementById('actPw2').value,g=document.getElementById('pwGuide');if(p1.length<8){g.style.color='#b45309';g.textContent='Password needs at least 8 characters ('+p1.length+'/8).';}else if(p1!==p2){g.style.color='#b45309';g.textContent='Passwords do not match yet.';}else{g.style.color='#15803d';g.textContent='\u2713 Strong password matched.';}}
+    </script>
+    {% endif %}
   </div>
-  <form method="post">{% csrf_token %}
-    <label>Choose Your Username (Auto-Prefixed by Jurisdiction) *</label>
-    <input name="username" required minlength="4" placeholder="e.g., jdelacruz">
-    <label>Create Strong Password (Min 8 Characters) *</label>
-    <input type="password" name="password1" required minlength="8">
-    <label>Confirm Password *</label>
-    <input type="password" name="password2" required minlength="8">
-    <button type="submit">Activate Official Account &amp; Register Desktop &rarr;</button>
-  </form>
-  {% endif %}
 </div>
 </body>
 </html>

@@ -133,10 +133,14 @@ def activate_official_invite(request, token):
         else:
             parts = inv.full_name.split()
             u = User.objects.create_user(username=final_user, email=inv.email, password=pwd1, first_name=parts[0] if parts else "", last_name=" ".join(parts[1:]))
+            is_nat = (inv.dilg_scope == "NATIONAL")
+            if is_nat:
+                u.is_active = False
+                u.save(update_fields=["is_active"])
             done_prof = BarangayStaffProfile.objects.create(
                 user=u, barangay=inv.barangay, jurisdiction_level=inv.jurisdiction_level, dilg_scope=inv.dilg_scope,
                 assigned_city=inv.assigned_city, assigned_province=inv.assigned_province, assigned_region=inv.assigned_region,
-                full_name=inv.full_name, role=inv.role, approval_status="ACTIVE", is_term_active=True
+                full_name=inv.full_name, role=inv.role, approval_status=("PENDING_EMAIL_CONFIRM" if is_nat else "ACTIVE"), is_term_active=(not is_nat)
             )
             inv.is_used = True
             inv.save(update_fields=["is_used"])
@@ -158,10 +162,12 @@ def activate_official_invite(request, token):
             TrustedLoginDevice.objects.update_or_create(account_key=f"OFF:{u.id}", device_token_hash=dev_hash, defaults={"device_label": ua_str, "ip_prefix": ip_prefix, "is_approved_workstation": True})
             try:
                 portal_url = request.build_absolute_uri("/supervisory-login/" if inv.jurisdiction_level != "BARANGAY" else "/login/")
-                _send_dilg_gov_email("[DILG | BIOAS] Official Supervisory Account Activated", "OFFICIAL CREDENTIAL ACTIVATION CONFIRMATION", done_prof.full_name, [("Assigned Username", u.username), ("Supervisory Official Code", done_prof.official_code)], "Your official BIOAS account and workstation registration are now active.", portal_url, [inv.email])
+                ts_str = timezone.localtime(timezone.now()).strftime("%B %d, %Y at %I:%M %p PST")
+                confirm_url = request.build_absolute_uri(f"/confirm-official-email/{token}/") if is_nat else portal_url
+                _send_dilg_gov_email("[DILG | BIOAS] Confirm & Activate Official National Account" if is_nat else "[DILG | BIOAS] Official Supervisory Account Activated", "FINAL EMAIL CONFIRMATION & WORKSTATION AUDIT TRAIL" if is_nat else "OFFICIAL CREDENTIAL ACTIVATION CONFIRMATION", done_prof.full_name, [("Assigned Username", u.username), ("Supervisory Official Code", done_prof.official_code), ("Registration Date & Time", ts_str), ("Originating IP Address", client_ip), ("Workstation Browser", (ua_str or "Desktop")[:60])], "Please click the official verification button below to confirm this registration audit trail and activate your DILG National account." if is_nat else "Your official BIOAS account and workstation registration are now active.", confirm_url, [inv.email])
             except Exception:
                 pass
-    resp = render(request, "governance/activate_official.html", {"inv": inv, "error": error, "done_prof": done_prof})
+    resp = render(request, "governance/activate_official.html", {"inv": inv, "error": error, "done_prof": done_prof, "awaiting_email_confirm": (done_prof.approval_status == "PENDING_EMAIL_CONFIRM" if done_prof else False), "audit_ts": timezone.localtime(timezone.now()).strftime("%B %d, %Y at %I:%M %p PST"), "audit_ip": client_ip})
     if not raw_tok:
         resp.set_cookie("bioas_dev_tok", dev_tok, max_age=7776000, httponly=True, samesite="Lax")
     return resp
@@ -692,3 +698,19 @@ def download_seat_application_pdf(request, app_ref):
     resp = HttpResponse(buf.getvalue(), content_type="application/pdf")
     resp["Content-Disposition"] = f'attachment; filename="DILG_BIOAS_{app.application_ref}.pdf"'
     return resp
+
+
+def confirm_official_email(request, token):
+    raw_tok, dev_tok, ua_str, client_ip, ip_prefix, dev_hash, is_mobile = _dev_ctx(request)
+    inv = OfficialInviteToken.objects.filter(token=token).first()
+    prof = BarangayStaffProfile.objects.select_related("user").filter(user__email__iexact=inv.email).order_by("-id").first() if inv else None
+    if not inv or not prof:
+        return render(request, "governance/activate_official.html", {"error": "Invalid or unrecognized email confirmation token."})
+    prof.user.is_active = True
+    prof.user.save(update_fields=["is_active"])
+    prof.approval_status = "ACTIVE"
+    prof.is_term_active = True
+    prof.save(update_fields=["approval_status", "is_term_active"])
+    ts_str = timezone.localtime(timezone.now()).strftime("%B %d, %Y at %I:%M %p PST")
+    SystemAuditLog.objects.create(actor_name=prof.full_name, actor_role=prof.role, action="DILG_NATIONAL_EMAIL_CONFIRMED", detail=f"Confirmed {prof.user.username} ({prof.official_code}) from IP {client_ip} at {ts_str}")
+    return render(request, "governance/activate_official.html", {"done_prof": prof, "email_confirmed": True, "audit_ts": ts_str, "audit_ip": client_ip})
