@@ -140,7 +140,7 @@ def activate_official_invite(request, token):
             done_prof = BarangayStaffProfile.objects.create(
                 user=u, barangay=inv.barangay, jurisdiction_level=inv.jurisdiction_level, dilg_scope=inv.dilg_scope,
                 assigned_city=inv.assigned_city, assigned_province=inv.assigned_province, assigned_region=inv.assigned_region,
-                full_name=inv.full_name, role=inv.role, approval_status=("PENDING_EMAIL_CONFIRM" if is_nat else "ACTIVE"), is_term_active=(not is_nat)
+                full_name=inv.full_name, role=inv.role, approval_status=("PENDING_EMAIL" if is_nat else "ACTIVE"), is_term_active=(not is_nat)
             )
             inv.is_used = True
             inv.save(update_fields=["is_used"])
@@ -167,7 +167,7 @@ def activate_official_invite(request, token):
                 _send_dilg_gov_email("[DILG | BIOAS] Confirm & Activate Official National Account" if is_nat else "[DILG | BIOAS] Official Supervisory Account Activated", "FINAL EMAIL CONFIRMATION & WORKSTATION AUDIT TRAIL" if is_nat else "OFFICIAL CREDENTIAL ACTIVATION CONFIRMATION", done_prof.full_name, [("Assigned Username", u.username), ("Supervisory Official Code", done_prof.official_code), ("Registration Date & Time", ts_str), ("Originating IP Address", client_ip), ("Workstation Browser", (ua_str or "Desktop")[:60])], "Please click the official verification button below to confirm this registration audit trail and activate your DILG National account." if is_nat else "Your official BIOAS account and workstation registration are now active.", confirm_url, [inv.email])
             except Exception:
                 pass
-    resp = render(request, "governance/activate_official.html", {"inv": inv, "error": error, "done_prof": done_prof, "awaiting_email_confirm": (done_prof.approval_status == "PENDING_EMAIL_CONFIRM" if done_prof else False), "audit_ts": timezone.localtime(timezone.now()).strftime("%B %d, %Y at %I:%M %p PST"), "audit_ip": client_ip})
+    resp = render(request, "governance/activate_official.html", {"inv": inv, "error": error, "done_prof": done_prof, "awaiting_email_confirm": (done_prof.approval_status == "PENDING_EMAIL" if done_prof else False), "audit_ts": timezone.localtime(timezone.now()).strftime("%B %d, %Y at %I:%M %p PST"), "audit_ip": client_ip})
     if not raw_tok:
         resp.set_cookie("bioas_dev_tok", dev_tok, max_age=7776000, httponly=True, samesite="Lax")
     return resp
