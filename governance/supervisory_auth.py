@@ -298,8 +298,8 @@ def apply_seat_wizard(request):
                 otp_app.status = "PENDING_REVIEW"
                 otp_app.save(update_fields=["otp_verified_at", "status"])
                 success = f"DILG National OTP Verified {otp_app.application_ref}! Your claim is now queued for root invite dispatch."
-    res_ref = (request.GET.get("resume_ref") or "").strip().upper()
-    otp_app = SupervisorySeatApplication.objects.filter(application_ref=res_ref, status="OTP_PENDING").first() if res_ref else None
+                res_ref = (request.GET.get("resume_ref") or "").strip().upper()
+                otp_app = SupervisorySeatApplication.objects.filter(application_ref=res_ref, status="OTP_PENDING").first() if res_ref else None
         else:
             role_code = (request.POST.get("seat_role_code") or "").strip().upper()
             psgc_code = (request.POST.get("psgc_code") or "").strip().upper()
