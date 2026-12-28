@@ -128,10 +128,11 @@ def activate_official_invite(request, token):
             error = "Username must be at least 4 characters."
         elif len(pwd1) < 8 or pwd1 != pwd2:
             error = "Passwords must match and be at least 8 characters long."
-        elif User.objects.filter(username__iexact=final_user).exists():
+        elif User.objects.filter(username__iexact=final_user, is_active=True).exists() or User.objects.filter(username__iexact=final_user, staff_profile__isnull=False).exists():
             error = f"Username '{final_user}' is already taken. Choose another."
         else:
             parts = inv.full_name.split()
+            User.objects.filter(username__iexact=final_user, is_active=False, staff_profile__isnull=True).delete()
             u = User.objects.create_user(username=final_user, email=inv.email, password=pwd1, first_name=parts[0] if parts else "", last_name=" ".join(parts[1:]))
             is_nat = (inv.dilg_scope == "NATIONAL")
             if is_nat:
