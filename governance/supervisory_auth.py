@@ -713,5 +713,9 @@ def confirm_official_email(request, token):
     prof.is_term_active = True
     prof.save(update_fields=["approval_status", "is_term_active"])
     ts_str = timezone.localtime(timezone.now()).strftime("%B %d, %Y at %I:%M %p PST")
-    SystemAuditLog.objects.create(actor_name=prof.full_name, actor_role=prof.role, action="DILG_NATIONAL_EMAIL_CONFIRMED", detail=f"Confirmed {prof.user.username} ({prof.official_code}) from IP {client_ip} at {ts_str}")
+    try:
+        from audit_analytics.models import SystemAuditLog
+        SystemAuditLog.objects.create(actor=prof.user, action="DILG_NATIONAL_EMAIL_CONFIRMED", details=f"Confirmed {prof.user.username} ({prof.official_code}) from IP {client_ip} at {ts_str}", ip_address=client_ip)
+    except Exception:
+        pass
     return render(request, "governance/activate_official.html", {"done_prof": prof, "email_confirmed": True, "audit_ts": ts_str, "audit_ip": client_ip})
