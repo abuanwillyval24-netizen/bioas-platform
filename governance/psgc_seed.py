@@ -28,14 +28,19 @@ SAMPLE_CITIES = {
 }
 
 def ensure_ph_psgc_seed():
+﻿    from django.db.models import Q
     from governance.models import Province, CityMunicipality
     if Province.objects.count() >= 75:
         return
     for reg_name, provs in PH_REGIONS_PROVINCES:
         for p_code, p_name in provs:
-            pr, created = Province.objects.get_or_create(code=p_code, defaults={"name": p_name, "region": reg_name})
-            if not created and pr.region != reg_name:
+            pr = Province.objects.filter(Q(code=p_code) | Q(name__iexact=p_name)).first()
+            if not pr:
+                pr = Province.objects.create(code=p_code, name=p_name, region=reg_name)
+            elif pr.region != reg_name:
                 pr.region = reg_name
                 pr.save(update_fields=["region"])
             for c_code, c_name in SAMPLE_CITIES.get(p_code, []):
-                CityMunicipality.objects.get_or_create(code=c_code, defaults={"province": pr, "name": c_name})
+                ct = CityMunicipality.objects.filter(Q(code=c_code) | Q(province=pr, name__iexact=c_name)).first()
+                if not ct:
+                    CityMunicipality.objects.create(code=c_code, province=pr, name=c_name)
