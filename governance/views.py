@@ -2299,7 +2299,20 @@ def command_dashboard(request):
         for b in b_list:
             clean_n = b.name.replace("Barangay ", "").replace("Brgy. ", "").strip()
             if clean_n.upper().startswith("BRGY-"): continue
-            b_by_c.setdefault(b.city_municipality_id, []).append({"code": b.tenant_code, "name": clean_n})
+            c_qs_b = CitizenProfile.objects.filter(barangay=b, status="ACTIVE_RESIDENT")
+            b_stats = {
+                "residents": c_qs_b.count(),
+                "households": c_qs_b.exclude(household_code="").values("household_code").distinct().count(),
+                "male": c_qs_b.filter(sex="MALE").count(),
+                "female": c_qs_b.filter(sex="FEMALE").count(),
+                "voters": c_qs_b.filter(is_registered_voter=True).count(),
+                "seniors": c_qs_b.filter(is_senior_citizen=True).count(),
+                "pwds": c_qs_b.filter(is_pwd=True).count(),
+                "certs": CertificateRequest.objects.filter(barangay=b).count(),
+                "blotters": BlotterCase.objects.filter(barangay=b).count(),
+                "puroks": list(c_qs_b.values("purok").annotate(cnt=Count("id"), vtr=Count("id", filter=Q(is_registered_voter=True)), snr=Count("id", filter=Q(is_senior_citizen=True))).order_by("purok")),
+            }
+            b_by_c.setdefault(b.city_municipality_id, []).append({"code": b.tenant_code, "name": clean_n, "stats": b_stats})
         c_by_p = {}
         for c in c_qs.order_by("name"):
             c_by_p.setdefault(c.province_id, []).append({"code": c.code, "name": c.name, "brgys": b_by_c.get(c.id, [])})
