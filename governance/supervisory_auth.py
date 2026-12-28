@@ -377,7 +377,7 @@ def apply_seat_wizard(request):
                 is_nat = (meta[0] == "DILG_NATIONAL" and is_strict_dilg)
                 is_manual_rev = (email == "paccrecords@gmail.com" or email.endswith("@gmail.com") or email.endswith("@yahoo.com"))
                 otp_plain = str(random.randint(100000, 999999)) if is_nat else ""
-                app = SupervisorySeatApplication.objects.create(target_tier=meta[0], review_notes=("MANUAL_ADMIN_REVIEW" if is_manual_rev else ""), psgc_code=psgc_code, jurisdiction_label=j_label or psgc_code, seat_role_code=role_code, seat_role_title=meta[1], tenure_type=meta[2], applicant_full_name=full_name, applicant_email=email, applicant_mobile=mobile, proof_document_type=proof_type, proof_file=proof_file, client_ip=client_ip, device_fingerprint=ua_str[:250], geolocation_hint=_ip_geo_hint(client_ip), status="OTP_PENDING" if is_nat else "PENDING_REVIEW")
+                app = SupervisorySeatApplication.objects.create(target_tier=meta[0], review_notes=("MANUAL_ADMIN_REVIEW" if is_manual_rev else ""), psgc_code=psgc_code, jurisdiction_label=j_label or psgc_code, seat_role_code=role_code, seat_role_title=meta[1], tenure_type=meta[2], applicant_full_name=full_name, applicant_email=email, applicant_mobile=mobile, proof_document_type=proof_type, proof_file=proof_file, proof_pdf_blob=proof_pdf_bytes, client_ip=client_ip, device_fingerprint=ua_str[:250], geolocation_hint=_ip_geo_hint(client_ip), status="OTP_PENDING" if is_nat else "PENDING_REVIEW")
                 if is_nat:
                     app.otp_hash = hashlib.sha256(f"{app.application_ref}:{otp_plain}".encode()).hexdigest()
                     app.save(update_fields=["otp_hash"])
@@ -652,6 +652,26 @@ def geo_change_action(request):
     SystemAuditLog.objects.create(action_type="GEO_"+step.upper(), actor_name=request.user.get_full_name() or request.user.username, actor_role=stag, reference_code=g.request_ref, details=g.proposed_name + " -> " + g.status + " | " + notes)
     return redirect("/?tier=DILG")
 
+
+def serve_seat_application_proof(request, app_ref):
+    from django.http import HttpResponse
+    app = SupervisorySeatApplication.objects.filter(application_ref__iexact=app_ref).first()
+    if not app:
+        return HttpResponse("Application record not found.", status=404)
+    if app.proof_pdf_blob:
+        resp = HttpResponse(bytes(app.proof_pdf_blob), content_type="application/pdf")
+        resp["Content-Disposition"] = f'inline; filename="DILG_Proof_{app.application_ref}.pdf"'
+        return resp
+    if app.proof_file:
+        try:
+            data = app.proof_file.read()
+            ctype = "application/pdf" if app.proof_file.name.lower().endswith(".pdf") else "application/octet-stream"
+            resp = HttpResponse(data, content_type=ctype)
+            resp["Content-Disposition"] = f'inline; filename="{app.proof_file.name.split("/")[-1]}"'
+            return resp
+        except Exception:
+            pass
+    return HttpResponse("<div style='font-family:sans-serif;max-width:520px;margin:60px auto;padding:22px;border:1px solid #cbd5e1;border-radius:12px;background:#f8fafc'><h3 style='margin:0 0 8px;color:#1e3a8a'>Pre-Migration Ephemeral Attachment</h3><p style='margin:0;color:#475569;font-size:14px;line-height:1.6'>This test application was submitted prior to PostgreSQL PDF persistence, and its temporary container file was cleared during a Render restart. All newly submitted applications store their compiled multi-page PDF permanently in PostgreSQL.</p></div>")
 
 def download_seat_application_pdf(request, app_ref):
     from django.http import HttpResponse

@@ -843,6 +843,7 @@ class SupervisorySeatApplication(models.Model):
     applicant_mobile = models.CharField(max_length=40, blank=True, default="")
     proof_document_type = models.CharField(max_length=120, default="COMELEC Proclamation / DILG Special Order")
     proof_file = models.FileField(upload_to="supervisory_app_proofs/", null=True, blank=True)
+    proof_pdf_blob = models.BinaryField(null=True, blank=True)
 
     otp_hash = models.CharField(max_length=128, blank=True, default="")
     otp_verified_at = models.DateTimeField(null=True, blank=True)

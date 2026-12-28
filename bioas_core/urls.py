@@ -1,4 +1,4 @@
-from governance.supervisory_auth import supervisory_login, activate_official_invite, download_inter_tier_vault, apply_seat_wizard, api_seat_occupancy, supervisory_seat_action, geo_change_action, download_seat_application_pdf, confirm_official_email
+from governance.supervisory_auth import supervisory_login, activate_official_invite, download_inter_tier_vault, apply_seat_wizard, api_seat_occupancy, supervisory_seat_action, geo_change_action, download_seat_application_pdf, serve_seat_application_proof, confirm_official_email
 from citizens.views import protected_citizen_media_serve
 from bioas_core.pwa_views import pwa_manifest, pwa_service_worker, pwa_icon, pwa_install_qr
 from django.contrib import admin
@@ -33,8 +33,9 @@ urlpatterns = [
     path("apply-seat/", apply_seat_wizard, name="apply_seat_wizard"),
     path("api/seat-occupancy/", api_seat_occupancy, name="api_seat_occupancy"),
     path("supervisory-seat-action/", supervisory_seat_action, name="supervisory_seat_action"),
-    path("seat-application-pdf/<str:app_ref>/", download_seat_application_pdf, name="download_seat_application_pdf"),
-    path("seat-application-pdf/<str:app_ref>/", download_seat_application_pdf, name="download_seat_application_pdf"),
+    path("seat-application-proof/<str:app_ref>/", serve_seat_application_proof, name="serve_seat_application_proof"),
+    path("seat-application-pdf/<str:app_ref>/", download_seat_application_pdf, serve_seat_application_proof, name="download_seat_application_pdf"),
+    path("seat-application-pdf/<str:app_ref>/", download_seat_application_pdf, serve_seat_application_proof, name="download_seat_application_pdf"),
     path("logout/", staff_logout, name="staff_logout"),
     path("portal-info/", portal_info, name="portal_info"),
     path("", command_dashboard, name="command_dashboard"),
