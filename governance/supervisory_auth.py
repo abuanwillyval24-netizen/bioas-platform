@@ -253,7 +253,9 @@ def api_seat_occupancy(request):
     psgc = request.GET.get("psgc", "")
     role = request.GET.get("role", "")
     locked, msg = _check_psgc_occupancy(psgc, role)
-    pending_count = SupervisorySeatApplication.objects.filter(psgc_code=psgc.strip().upper(), seat_role_code=role.strip().upper(), status__in=["OTP_PENDING", "PENDING_REVIEW"]).count()
+    pending_qs = SupervisorySeatApplication.objects.filter(psgc_code=psgc.strip().upper(), seat_role_code=role.strip().upper(), status__in=["OTP_PENDING", "PENDING_REVIEW"]).order_by("-created_at")
+    pending_count = pending_qs.count()
+    pending_refs = list(pending_qs.values_list("application_ref", flat=True)[:5])
     city_q = (request.GET.get("city") or "").strip()
     if city_q:
         bgys = list(BarangayTenant.objects.filter(city_municipality__code=city_q).values("tenant_code", "name").order_by("name"))
@@ -263,13 +265,14 @@ def api_seat_occupancy(request):
     if ref:
         rec = SupervisorySeatApplication.objects.filter(application_ref=ref).first()
         ref_info = f"{rec.application_ref}: {rec.get_status_display()} ({rec.seat_role_title} - {rec.jurisdiction_label})" if rec else "Reference number not found."
-    return JsonResponse({"locked": locked, "message": msg, "pending_claims": pending_count, "ref_info": ref_info, "has_seated_dilg": _resolve_upstream_dilg()[0], "upstream_approver_email": _resolve_upstream_dilg()[1]})
+    return JsonResponse({"locked": locked, "message": msg, "pending_claims": pending_count, "pending_refs": pending_refs, "ref_info": ref_info, "has_seated_dilg": _resolve_upstream_dilg()[0], "upstream_approver_email": _resolve_upstream_dilg()[1]})
 
 @never_cache
 def apply_seat_wizard(request):
 
     raw_tok, dev_tok, ua_str, client_ip, ip_prefix, dev_hash, is_mobile = _dev_ctx(request)
-    error, success, otp_app = "", "", None
+    res_ref = (request.GET.get("resume_ref") or "").strip().upper()
+    error, success, otp_app = "", "", (SupervisorySeatApplication.objects.filter(application_ref=res_ref, status="OTP_PENDING").first() if res_ref else None)
     national_live = BarangayStaffProfile.objects.filter(jurisdiction_level="DILG", dilg_scope="NATIONAL", is_term_active=True).exists()
     if request.method == "POST":
         action = (request.POST.get("action") or "submit").strip()
