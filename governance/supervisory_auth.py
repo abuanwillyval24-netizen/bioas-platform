@@ -845,12 +845,11 @@ def update_supervisory_profile(request):
     sp.save(update_fields=["full_name", "contact_number"])
     _, _, _, client_ip, _, _, _ = _dev_ctx(request)
     SystemAuditLog.objects.create(
-        actor=request.user,
+        actor_name=sp.full_name or request.user.username,
+        actor_role=sp.role or "SUPERVISORY_OFFICIAL",
         action_type="PROFILE_AMENDMENT",
-        target_model="BarangayStaffProfile",
-        target_id=str(sp.id),
-        description=f"[{sp.official_code or request.user.username}] {' | '.join(changes)} || Reason: {reason}",
-        ip_address=client_ip,
+        reference_code=request.user.username,
+        details=f"[{sp.official_code or request.user.username}] {' | '.join(changes)} || Reason: {reason} (IP: {client_ip or 'Recorded'})",
     )
     request.session["dilg_action_notice"] = f"Official profile amended and recorded in Paper-Trail Audit Log ({len(changes)} field(s) updated)."
     return redirect(f"/?tier={tier}")
@@ -862,7 +861,7 @@ def download_profile_amendment_pdf(request):
     if not request.user.is_authenticated:
         return HttpResponse("Unauthorized", status=401)
     sp = getattr(request.user, "staff_profile", None)
-    logs = list(SystemAuditLog.objects.filter(actor=request.user, action_type="PROFILE_AMENDMENT").order_by("-timestamp")[:18])
+    logs = list(SystemAuditLog.objects.filter(reference_code=request.user.username, action_type="PROFILE_AMENDMENT").order_by("-timestamp")[:18])
     esc = lambda t: str(t).encode("latin-1", "replace").decode("latin-1").replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
     cx = lambda txt, sz, bold=False: max(105, int((595 - len(txt) * sz * (0.54 if bold else 0.50)) / 2))
     txt_op = lambda fnt, sz, x, y, val: f"BT {fnt} {sz} Tf 1 0 0 1 {x} {y} Tm ({esc(val)}) Tj ET"
@@ -910,9 +909,9 @@ def download_profile_amendment_pdf(request):
             if y < 135:
                 break
             ts = lg.timestamp.strftime("%Y-%m-%d %I:%M %p")
-            ops.append(txt_op("/F2", 8.5, 58, y, f"[{ts}] IP: {lg.ip_address or 'Recorded'}"))
+            ops.append(txt_op("/F2", 8.5, 58, y, f"[{ts}] Ref: {lg.reference_code or request.user.username}"))
             y -= 13
-            for wl in textwrap.wrap(lg.description, width=82):
+            for wl in textwrap.wrap(lg.details, width=82):
                 ops.append(txt_op("/F1", 8.5, 66, y, wl))
                 y -= 12
             y -= 6

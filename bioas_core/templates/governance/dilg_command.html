@@ -207,7 +207,7 @@
     {% if profile_amendment_logs %}
     <table><thead><tr><th>Timestamp</th><th>Before &rarr; After Amendment &amp; Reason</th><th>IP Trace</th></tr></thead><tbody>
     {% for lg in profile_amendment_logs %}
-    <tr><td style="white-space:nowrap;font-weight:700">{{ lg.timestamp|date:"M d, Y h:i A" }}</td><td>{{ lg.description }}</td><td>{{ lg.ip_address|default:"Recorded" }}</td></tr>
+    <tr><td style="white-space:nowrap;font-weight:700">{{ lg.timestamp|date:"M d, Y h:i A" }}</td><td>{{ lg.details }}</td><td>{{ lg.reference_code|default:"Verified" }}</td></tr>
     {% endfor %}
     </tbody></table>
     {% else %}
