@@ -2281,12 +2281,13 @@ def command_dashboard(request):
             )
     from governance.supervisory_auth import _filter_seat_apps, get_dilg_seat_context, dilg_can
     from governance.models import GeographicChangeRequest
-    seat_applications = _filter_seat_apps(request) if tier == "DILG" else []
-    geo_requests = list(GeographicChangeRequest.objects.select_related("parent_province","parent_city")[:30]) if tier == "DILG" else []
-    dilg_seat_ctx = get_dilg_seat_context(request) if tier == "DILG" else {}
-    dilg_perms = {"intake":dilg_can(request,"INTAKE_SCREEN"),"stage":dilg_can(request,"STAGE_GEO"),"endorse":dilg_can(request,"ENDORSE_USLG"),"final_geo":dilg_can(request,"FINAL_APPROVE_GEO"),"t4_seat":dilg_can(request,"APPROVE_TIER4_SEATS")} if tier == "DILG" else {}
-    seat_audit_logs = list(SystemAuditLog.objects.filter(Q(action_type__startswith="SEAT_")|Q(action_type__startswith="GEO_")).order_by("-timestamp")[:30]) if tier == "DILG" else []
-    tpl_name = "dilg_command.html" if tier == "DILG" else "dashboard.html"
+    is_sup_tier = tier in ("CITY", "PROVINCE", "DILG")
+    seat_applications = _filter_seat_apps(request) if is_sup_tier else []
+    geo_requests = list(GeographicChangeRequest.objects.select_related("parent_province","parent_city")[:30]) if is_sup_tier else []
+    dilg_seat_ctx = get_dilg_seat_context(request) if is_sup_tier else {}
+    dilg_perms = {"intake":dilg_can(request,"INTAKE_SCREEN"),"stage":dilg_can(request,"STAGE_GEO"),"endorse":dilg_can(request,"ENDORSE_USLG"),"final_geo":dilg_can(request,"FINAL_APPROVE_GEO"),"t4_seat":dilg_can(request,"APPROVE_TIER4_SEATS")} if is_sup_tier else {}
+    seat_audit_logs = list(SystemAuditLog.objects.filter(Q(action_type__startswith="SEAT_")|Q(action_type__startswith="GEO_")).order_by("-timestamp")[:30]) if is_sup_tier else []
+    tpl_name = "dilg_command.html" if is_sup_tier else "dashboard.html"
     html_path = Path(__file__).resolve().parent.parent / "bioas_core" / "templates" / "governance" / tpl_name
     template = engines["django"].from_string(html_path.read_text(encoding="utf-8"))
     return HttpResponse(template.render({
