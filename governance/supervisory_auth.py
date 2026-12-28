@@ -654,66 +654,58 @@ def geo_change_action(request):
 
 
 def download_seat_application_pdf(request, app_ref):
-    from io import BytesIO
     from django.http import HttpResponse
-    from reportlab.lib.pagesizes import A4
-    from reportlab.pdfgen import canvas
     app = SupervisorySeatApplication.objects.filter(application_ref__iexact=app_ref).first()
     if not app:
         return HttpResponse("Application record not found.", status=404)
-    buf = BytesIO()
-    c = canvas.Canvas(buf, pagesize=A4)
-    w, h = A4
-    c.setFont("Helvetica-Bold", 11)
-    c.drawCentredString(w/2, h-46, "REPUBLIC OF THE PHILIPPINES")
-    c.setFont("Helvetica-Bold", 12)
-    c.drawCentredString(w/2, h-62, "DEPARTMENT OF THE INTERIOR AND LOCAL GOVERNMENT (DILG)")
-    c.setFont("Helvetica", 9.5)
-    c.drawCentredString(w/2, h-76, "Bureau of Local Government Supervision (BLGS) | Office of the Undersecretary for Local Government (USLG)")
-    c.line(45, h-86, w-45, h-86)
-    c.setFont("Helvetica-Bold", 11.5)
-    c.drawCentredString(w/2, h-106, "OFFICIAL SEAT VERIFICATION, ENDORSEMENT & ACTIVATION REPORT")
-    rows = [
-        ("Application Reference:", app.application_ref),
-        ("Current Workflow Status:", f"{app.get_status_display()} ({app.status})"),
-        ("Target Governance Tier:", app.get_target_tier_display()),
-        ("Official Seat Role:", f"{app.seat_role_title} [{app.seat_role_code}]"),
-        ("Tenure Classification:", app.get_tenure_type_display()),
-        ("PSGC Jurisdiction:", f"{app.jurisdiction_label} (PSGC: {app.psgc_code})"),
-        ("Applicant Legal Name:", app.applicant_full_name),
-        ("Official Email / Mobile:", f"{app.applicant_email} | {app.applicant_mobile or 'N/A'}"),
-        ("Legal Proof Submitted:", f"{app.proof_document_type} ({'File Attached' if app.proof_file else 'No File'})"),
-        ("Forensic Origin Trace:", f"IP: {app.client_ip or 'Recorded'} | Region: {app.geolocation_hint or 'PH'}"),
-        ("Submitted Timestamp:", app.created_at.strftime("%B %d, %Y %I:%M %p")),
-        ("BLGS Endorsement Note:", app.review_notes or "Pending BLGS Endorsement"),
-        ("USEC Final Approver:", app.approvedBy or "Pending Undersecretary (USLG) Approval"),
+    lines = [
+        "REPUBLIC OF THE PHILIPPINES",
+        "DEPARTMENT OF THE INTERIOR AND LOCAL GOVERNMENT (DILG)",
+        "Bureau of Local Government Supervision (BLGS) | Office of USLG",
+        "--------------------------------------------------------------------------",
+        "OFFICIAL SEAT VERIFICATION, ENDORSEMENT & ACTIVATION REPORT",
+        "",
+        f"Application Reference:   {app.application_ref}",
+        f"Current Workflow Status: {app.get_status_display()} ({app.status})",
+        f"Target Governance Tier:  {app.get_target_tier_display()}",
+        f"Official Seat Role:      {app.seat_role_title} [{app.seat_role_code}]",
+        f"Tenure Classification:   {app.get_tenure_type_display()}",
+        f"PSGC Jurisdiction:       {app.jurisdiction_label} (PSGC: {app.psgc_code})",
+        f"Applicant Legal Name:    {app.applicant_full_name}",
+        f"Official Email / Mobile: {app.applicant_email} | {app.applicant_mobile or 'N/A'}",
+        f"Legal Proof Submitted:   {app.proof_document_type} ({'File Attached' if app.proof_file else 'No File'})",
+        f"Forensic Origin Trace:   IP: {app.client_ip or 'Recorded'} | Region: {app.geolocation_hint or 'PH'}",
+        f"Submitted Timestamp:     {app.created_at.strftime('%B %d, %Y %I:%M %p')}",
+        f"BLGS Endorsement Note:   {app.review_notes or 'Pending BLGS Endorsement'}",
+        f"USEC Final Approver:     {getattr(app, 'approved_by', '') or 'Pending Undersecretary (USLG) Approval'}",
+        "",
+        "INSTITUTIONAL SIGN-OFF & HARD-COPY CERTIFICATION (2-KEY DILG QUORUM)",
+        "1. Screened By: BLGS-LGRD   | 2. Endorsed By: Director, BLGS | 3. Approved By: USLG",
+        "   _____________________       __________________________       _____________________",
     ]
-    y = h - 135
-    for lbl, val in rows:
-        c.setFont("Helvetica-Bold", 9.5)
-        c.drawString(50, y, lbl)
-        c.setFont("Helvetica", 9.5)
-        c.drawString(210, y, str(val)[:78])
-        y -= 22
-    y -= 24
-    c.setFont("Helvetica-Bold", 10)
-    c.drawString(50, y, "INSTITUTIONAL SIGN-OFF & HARD-COPY CERTIFICATION (2-KEY DILG QUORUM)")
-    y -= 55
-    cols = [(50, "1. Screened & Verified By:", "BLGS - LGRD (blgs.lgrd@dilg.gov.ph)"), (225, "2. Endorsed By:", "Director, BLGS (blgs@dilg.gov.ph)"), (400, "3. Approved By:", "Undersecretary for Local Gov. (USLG)")]
-    for x, hdr, sub in cols:
-        c.setFont("Helvetica", 8.5)
-        c.drawString(x, y+34, hdr)
-        c.line(x, y, x+155, y)
-        c.setFont("Helvetica-Bold", 8)
-        c.drawString(x, y-11, sub)
-        c.setFont("Helvetica", 7.5)
-        c.drawString(x, y-22, "Signature over Printed Name / Date")
-    c.showPage()
-    c.save()
-    resp = HttpResponse(buf.getvalue(), content_type="application/pdf")
-    resp["Content-Disposition"] = f'attachment; filename="DILG_BIOAS_{app.application_ref}.pdf"'
+    esc = lambda t: str(t).encode("latin-1", "replace").decode("latin-1").replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
+    ops = ["BT /F1 10 Tf 45 790 Td 15 TL"] + [f"({esc(l)}) '" for l in lines] + ["ET"]
+    stream = "\n".join(ops).encode("latin-1")
+    objs = [
+        b"1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n",
+        b"2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n",
+        b"3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >> endobj\n",
+        f"4 0 obj << /Length {len(stream)} >> stream\n".encode("latin-1") + stream + b"\nendstream endobj\n",
+        b"5 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj\n",
+    ]
+    pdf = bytearray(b"%PDF-1.4\n")
+    xref = [0]
+    for o in objs:
+        xref.append(len(pdf))
+        pdf.extend(o)
+    xp = len(pdf)
+    pdf.extend(f"xref\n0 {len(xref)}\n0000000000 65535 f \n".encode("latin-1"))
+    for off in xref[1:]:
+        pdf.extend(f"{off:010d} 00000 n \n".encode("latin-1"))
+    pdf.extend(f"trailer << /Size {len(xref)} /Root 1 0 R >>\nstartxref\n{xp}\n%%EOF".encode("latin-1"))
+    resp = HttpResponse(bytes(pdf), content_type="application/pdf")
+    resp["Content-Disposition"] = f'inline; filename="DILG_BIOAS_{app.application_ref}.pdf"'
     return resp
-
 
 def confirm_official_email(request, token):
     raw_tok, dev_tok, ua_str, client_ip, ip_prefix, dev_hash, is_mobile = _dev_ctx(request)
