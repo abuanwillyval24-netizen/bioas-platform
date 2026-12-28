@@ -2289,7 +2289,6 @@ def command_dashboard(request):
     seat_audit_logs = list(SystemAuditLog.objects.filter(Q(action_type__startswith="SEAT_")|Q(action_type__startswith="GEO_")).order_by("-timestamp")[:30]) if is_sup_tier else []
     psgc_tree = []
     if is_sup_tier:
-        from .models import Province, CityMunicipality
         b_list = list(barangays)
         c_ids = {b.city_municipality_id for b in b_list}
         c_qs = CityMunicipality.objects.select_related("province").all() if (j_level == "DILG" and d_scope == "NATIONAL") else CityMunicipality.objects.select_related("province").filter(id__in=c_ids)
