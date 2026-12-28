@@ -113,6 +113,10 @@ def activate_official_invite(request, token):
     inv = OfficialInviteToken.objects.select_related("barangay", "assigned_city", "assigned_province").filter(token=token).first()
     error, done_prof = "", None
     raw_tok, dev_tok, ua_str, client_ip, ip_prefix, dev_hash, is_mobile = _dev_ctx(request)
+    if inv and inv.is_used:
+        existing_p = BarangayStaffProfile.objects.select_related("user").filter(user__email__iexact=inv.email).order_by("-id").first()
+        if existing_p:
+            return render(request, "governance/activate_official.html", {"inv": inv, "done_prof": existing_p, "awaiting_email_confirm": (existing_p.approval_status == "PENDING_EMAIL"), "audit_ts": timezone.localtime(timezone.now()).strftime("%B %d, %Y at %I:%M %p PST"), "audit_ip": client_ip})
     if not inv or inv.is_used or inv.expires_at < timezone.now():
         error = "This activation link is invalid, already used, or has expired (48-hour limit)."
     elif is_mobile:
@@ -267,6 +271,11 @@ def api_seat_occupancy(request):
     if city_q:
         bgys = list(BarangayTenant.objects.filter(city_municipality__code=city_q).values("tenant_code", "name").order_by("name"))
         return JsonResponse({"barangays": bgys})
+    ctok = (request.GET.get("confirm_token") or "").strip()
+    if ctok:
+        cinv = OfficialInviteToken.objects.filter(token=ctok).first()
+        cprof = BarangayStaffProfile.objects.filter(user__email__iexact=cinv.email, approval_status="ACTIVE").first() if cinv else None
+        return JsonResponse({"confirmed": bool(cprof)})
     ref = (request.GET.get("ref") or "").strip().upper()
     ref_info = ""
     if ref:

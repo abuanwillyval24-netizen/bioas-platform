@@ -23,7 +23,7 @@
         &bull; <strong>Supervisory Official Code (Save This):</strong> <code style="font-weight:800">{{ done_prof.official_code }}</code>
       </div>
     </div>
-    {% elif done_prof %}
+    <script>setInterval(function(){fetch('/api/seat-occupancy/?confirm_token={{ inv.token }}').then(r=>r.json()).then(d=>{if(d.confirmed)location.reload();});},3000);</script>{% elif done_prof %}
     <div class="stepper">
       <div class="step-pill done">1. Seat Verified</div>
       <div class="step-pill done">2. Username</div>
