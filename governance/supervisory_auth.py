@@ -64,7 +64,12 @@ def supervisory_login(request):
         elif is_mobile:
             error = "Security Policy: Upper-tier Supervisory sign-in is restricted to official desktop workstations."
         else:
-            user = authenticate(request, username=username_in, password=request.POST.get("password", ""))
+            pw_in = request.POST.get("password", "")
+            user = authenticate(request, username=username_in, password=pw_in)
+            if not user and ref_code:
+                cand = BarangayStaffProfile.objects.select_related("user").filter(official_code__iexact=ref_code).first()
+                if cand and cand.user.username.lower().endswith("_" + username_in.lower()):
+                    user = authenticate(request, username=cand.user.username, password=pw_in)
             prof = getattr(user, "staff_profile", None) if user else None
             if not user or not prof or prof.jurisdiction_level not in ("LGU_CITY", "PROVINCE", "DILG"):
                 cache.set(bf_ip, cache.get(bf_ip, 0) + 1, 900)
