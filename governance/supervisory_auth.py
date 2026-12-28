@@ -674,63 +674,93 @@ def serve_seat_application_proof(request, app_ref):
     return HttpResponse("<div style='font-family:sans-serif;max-width:520px;margin:60px auto;padding:22px;border:1px solid #cbd5e1;border-radius:12px;background:#f8fafc'><h3 style='margin:0 0 8px;color:#1e3a8a'>Pre-Migration Ephemeral Attachment</h3><p style='margin:0;color:#475569;font-size:14px;line-height:1.6'>This test application was submitted prior to PostgreSQL PDF persistence, and its temporary container file was cleared during a Render restart. All newly submitted applications store their compiled multi-page PDF permanently in PostgreSQL.</p></div>")
 
 def download_seat_application_pdf(request, app_ref):
+    import textwrap
     from django.http import HttpResponse
     app = SupervisorySeatApplication.objects.filter(application_ref__iexact=app_ref).first()
     if not app:
         return HttpResponse("Application record not found.", status=404)
     esc = lambda t: str(t).encode("latin-1", "replace").decode("latin-1").replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
+    cx = lambda txt, sz, bold=False: max(45, int((595 - len(txt) * sz * (0.54 if bold else 0.50)) / 2))
+
+    h1 = "REPUBLIC OF THE PHILIPPINES"
+    h2 = "DEPARTMENT OF THE INTERIOR AND LOCAL GOVERNMENT (DILG)"
+    h3 = "Bureau of Local Government Supervision (BLGS) | Office of the Undersecretary for Local Government (USLG)"
+    h4 = "OFFICIAL SEAT VERIFICATION, ENDORSEMENT & ACTIVATION REPORT"
+
     ops = [
-        "0.118 0.227 0.541 RG 1.5 w 272 782 50 38 re S",
-        "BT /F2 8 Tf 278 803 Td (DILG SEAL) Tj 0 -10 Td (PH - APEX) Tj ET",
-        "BT /F2 10 Tf 218 765 Td (REPUBLIC OF THE PHILIPPINES) Tj ET",
-        "BT /F2 11 Tf 112 750 Td (DEPARTMENT OF THE INTERIOR AND LOCAL GOVERNMENT (DILG)) Tj ET",
-        "BT /F1 8.5 Tf 128 737 Td (Bureau of Local Government Supervision (BLGS) | Office of the Undersecretary for Local Government (USLG)) Tj ET",
-        "0.2 0.25 0.35 RG 1 w 45 726 m 550 726 l S",
-        "BT /F2 11 Tf 115 708 Td (OFFICIAL SEAT VERIFICATION, ENDORSEMENT & ACTIVATION REPORT) Tj ET",
+        "0.118 0.227 0.541 RG 1.8 w 276 778 43 43 re S 0.8 w 279 781 37 37 re S",
+        "BT /F2 7.5 Tf 283 802 Td (DILG) Tj 0 -9 Td (SEAL) Tj ET",
+        f"BT /F2 10 Tf {cx(h1, 10, True)} 762 Td ({esc(h1)}) Tj ET",
+        f"BT /F2 11.5 Tf {cx(h2, 11.5, True)} 747 Td ({esc(h2)}) Tj ET",
+        f"BT /F1 8.5 Tf {cx(h3, 8.5, False)} 734 Td ({esc(h3)}) Tj ET",
+        "0.118 0.227 0.541 RG 1.4 w 45 723 m 550 723 l S",
+        f"BT /F2 11 Tf {cx(h4, 11, True)} 705 Td ({esc(h4)}) Tj ET",
     ]
+
+    status_txt = app.get_status_display()
+    is_pending = app.status in ("PENDING_REVIEW", "OTP_PENDING")
+    badge_bg = "0.996 0.953 0.780" if is_pending else "0.863 0.988 0.906"
+    badge_fg = "0.573 0.251 0.055" if is_pending else "0.086 0.396 0.204"
+    ops.append(f"{badge_bg} rg 185 683 225 16 re f {badge_fg} rg")
+    ops.append(f"BT /F2 8.5 Tf {cx('STATUS: ' + status_txt.upper(), 8.5, True)} 687 Td ({esc('STATUS: ' + status_txt.upper())}) Tj ET 0 0 0 rg")
+
     has_file = bool(app.proof_pdf_blob or app.proof_file)
+    role_clean = app.seat_role_title.replace(f"[{app.seat_role_code}]", "").strip()
+    psgc_disp = f"{app.jurisdiction_label} (PSGC: {app.psgc_code})" if app.psgc_code and app.psgc_code != "0000000000" else f"{app.jurisdiction_label} (National Apex)"
+    contact_disp = f"{app.applicant_email} | {app.applicant_mobile}" if app.applicant_mobile else app.applicant_email
+
     sections = [
         ("1. Application & Status Summary", [
             ("Application Reference:", app.application_ref),
-            ("Workflow Status:", app.get_status_display()),
-            ("Submitted Timestamp:", app.created_at.strftime("%B %d, %Y, %I:%M %p")),
+            ("Workflow Status:", status_txt),
+            ("Submitted Timestamp:", app.created_at.strftime("%B %d, %Y at %I:%M %p")),
         ]),
         ("2. Jurisdiction & Role Details", [
             ("Governance Tier:", app.get_target_tier_display()),
-            ("Official Seat Role:", f"{app.seat_role_title} ({app.seat_role_code})"),
+            ("Official Seat Role:", role_clean),
             ("Tenure Classification:", app.get_tenure_type_display()),
-            ("PSGC Jurisdiction:", f"{app.jurisdiction_label} ({app.psgc_code})"),
+            ("PSGC Jurisdiction:", psgc_disp),
         ]),
         ("3. Applicant & Technical Audit", [
             ("Applicant Legal Name:", app.applicant_full_name),
-            ("Contact Information:", f"{app.applicant_email} | {app.applicant_mobile or 'N/A'}"),
+            ("Contact Information:", contact_disp),
             ("Supporting Documents:", f"{app.proof_document_type} ({'Compiled PDF Attached' if has_file else 'No File Attached'})"),
             ("Forensic Origin Trace:", f"IP {app.client_ip or 'Recorded'} | {app.geolocation_hint or 'Philippines'}"),
         ]),
         ("4. Endorsement & Sign-Off Certification", [
-            ("BLGS Endorsement Note:", app.review_notes or "Pending BLGS Endorsement"),
-            ("USLG Final Approval:", getattr(app, "approved_by", "") or "Pending Undersecretary Approval"),
+            ("BLGS Endorsement Note:", app.review_notes or "Awaiting BLGS Endorsement"),
+            ("USLG Final Approval:", getattr(app, "approved_by", "") or "Awaiting Undersecretary (USLG) Approval"),
         ]),
     ]
-    y = 682
+
+    y = 656
     for sec_title, rows in sections:
-        ops.append(f"0.945 0.961 0.976 rg 45 {y-4} 505 18 re f 0 0 0 rg")
-        ops.append(f"BT /F2 10 Tf 52 {y} Td ({esc(sec_title)}) Tj ET")
-        y -= 20
+        ops.append(f"0.933 0.949 0.976 rg 45 {y-5} 505 19 re f 0.118 0.227 0.541 rg")
+        ops.append(f"BT /F2 10 Tf 52 {y} Td ({esc(sec_title)}) Tj ET 0 0 0 rg")
+        y -= 21
         for lbl, val in rows:
-            ops.append(f"BT /F2 9.5 Tf 60 {y} Td ({esc(lbl)}) Tj /F1 9.5 Tf 198 {y} Td ({esc(val)[:72]}) Tj ET")
-            y -= 17
-        y -= 10
-    y -= 10
+            wrapped = textwrap.wrap(str(val), width=62) or [""]
+            ops.append(f"BT /F2 9.5 Tf 58 {y} Td ({esc(lbl)}) Tj ET")
+            for w_line in wrapped:
+                ops.append(f"BT /F1 9.5 Tf 205 {y} Td ({esc(w_line)}) Tj ET")
+                y -= 15
+            y -= 3
+        y -= 8
+
+    y -= 6
+    ops.append("0.796 0.835 0.882 RG 0.8 w 45 " + str(y+14) + " m 550 " + str(y+14) + " l S")
+    ops.append(f"BT /F2 9.5 Tf 45 {y} Td (3-TIER SIGN-OFF & INSTITUTIONAL CERTIFICATION) Tj ET")
+    y -= 22
     cols = [
-        (50, "Screened By", "BLGS-LGRD"),
-        (225, "Endorsed By", "Director, BLGS"),
-        (400, "Approved By", "Undersecretary (USLG)"),
+        (45, "Screened By:", "BLGS-LGRD"),
+        (220, "Endorsed By:", "Director, BLGS"),
+        (395, "Approved By:", "Undersecretary (USLG)"),
     ]
     for x, top_lbl, role_lbl in cols:
-        ops.append(f"BT /F2 9.5 Tf {x} {y} Td ({esc(top_lbl)}) Tj ET")
-        ops.append(f"0 0 0 RG 0.8 w {x} {y-36} m {x+145} {y-36} l S")
-        ops.append(f"BT /F2 9 Tf {x} {y-48} Td ({esc(role_lbl)}) Tj /F1 8.5 Tf {x} {y-61} Td (Date: __________________) Tj ET")
+        ops.append(f"BT /F2 9 Tf {x} {y} Td ({esc(top_lbl)}) Tj ET")
+        ops.append(f"0 0 0 RG 0.9 w {x} {y-44} m {x+150} {y-44} l S")
+        ops.append(f"BT /F2 9 Tf {x} {y-57} Td ({esc(role_lbl)}) Tj /F1 8.5 Tf {x} {y-70} Td (Printed Name & Signature) Tj {x} {y-83} Td (Date: __________________) Tj ET")
+
     stream = "\n".join(ops).encode("latin-1")
     objs = [
         b"1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n",
