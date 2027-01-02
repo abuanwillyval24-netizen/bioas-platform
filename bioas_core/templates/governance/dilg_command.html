@@ -32,7 +32,192 @@
   <div id="feBreadcrumb" class="fe-crumb"></div>
   <div id="feCanvas" class="psgc-anim"></div>
 </div>
-<script id="psgcTreeData" type="application/json">{{ psgc_tree_json|safe }}</script><script>
+<script>
+(function(){
+  let stack = [], curItems = [], searchTimer = null;
+  const E = (t, css, txt) => { const n = document.createElement(t); if(css) n.style.cssText = css; if(txt !== undefined) n.textContent = txt; return n; };
+
+  window.togglePsgcFields = () => {
+    const op = document.getElementById('psgcOpSelect')?.value || 'RENAME';
+    const show = (id, v) => { const el = document.getElementById(id); if(el) el.style.display = v ? 'block' : 'none'; };
+    show('fldNewName', op === 'RENAME' || op === 'CREATE');
+    show('fldSplitNames', op === 'SPLIT');
+    show('fldRetainMother', op === 'SPLIT');
+    show('fldMergeIds', op === 'MERGE');
+    show('fldMoveParent', op === 'MOVE');
+    show('fldLevelChange', op === 'LEVEL_CHANGE');
+    show('fldCreateLevel', op === 'CREATE');
+    show('fldUrbanRural', op === 'URBAN_RURAL');
+  };
+
+  window.selectGeoForRestructure = (u) => {
+    if(typeof dlgShow === 'function') dlgShow('psgc_struct');
+    document.getElementById('psgcSourceGeoId').value = u.geo_id;
+    document.getElementById('psgcParentGeoId').value = u.geo_id;
+    const badge = document.getElementById('psgcSelectedBadge');
+    if(badge){ badge.textContent = u.name + ' [' + u.psgc_code + ' • ' + u.geo_level + ']'; badge.style.background = '#dcfce7'; badge.style.color = '#166534'; }
+    const mInp = document.getElementById('inpMergeIds');
+    if(mInp){ const cur = mInp.value.split(',').map(x=>x.trim()).filter(Boolean); if(!cur.includes(u.geo_id)) cur.push(u.geo_id); mInp.value = cur.join(', '); }
+    const mvInp = document.getElementById('inpMoveParent');
+    if(mvInp && !mvInp.value) mvInp.value = u.geo_id;
+  };
+
+  window.searchPsgcTarget = (q) => {
+    clearTimeout(searchTimer);
+    const host = document.getElementById('psgcTargetResults');
+    if(!host) return;
+    if(!q || q.trim().length < 2){ host.innerHTML = ''; return; }
+    searchTimer = setTimeout(async () => {
+      const res = await fetch('/api/geo-children/?q=' + encodeURIComponent(q.trim()));
+      const data = await res.json();
+      host.innerHTML = '';
+      (data.items || []).slice(0, 12).forEach(u => {
+        const b = E('div', 'background:#fff;border:1px solid #cbd5e1;border-radius:8px;padding:8px 10px;cursor:pointer;font-size:12px');
+        b.appendChild(E('div', 'font-weight:800;color:#0f172a', u.name + ' (' + u.psgc_code + ')'));
+        b.appendChild(E('div', 'font-size:10.5px;color:#64748b', u.level_label + (u.old_names?.length ? ' • f.k.a. ' + u.old_names.join(', ') : '')));
+        b.onclick = () => { selectGeoForRestructure(u); host.innerHTML = ''; };
+        host.appendChild(b);
+      });
+    }, 220);
+  };
+
+  async function loadFolder(parentId, q) {
+    const url = q ? ('/api/geo-children/?q=' + encodeURIComponent(q)) : ('/api/geo-children/' + (parentId ? '?parent_id=' + encodeURIComponent(parentId) : ''));
+    const res = await fetch(url);
+    const data = await res.json();
+    curItems = data.items || [];
+    drawSide();
+    drawFe();
+  }
+
+  window.filterPsgcDir = (q) => { clearTimeout(searchTimer); searchTimer = setTimeout(() => loadFolder(stack.length ? stack[stack.length-1].geo_id : '', q), 240); };
+  window.renderFe = () => { const q = document.getElementById('feSearchInp')?.value || ''; loadFolder(stack.length ? stack[stack.length-1].geo_id : '', q); };
+
+  function openUnit(u) {
+    if(typeof dlgShow === 'function') dlgShow('overview');
+    const idx = stack.findIndex(x => x.geo_id === u.geo_id);
+    if(idx >= 0) stack = stack.slice(0, idx + 1);
+    else stack.push(u);
+    const inp = document.getElementById('feSearchInp'); if(inp) inp.value = '';
+    if(u.geo_level === 'BARANGAY') { drawSide(); drawFe(); }
+    else { loadFolder(u.geo_id, ''); }
+  }
+
+  function resetRoot() {
+    stack = [];
+    const inp = document.getElementById('feSearchInp'); if(inp) inp.value = '';
+    loadFolder('', '');
+  }
+
+  function drawSide() {
+    const h = document.getElementById('psgcSideTree'); if(!h) return; h.innerHTML = '';
+    if(stack.length) {
+      const up = E('div', 'padding:5px 8px;border-radius:6px;cursor:pointer;font-size:11px;color:#93c5fd;font-weight:800;margin-bottom:4px', '\u2190 Up to ' + (stack.length > 1 ? stack[stack.length-2].name : 'Philippines (18 Regions)'));
+      up.onclick = () => { if(stack.length > 1) openUnit(stack[stack.length-2]); else resetRoot(); };
+      h.appendChild(up);
+    }
+    curItems.forEach(u => {
+      const active = stack.length && stack[stack.length-1].geo_id === u.geo_id;
+      const rw = E('div', 'display:flex;justify-content:space-between;align-items:center;padding:5px 8px;border-radius:6px;cursor:pointer;font-size:11.5px;margin-bottom:2px;color:' + (active ? '#fff;background:#1e3a8a' : '#cbd5e1'));
+      rw.appendChild(E('span', 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap', (u.geo_level === 'BARANGAY' ? '\u2022 ' : '\u25B8 ') + u.name));
+      if(u.is_live) rw.appendChild(E('span', 'width:7px;height:7px;border-radius:50%;background:#22c55e;flex-shrink:0'));
+      rw.onclick = () => openUnit(u);
+      h.appendChild(rw);
+    });
+  }
+
+  function drawFe() {
+    const bc = document.getElementById('feBreadcrumb'), cv = document.getElementById('feCanvas'); if(!bc || !cv) return;
+    const jt = document.getElementById('activeJurTitle');
+    if(jt) jt.textContent = stack.length ? stack.map(x => x.name).join(' \u2022 ') : 'DILG National & Regional Oversight ({{ d_scope|default:"NATIONAL" }})';
+
+    bc.innerHTML = '';
+    const cb = (l, fn) => { const b = E('button', 'background:none;border:0;color:#1e3a8a;font-weight:800;cursor:pointer;padding:2px 5px;font-size:12px', l); b.type = 'button'; b.onclick = fn; bc.appendChild(b); };
+    cb('\uD83C\uDDF5\uD83C\uDDED Philippines (43,766 PSGC Units)', resetRoot);
+    stack.forEach((sItem, idx) => {
+      bc.appendChild(E('span', '', '\u203A'));
+      if(idx === stack.length - 1) bc.appendChild(E('span', 'font-weight:800;color:#0f172a', sItem.name + ' [' + sItem.psgc_code + ']'));
+      else cb(sItem.name, () => openUnit(sItem));
+    });
+
+    cv.innerHTML = ''; cv.classList.remove('psgc-anim'); void cv.offsetWidth; cv.classList.add('psgc-anim');
+    const topUnit = stack.length ? stack[stack.length - 1] : null;
+
+    if(topUnit && topUnit.geo_level === 'BARANGAY') {
+      const bx = E('div', 'background:#fff;border:1px solid ' + (topUnit.is_live ? '#86efac' : '#cbd5e1') + ';border-radius:12px;padding:18px');
+      const hdr = E('div', 'display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid #e2e8f0');
+      const lh = E('div');
+      lh.appendChild(E('span', 'background:' + (topUnit.is_live ? '#16a34a' : '#475569') + ';color:#fff;font-size:10px;font-weight:800;padding:3px 9px;border-radius:99px', topUnit.is_live ? '\u2713 LIVE BARANGAY RBI & OPERATIONS MIRROR' : 'PSA Q3-2026 BARANGAY REGISTRY (PRE-ONBOARD)'));
+      lh.appendChild(E('h3', 'margin:6px 0 2px;font-size:18px;color:#0f172a', topUnit.name + ' (PSGC: ' + topUnit.psgc_code + ')'));
+      lh.appendChild(E('div', 'font-size:12px;color:#475569', '2024 PSA Pop: ' + (topUnit.pop_2024 ? topUnit.pop_2024.toLocaleString() : 'N/A') + ' \u2022 Class: ' + topUnit.urban_rural + (topUnit.old_names?.length ? ' \u2022 f.k.a. ' + topUnit.old_names.join(', ') : '')));
+      hdr.appendChild(lh);
+      const acts = E('div', 'display:flex;gap:8px;flex-wrap:wrap');
+      if(topUnit.is_live && topUnit.tenant_code) {
+        const a1 = E('a', 'background:#1e3a8a;color:#fff;padding:9px 14px;border-radius:8px;font-size:12px;font-weight:800;text-decoration:none', 'Inspect Full Barangay Workstation \u2192');
+        a1.href = '/?tier=BARANGAY&tenant=' + encodeURIComponent(topUnit.tenant_code); a1.target = '_blank'; acts.appendChild(a1);
+      }
+      const bRest = E('button', 'background:#eff6ff;color:#1e3a8a;border:1px solid #bfdbfe;padding:9px 14px;border-radius:8px;font-size:12px;font-weight:800;cursor:pointer', 'Restructure \u2699');
+      bRest.type = 'button'; bRest.onclick = () => selectGeoForRestructure(topUnit); acts.appendChild(bRest);
+      hdr.appendChild(acts); bx.appendChild(hdr);
+
+      const stB = topUnit.live_stats || {};
+      const kg = E('div', 'display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin-bottom:14px');
+      const addK = (lbl, val, sub) => { const k = E('div', 'background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:11px 13px'); k.appendChild(E('div', 'font-size:10px;font-weight:800;color:#475569;text-transform:uppercase', lbl)); k.appendChild(E('div', 'font-size:20px;font-weight:900;color:#0f172a;margin:3px 0', String(val))); k.appendChild(E('div', 'font-size:10.5px;color:#64748b', sub)); kg.appendChild(k); };
+      addK('Total Active Residents', stB.residents || 0, 'Live RBI Population');
+      addK('Households', stB.households || 0, 'Registered Families');
+      addK('Male / Female', (stB.male || 0) + ' / ' + (stB.female || 0), 'Sex Disaggregated');
+      addK('Registered Voters', stB.voters || 0, 'COMELEC Verified');
+      addK('Seniors / PWDs', (stB.seniors || 0) + ' / ' + (stB.pwds || 0), 'OSCA & PDAO Sector');
+      addK('Clearances & Blotters', (stB.certs || 0) + ' / ' + (stB.blotters || 0), 'Certificates & KP Cases');
+      bx.appendChild(kg);
+
+      if(stB.puroks && stB.puroks.length) {
+        bx.appendChild(E('div', 'font-size:13px;font-weight:800;color:#1e3a8a;margin-bottom:8px', 'Purok / Zone Operational Matrix (Live Territory Breakdown)'));
+        const tbl = E('table', 'width:100%;border-collapse:collapse;font-size:12px');
+        const thd = E('thead'), thr = E('tr');
+['Purok / Zone','Active Residents','Registered Voters','Senior Citizens','% Share'].forEach(ht => thr.appendChild(E('th', 'background:#f8fafc;padding:8px;border-bottom:1px solid #e2e8f0;text-align:left', ht)));
+thd.appendChild(thr); tbl.appendChild(thd);
+const tbd = E('tbody'), tot = stB.residents || 1;
+stB.puroks.forEach(pk => {
+const tr = E('tr');
+tr.appendChild(E('td', 'padding:8px;border-bottom:1px solid #e2e8f0;font-weight:700', pk.purok || 'Unassigned'));
+tr.appendChild(E('td', 'padding:8px;border-bottom:1px solid #e2e8f0', String(pk.cnt || 0)));
+tr.appendChild(E('td', 'padding:8px;border-bottom:1px solid #e2e8f0', String(pk.vtr || 0)));
+tr.appendChild(E('td', 'padding:8px;border-bottom:1px solid #e2e8f0', String(pk.snr || 0)));
+tr.appendChild(E('td', 'padding:8px;border-bottom:1px solid #e2e8f0;font-weight:700;color:#1e3a8a', ((pk.cnt || 0) * 100 / tot).toFixed(1) + '%'));
+tbd.appendChild(tr);
+});
+tbl.appendChild(tbd); bx.appendChild(tbl);
+}
+cv.appendChild(bx);
+return;
+}
+const g = E('div', 'display:grid;grid-template-columns:repeat(auto-fill,minmax(185px,1fr));gap:12px');
+curItems.forEach(u => {
+const c = E('div', 'background:' + (u.is_live ? '#f0fdf4' : '#fff') + ';border:1px solid ' + (u.is_live ? '#86efac' : '#e2e8f0') + ';border-radius:12px;padding:13px 11px;cursor:pointer;display:flex;flex-direction:column;justify-content:space-between');
+c.onclick = () => openUnit(u);
+const t = E('div');
+const topRow = E('div', 'display:flex;justify-content:space-between;align-items:center;margin-bottom:5px');
+topRow.appendChild(E('span', 'font-size:19px', u.geo_level === 'BARANGAY' ? '\uD83D\uDCC4' : (u.is_live ? '\uD83D\uDCC2' : '\uD83D\uDCC1')));
+const rBtn = E('button', 'background:#eff6ff;color:#1e3a8a;border:1px solid #bfdbfe;border-radius:6px;padding:2px 6px;font-size:10px;font-weight:800;cursor:pointer', '\u2699 Edit');
+rBtn.type = 'button'; rBtn.onclick = (ev) => { ev.stopPropagation(); selectGeoForRestructure(u); };
+topRow.appendChild(rBtn); t.appendChild(topRow);
+t.appendChild(E('div', 'font-size:12.5px;font-weight:800;color:#0f172a', u.name));
+const meta = [u.psgc_code, u.geo_level === 'HUC' || u.geo_level === 'ICC' ? u.geo_level : '', u.income_class ? u.income_class + ' Class' : '', u.is_capital ? 'Capital' : '', u.geo_level === 'BARANGAY' ? u.urban_rural : ''].filter(Boolean).join(' • ');
+t.appendChild(E('div', 'font-size:10px;color:#64748b;margin-top:2px', meta));
+if(u.pop_2024) t.appendChild(E('div', 'font-size:10px;color:#475569;margin-top:2px', '2024 Pop: ' + u.pop_2024.toLocaleString()));
+if(u.old_names && u.old_names.length) t.appendChild(E('div', 'font-size:9.5px;color:#b45309;margin-top:2px', 'f.k.a. ' + u.old_names.join(', ')));
+const bt = E('div', 'margin-top:9px;display:flex;justify-content:space-between;align-items:center');
+bt.appendChild(E('span', 'font-size:10.5px;color:#64748b;font-weight:700', u.geo_level === 'BARANGAY' ? '201 Registry' : u.child_count + ' Sub-unit(s)'));
+bt.appendChild(E('span', 'font-size:9.5px;font-weight:800;padding:2px 7px;border-radius:99px;background:' + (u.is_live ? '#dcfce7;color:#166534' : '#f1f5f9;color:#64748b'), u.is_live ? '\u2713 LIVE' : 'PSA 2026'));
+c.appendChild(t); c.appendChild(bt); g.appendChild(c);
+});
+cv.appendChild(g);
+}
+togglePsgcFields();
+loadFolder('', '');
+})();
+<script>
 (function(){
   const D = JSON.parse(document.getElementById('psgcTreeData').textContent || '[]');
   let st = {r:null, p:null, c:null, b:null};
@@ -171,13 +356,112 @@
 {% if d_scope == "NATIONAL" or request.user.is_superuser %}<div style="margin-top:14px;background:#f8fafc;border:1px solid #cbd5e1;border-left:4px solid #1e3a8a;border-radius:12px;padding:16px"><h3 style="margin:0 0 6px;font-size:15px;color:#1e3a8a">Provision Internal DILG Division Role (BLGS &rarr; USEC / SEC Concurrence)</h3><p style="margin:0 0 10px;font-size:12.5px;color:#475569">Assign functional DILG Central sub-accounts on demand. When USEC (USLG) or SEC (OSEC) is seated, requests route for USEC/SEC approval before dispatching the official invite.</p><form method="post" action="/supervisory-seat-action/" enctype="multipart/form-data" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;align-items:end">{% csrf_token %}<input type="hidden" name="action" value="provision_dilg_subrole"><select name="sub_role_code" required style="padding:7px;border:1px solid #cbd5e1;border-radius:6px;font-size:12.5px"><option value="BLGS_LGRD">BLGS - Local Governance Relations (LGRD - Brgy Seats)</option><option value="BLGS_PCMD">BLGS - Policy Compliance Monitoring (PCMD - SGLGB)</option><option value="BLGD">BLGD - Bureau of Local Gov. Development (BDP/Fiscal)</option><option value="PACS">PACS - Public Assistance &amp; Intake Desk</option><option value="USLG">USLG - Undersecretary for Local Government (USEC)</option><option value="OSEC">OSEC - Office of the Secretary (SEC)</option></select><input type="text" name="applicant_full_name" placeholder="Official Full Name *" required style="padding:7px;border:1px solid #cbd5e1;border-radius:6px;font-size:12.5px"><input type="email" name="applicant_email" placeholder="official@dilg.gov.ph *" required style="padding:7px;border:1px solid #cbd5e1;border-radius:6px;font-size:12.5px"><input type="text" name="order_ref" placeholder="DILG Dept. / Special Order No." required style="padding:7px;border:1px solid #cbd5e1;border-radius:6px;font-size:12.5px"><input type="file" name="proof_file" accept=".pdf,.jpg,.jpeg,.png" style="font-size:12px"><button type="submit" style="background:#1e3a8a;color:#fff;border:0;border-radius:7px;padding:8px 13px;font-size:12.5px;font-weight:800;cursor:pointer">+ Route / Provision Role</button></form></div>{% endif %}
 <div style="margin-top:18px;background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:18px"><h3 style="margin:0 0 10px;font-size:16px;color:#0f172a">Supervisory &amp; Elected Seat Applications (Desktop &amp; IP Trace)</h3>{% if seat_applications %}<table style="width:100%;border-collapse:collapse;font-size:13px"><thead><tr style="background:#f8fafc;text-align:left"><th style="padding:8px">Ref</th><th style="padding:8px">Seat / PSGC</th><th style="padding:8px">Applicant</th><th style="padding:8px">Forensic IP &amp; Region</th><th style="padding:8px">Proof</th><th style="padding:8px">Status</th><th style="padding:8px">Action</th></tr></thead><tbody>{% for a in seat_applications %}<tr style="border-top:1px solid #e2e8f0"><td style="padding:8px;font-weight:700">{{ a.application_ref }}</td><td style="padding:8px">{{ a.seat_role_title }}<br><small>{{ a.jurisdiction_label }} [{{ a.psgc_code }}]</small></td><td style="padding:8px">{{ a.applicant_full_name }}<br><small>{{ a.applicant_email }}</small></td><td style="padding:8px">{{ a.client_ip }}<br><small>{{ a.geolocation_hint }}</small></td><td style="padding:8px;max-width:240px"><div style="font-weight:700;font-size:.76rem;color:#0f172a;margin-bottom:3px">{{ a.proof_document_type|default:"Standard Proof" }}</div>{% if a.proof_file %}<a href="/seat-application-proof/{{ a.application_ref }}/" target="_blank" style="display:inline-block;padding:2px 7px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:5px;font-size:.74rem;font-weight:700;color:#1d4ed8;text-decoration:none">Verify Uploaded Doc</a>{% else %}<span style="color:#b91c1c;font-size:.74rem;font-weight:600">No File Attached</span>{% endif %}</td><td style="padding:8px">{{ a.get_status_display }}{% if a.invite_resent_count %} (Resent {{ a.invite_resent_count }}x){% endif %}</td><td style="padding:8px"><a href="/seat-application-pdf/{{ a.application_ref }}/" target="_blank" style="display:inline-block;background:#0f172a;color:#fff;padding:5px 9px;border-radius:5px;font-size:12px;font-weight:700;text-decoration:none;margin-bottom:4px">&#128196; Official PDF</a><br>{% if a.status == 'PENDING_REVIEW' %}<form method="post" action="/supervisory-seat-action/" style="display:inline">{% csrf_token %}<input type="hidden" name="app_id" value="{{ a.id }}">{% if 'BLGS_ENDORSED' in a.review_notes %}<button name="action" value="approve" style="background:#166534;color:#fff;border:0;padding:5px 9px;border-radius:5px;cursor:pointer">2. USEC Approve &amp; Dispatch</button>{% else %}<button name="action" value="blgs_endorse" style="background:#1d4ed8;color:#fff;border:0;padding:5px 9px;border-radius:5px;cursor:pointer">1. BLGS Endorse &rarr; USEC</button>{% endif %} <button name="action" value="reject" style="background:#991b1b;color:#fff;border:0;padding:5px 9px;border-radius:5px;cursor:pointer">Reject</button></form>{% elif a.status == 'APPROVED_INVITE_SENT' or a.status == 'RESENT_INVITE' %}<form method="post" action="/supervisory-seat-action/" style="display:inline">{% csrf_token %}<input type="hidden" name="app_id" value="{{ a.id }}"><button name="action" value="resend" style="background:#1e3a8a;color:#fff;border:0;padding:5px 9px;border-radius:5px;cursor:pointer">Resend Invite</button> <button name="action" value="revoke" style="background:#b91c1c;color:#fff;border:0;padding:5px 9px;border-radius:5px;cursor:pointer">Revoke &amp; Reopen</button></form>{% elif a.status == 'ACTIVATED' %}<form method="post" action="/supervisory-seat-action/" style="display:inline">{% csrf_token %}<input type="hidden" name="app_id" value="{{ a.id }}"><button name="action" value="revoke" style="background:#b91c1c;color:#fff;border:0;padding:5px 9px;border-radius:5px;cursor:pointer">Revoke &amp; Reopen</button></form>{% endif %}</td></tr>{% endfor %}</tbody></table>{% else %}<p style="color:#64748b;font-size:13px;margin:0">No supervisory or elected seat applications queued yet.</p>{% endif %}</div>
 </div>
-<div class="dlg-panel" data-panel="psgc_struct"><div class="card" style="margin-top:16px;border-left:4px solid #1e3a8a;"><h3>Tier 4 Central Office Seat &amp; Geographic Structural Change State Machine</h3><p style="font-size:.82rem;color:#475569;margin:4px 0 10px;">Active Seat ID: <strong>{{ dilg_seat_ctx.seat_id|default:"FIELD_DILG" }}</strong> (Rank {{ dilg_seat_ctx.rank|default:"Field" }}) {% if dilg_seat_ctx.oic_active %}<span style="background:#fef3c7;color:#92400e;padding:2px 8px;border-radius:99px;font-weight:800;font-size:.74rem;">OSEC VACANT/ON_LEAVE &mdash; USLG OIC MODE ACTIVE</span>{% endif %}</p><form method="post" action="/dilg-geo-change/" enctype="multipart/form-data" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin-bottom:12px;background:#f8fafc;padding:10px;border-radius:8px;">{% csrf_token %}<input type="hidden" name="step" value="submit_intake"><select name="change_type" required><optgroup label="PSA / LGC Classification & Tier Upgrades"><option value="RURAL_TO_URBAN">Upgrade Barangay: Rural &rarr; Urban (PSA)</option><option value="URBAN_TO_RURAL">Reclassify Barangay: Urban &rarr; Rural (PSA)</option><option value="UPGRADE_CITY">Convert Municipality &rarr; Component City</option><option value="UPGRADE_ICC">Upgrade Component City &rarr; Independent Component City (ICC)</option><option value="UPGRADE_HUC">Upgrade City &rarr; Highly Urbanized City (HUC)</option></optgroup><optgroup label="Downgrade, Split, Merge & Dissolution"><option value="DOWNGRADE_LGU">Downgrade LGU Tier (City&rarr;Muni / HUC&rarr;CC / Muni&rarr;Brgy)</option><option value="SPLIT_UNIT">Split Barangay / LGU into New PSGC Unit</option><option value="MERGE_UNITS">Merge / Consolidate PSGC Units</option><option value="ABOLISH_DISSOLVE">Abolish / Retire PSGC Unit (RA 7160 Sec. 9)</option><option value="RENAME_REASSIGN">Rename Unit or Reassign Parent / District</option></optgroup><optgroup label="New PSGC Unit Creation"><option value="ADD_BARANGAY">Create New Barangay</option><option value="ADD_CITY_MUNI">Create City / Municipality</option><option value="ADD_PROVINCE">Create New Province</option><option value="ADD_REGION">Add New Region</option></optgroup></select><input type="text" name="proposed_psgc_code" placeholder="Target / New 10-Digit PSGC Code" required><input type="text" name="proposed_name" placeholder="Official PSA LGU/Brgy Name" required><select name="parent_province_id"><option value="">-- Parent Province (Optional) --</option>{% for pr in all_provinces %}<option value="{{ pr.id }}">{{ pr.name }}</option>{% endfor %}</select><select name="parent_city_id"><option value="">-- Parent City/Muni (Optional) --</option>{% for cm in all_cities %}<option value="{{ cm.id }}">{{ cm.name }}</option>{% endfor %}</select><input type="text" name="absorbed_psgc_codes" placeholder="Absorbed PSGC Codes (if Merge, comma-sep)"><input type="text" name="legal_basis" placeholder="PSA Memo / RA / Ordinance No." required><input type="text" name="boundary_description" placeholder="Technical Boundary / PSA Notes" required><input type="file" name="plebiscite_certificate" title="Upload PSA Memo / Plebiscite Cert"><button type="submit" style="background:#1e3a8a;color:#fff;border:0;border-radius:6px;padding:7px 12px;font-weight:800;cursor:pointer;">1. Screen &amp; Route to BLGS</button></form>{% if geo_requests %}<table><thead><tr><th>Ref</th><th>Proposed Entity</th><th>Legal Basis</th><th>State</th><th>Chain-of-Command Action</th></tr></thead><tbody>{% for g in geo_requests %}<tr><td><strong>{{ g.request_ref }}</strong></td><td>{{ g.get_change_type_display }}: <strong>{{ g.proposed_name }}</strong><br><small>PSGC: {{ g.proposed_psgc_code }}</small></td><td>{{ g.legal_basis }}<br><small style="color:#64748b;">{{ g.lgc_audit_notes }} {{ g.uslg_endorsement_notes }}</small></td><td><span class="badge">{{ g.status }}</span></td><td>{% if g.status == "INTAKE_SCREENED" and dilg_perms.stage %}<form method="post" action="/dilg-geo-change/" style="display:flex;gap:4px;">{% csrf_token %}<input type="hidden" name="geo_id" value="{{ g.id }}"><input type="text" name="notes" placeholder="LGC audit notes" style="width:110px;"><button name="step" value="blgs_validate" style="background:#0284c7;color:#fff;border:0;padding:4px 8px;border-radius:5px;font-weight:700;cursor:pointer;">2. BLGS Stage</button><button name="step" value="blgs_return" style="background:#dc2626;color:#fff;border:0;padding:4px 8px;border-radius:5px;font-weight:700;cursor:pointer;">Return</button></form>{% elif g.status == "BLGS_VALIDATED" and dilg_perms.endorse %}<form method="post" action="/dilg-geo-change/" style="display:flex;gap:4px;">{% csrf_token %}<input type="hidden" name="geo_id" value="{{ g.id }}"><input type="text" name="notes" placeholder="Boundary/PSGC clearance" style="width:110px;"><button name="step" value="uslg_endorse" style="background:#7c3aed;color:#fff;border:0;padding:4px 8px;border-radius:5px;font-weight:700;cursor:pointer;">3. USLG Endorse</button><button name="step" value="uslg_return" style="background:#dc2626;color:#fff;border:0;padding:4px 8px;border-radius:5px;font-weight:700;cursor:pointer;">Return</button></form>{% elif g.status == "USLG_ENDORSED" and dilg_perms.final_geo %}<form method="post" action="/dilg-geo-change/" style="display:flex;gap:4px;">{% csrf_token %}<input type="hidden" name="geo_id" value="{{ g.id }}"><input type="text" name="notes" placeholder="Exec. order ref" style="width:110px;"><button name="step" value="osec_approve" style="background:#15803d;color:#fff;border:0;padding:4px 8px;border-radius:5px;font-weight:700;cursor:pointer;">4. OSEC Approve &amp; Activate</button></form>{% elif g.status == "OSEC_APPROVED" %}<span style="color:#15803d;font-weight:800;font-size:.76rem;">LIVE ({{ g.osec_signature_meta }})</span>{% else %}<span style="color:#64748b;font-size:.76rem;">Awaiting {{ g.status }} authority</span>{% endif %}</td></tr>{% endfor %}</tbody></table>{% else %}<p style="color:#64748b;font-size:.82rem;margin:0;">No geographic or LGU structural change requests queued yet.</p>{% endif %}</div>
+<div class="dlg-panel" data-panel="psgc_struct">
+  <div class="card" style="border-top:4px solid #1e3a8a">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;padding-bottom:10px;border-bottom:1px solid #e2e8f0">
+      <div>
+        <h3 style="margin:0;font-size:16px;color:#0f172a">04. Philippine Geographic Hierarchy &amp; PSGC Restructuring Engine</h3>
+        <div style="font-size:12px;color:#64748b">Atomic 10-digit PSGC state machine (Split, Merge, Move, Rename, Upgrade/Downgrade, Urban/Rural) with immutable UUIDs &amp; lineage audit.</div>
+      </div>
+      <span style="background:#eff6ff;color:#1e3a8a;border:1px solid #bfdbfe;padding:5px 11px;border-radius:99px;font-size:11.5px;font-weight:800">43,766 PSA Q3-2026 Units Active</span>
+    </div>
 
-<table><thead><tr><th>PSGC / Code</th><th>Barangay</th><th>City &amp; Province</th><th>PSA Classification</th><th>DILG Tier 4 Reclassification</th></tr></thead><tbody>
-          {% for b in barangays %}{% if b.name != "BRGY-CAB-LAGARE" %}{% if b.name != "BRGY-CAB-LAGARE" %}<tr><td><strong>{{ b.tenant_code }}</strong></td><td>{{ b.name }}</td><td>{{ b.city_municipality.name }}, {{ b.city_municipality.province.name }}</td><td><span class="badge">{{ b.get_barangay_classification_display }}</span></td><td>{% if j_level == "DILG" or request.user.is_superuser %}<form method="post" enctype="multipart/form-data" style="display:inline-flex;gap:6px;align-items:center;">{% csrf_token %}<input type="hidden" name="action" value="DILG_RECLASSIFY_BARANGAY"><input type="hidden" name="target_barangay_id" value="{{ b.id }}"><select name="new_classification" style="padding:4px 6px;border-radius:6px;border:1px solid #cbd5e1;font-size:.76rem;"><option value="RURAL" {% if b.barangay_classification == "RURAL" %}selected{% endif %}>Rural</option><option value="URBAN" {% if b.barangay_classification == "URBAN" %}selected{% endif %}>Urban (PSA PSGC)</option></select><input type="file" name="classification_supporting_doc" style="width:140px;font-size:.72rem;"><button type="submit" style="background:#1d4ed8;color:#fff;border:0;padding:5px 10px;border-radius:6px;font-size:.75rem;font-weight:800;cursor:pointer;">Apply PSGC</button></form>{% else %}<span style="color:#64748b;font-size:.76rem;">DILG Tier 4 Only</span>{% endif %}</td></tr>{% endif %}{% endif %}{% endfor %}
-        </tbody></table></div>
+    <div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:12px;margin-bottom:16px">
+      <label style="display:block;font-size:11px;font-weight:800;color:#1e3a8a;margin-bottom:5px">1. SEARCH &amp; SELECT TARGET GEOGRAPHIC UNIT (BY NAME, 10-DIGIT PSGC, OR HISTORICAL ALIAS)</label>
+      <div style="display:grid;grid-template-columns:1fr auto;gap:8px">
+        <input type="text" id="psgcTargetSearch" placeholder="Type Region, Province, HUC, City, Municipality, or Barangay (e.g., Cabanatuan, Lagare, Pandacan)..." oninput="searchPsgcTarget(this.value)" style="padding:9px 12px;border:1px solid #94a3b8;border-radius:8px;font-size:13px;background:#fff">
+        <span id="psgcSelectedBadge" style="display:inline-flex;align-items:center;padding:0 12px;border-radius:8px;background:#e2e8f0;color:#334155;font-size:12px;font-weight:800">No unit selected</span>
+      </div>
+      <div id="psgcTargetResults" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px;margin-top:8px"></div>
+    </div>
 
+    <form method="post" action="/geo-restructure-action/" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;align-items:end">
+      {% csrf_token %}
+      <input type="hidden" name="tier" value="{{ tier }}">
+      <input type="hidden" name="source_geo_id" id="psgcSourceGeoId">
+      <input type="hidden" name="parent_id" id="psgcParentGeoId">
 
+      <div>
+        <label style="display:block;font-size:11.5px;font-weight:800;color:#334155;margin-bottom:5px">2. Restructuring Operation *</label>
+        <select name="op" id="psgcOpSelect" onchange="togglePsgcFields()" required style="width:100%;padding:9px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;background:#fff">
+          <option value="RENAME">Rename Unit (Preserve UUID &amp; Archive Old Name)</option>
+          <option value="SPLIT">Split Unit (1 &rarr; Many Child Units)</option>
+          <option value="MERGE">Merge Units (Many &rarr; 1 Surviving Unit)</option>
+          <option value="MOVE">Move / Boundary Transfer (Cascade PSGC Prefix)</option>
+          <option value="LEVEL_CHANGE">Upgrade / Downgrade (Mun &harr; City &harr; HUC/ICC)</option>
+          <option value="URBAN_RURAL">Toggle Urban / Rural Classification</option>
+          <option value="CREATE">Create New Child Unit Under Selected Parent</option>
+        </select>
+      </div>
+
+      <div id="fldNewName">
+        <label style="display:block;font-size:11.5px;font-weight:800;color:#334155;margin-bottom:5px">New / Resulting Official Name *</label>
+        <input type="text" name="new_name" id="inpNewName" placeholder="Enter new official name" style="width:100%;padding:9px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px">
+      </div>
+
+      <div id="fldSplitNames" style="display:none">
+        <label style="display:block;font-size:11.5px;font-weight:800;color:#334155;margin-bottom:5px">New Split Names (Comma-Separated) *</label>
+        <input type="text" name="new_names" placeholder="e.g., Barangay North Poblacion, Barangay South Poblacion" style="width:100%;padding:9px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px">
+      </div>
+
+      <div id="fldRetainMother" style="display:none">
+        <label style="display:block;font-size:11.5px;font-weight:800;color:#334155;margin-bottom:5px">Mother Unit Disposition</label>
+        <select name="retain_mother" style="width:100%;padding:9px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;background:#fff">
+          <option value="1">Retain Mother Unit (Keep Original PSGC)</option>
+          <option value="0">Archive Mother Unit (STATUS = ARCHIVED_SPLIT)</option>
+        </select>
+      </div>
+
+      <div id="fldMergeIds" style="display:none">
+        <label style="display:block;font-size:11.5px;font-weight:800;color:#334155;margin-bottom:5px">Source Geo UUIDs to Merge (Comma-Separated) *</label>
+        <input type="text" name="source_geo_ids" id="inpMergeIds" placeholder="Click units above to append UUIDs" style="width:100%;padding:9px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px">
+      </div>
+
+      <div id="fldMoveParent" style="display:none">
+        <label style="display:block;font-size:11.5px;font-weight:800;color:#334155;margin-bottom:5px">Destination Parent UUID (Province / Region) *</label>
+        <input type="text" name="new_parent_id" id="inpMoveParent" placeholder="Paste destination Province/Region UUID" style="width:100%;padding:9px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px">
+      </div>
+
+      <div id="fldLevelChange" style="display:none">
+        <label style="display:block;font-size:11.5px;font-weight:800;color:#334155;margin-bottom:5px">Target Geographic Level *</label>
+        <select name="new_level" style="width:100%;padding:9px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;background:#fff">
+          <option value="COMPONENT_CITY">Component City (Under Province)</option>
+          <option value="HUC">Highly Urbanized City — HUC (Detach to Region)</option>
+          <option value="ICC">Independent Component City — ICC (Detach to Region)</option>
+          <option value="MUNICIPALITY">Municipality (Under Province)</option>
+        </select>
+      </div>
+
+      <div id="fldCreateLevel" style="display:none">
+        <label style="display:block;font-size:11.5px;font-weight:800;color:#334155;margin-bottom:5px">New Child Level *</label>
+        <select name="geo_level" style="width:100%;padding:9px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;background:#fff">
+          <option value="BARANGAY">Barangay</option>
+          <option value="MUNICIPALITY">Municipality</option>
+          <option value="COMPONENT_CITY">Component City</option>
+          <option value="HUC">Highly Urbanized City (HUC)</option>
+          <option value="PROVINCE">Province</option>
+          <option value="REGION">Region</option>
+        </select>
+      </div>
+
+      <div id="fldUrbanRural" style="display:none">
+        <label style="display:block;font-size:11.5px;font-weight:800;color:#334155;margin-bottom:5px">PSA Urban / Rural Classification *</label>
+        <select name="urban_rural_class" style="width:100%;padding:9px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;background:#fff">
+          <option value="URBAN">URBAN</option>
+          <option value="RURAL">RURAL</option>
+        </select>
+      </div>
+
+      <div>
+        <label style="display:block;font-size:11.5px;font-weight:800;color:#334155;margin-bottom:5px">Legal / Resolution Reference (RA, Plebiscite, PSA)</label>
+        <input type="text" name="legal_ref" placeholder="e.g., RA 11982 / Sanggunian Res. No. 2026-14" style="width:100%;padding:9px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px">
+      </div>
+
+      <div>
+        <button type="submit" style="width:100%;background:#1e3a8a;color:#fff;border:0;border-radius:8px;padding:10px 16px;font-size:13px;font-weight:800;cursor:pointer">Execute Atomic PSGC Update &rarr;</button>
+      </div>
+    </form>
+  </div>
 </div>
 <div class="dlg-panel" data-panel="directives"><div style="background:#fff;border:1px solid #cbd5e1;border-top:4px solid var(--primary);border-radius:12px;padding:16px;margin-bottom:18px;box-shadow:0 2px 8px rgba(15,23,42,.06);"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;"><strong style="font-size:.96rem;color:var(--primary);">📢 Cascading Single-Post Official Announcement &amp; Directive</strong><span style="font-size:.74rem;color:#475569;font-weight:700;">1 Post cascades automatically to your selected area</span></div><form method="post" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;align-items:end;">{% csrf_token %}<input type="hidden" name="action" value="POST_HIERARCHICAL_ANNOUNCEMENT"><div><label style="font-size:.73rem;font-weight:800;color:#334155;display:block;">Target Scope *</label><select name="target_scope" style="width:100%;padding:7px 9px;border:1px solid #cbd5e1;border-radius:7px;"><option value="ALL">All Jurisdictions in My Scope</option><option value="SPECIFIC">Specific Selected Province / City / Barangay</option></select></div><div><label style="font-size:.73rem;font-weight:800;color:#334155;display:block;">Specific Province (Optional)</label><select name="target_province_id" style="width:100%;padding:7px 9px;border:1px solid #cbd5e1;border-radius:7px;"><option value="">-- All in Scope --</option>{% for pr in all_provinces %}<option value="{{ pr.id }}">{{ pr.name }}</option>{% endfor %}</select></div><div><label style="font-size:.73rem;font-weight:800;color:#334155;display:block;">Specific City / Muni (Optional)</label><select name="target_city_id" style="width:100%;padding:7px 9px;border:1px solid #cbd5e1;border-radius:7px;"><option value="">-- All in Scope --</option>{% for ct in province_cities %}<option value="{{ ct.id }}">{{ ct.name }}</option>{% endfor %}</select></div><div><label style="font-size:.73rem;font-weight:800;color:#334155;display:block;">Specific Barangay (Optional)</label><select name="target_barangay_id" style="width:100%;padding:7px 9px;border:1px solid #cbd5e1;border-radius:7px;"><option value="">-- All in Scope --</option>{% for br in barangays %}<option value="{{ br.id }}">{{ br.name }} ({{ br.city_municipality.name }})</option>{% endfor %}</select></div><div style="grid-column:1/-1;"><label style="font-size:.73rem;font-weight:800;color:#334155;display:block;">Announcement / Memorandum Title *</label><input name="ann_title" required placeholder="e.g., DILG Memorandum Circular / Provincial DRRM Advisory / City LGU Directive" style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:7px;"></div><div style="grid-column:1/-1;"><label style="font-size:.73rem;font-weight:800;color:#334155;display:block;">Official Directive / Message *</label><textarea name="ann_body" rows="2" required placeholder="Enter official advisory or directive details..." style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:7px;"></textarea></div><div style="grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;"><label style="font-size:.78rem;font-weight:700;color:#1e293b;display:flex;align-items:center;gap:6px;"><input type="checkbox" name="cascade_to_citizens" value="1"> Also cascade directly to Citizen Portals in selected area</label><button type="submit" style="background:#1d4ed8;color:#fff;border:0;padding:8px 16px;border-radius:7px;font-weight:800;font-size:.8rem;cursor:pointer;">Publish Official Announcement →</button></div></form><div style="margin-top:14px;border-top:1px solid #e2e8f0;padding-top:10px;"><strong style="font-size:.82rem;color:#0f172a;display:block;margin-bottom:6px;">Recent Cascading Bulletins &amp; Directives</strong>{% for ann in visible_hierarchical_announcements %}<div style="padding:8px 10px;background:#f8fafc;border:1px solid #e2e8f0;border-left:4px solid var(--primary);border-radius:8px;margin-bottom:6px;font-size:.8rem;"><strong>[{{ ann.get_sender_tier_display }}] {{ ann.title }}</strong> <span style="color:#64748b;font-size:.72rem;">&bull; {{ ann.created_at|date:"M d, Y H:i" }} by {{ ann.posted_by_name }}</span><div style="color:#334155;margin-top:3px;">{{ ann.body }}</div></div>{% empty %}<div style="font-size:.76rem;color:#64748b;">No hierarchical announcements posted yet.</div>{% endfor %}</div></div>
 <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px;margin-bottom:18px;"><div style="background:#fff;border:1px solid #cbd5e1;border-top:4px solid #0f766e;border-radius:12px;padding:15px;"><strong style="font-size:.9rem;color:#0f766e;display:block;margin-bottom:6px;">📋 RA 10173 Inter-Agency Data / Compliance Request</strong><form method="post" style="display:grid;gap:8px;">{% csrf_token %}<input type="hidden" name="action" value="CREATE_INTER_TIER_REQUEST"><select name="req_barangay_id" required style="padding:7px 9px;border:1px solid #cbd5e1;border-radius:7px;"><option value="">-- Select Target Barangay --</option>{% for br in barangays %}<option value="{{ br.id }}">{{ br.name }} ({{ br.city_municipality.name }})</option>{% endfor %}</select><input name="req_title" required placeholder="Report / List Title (e.g., Senior Citizens Social Pension)" style="padding:7px 9px;border:1px solid #cbd5e1;border-radius:7px;"><input name="req_memo" required placeholder="Legal Basis / Memo No. (e.g., DILG MC 2026-014)" style="padding:7px 9px;border:1px solid #cbd5e1;border-radius:7px;"><textarea name="req_scope" rows="2" required placeholder="RA 10173 Data Minimization Scope (VAWC excluded)" style="padding:7px 9px;border:1px solid #cbd5e1;border-radius:7px;"></textarea><select name="req_delivery" style="padding:7px 9px;border:1px solid #cbd5e1;border-radius:7px;"><option value="PORTAL_ATTACHMENT">Upload Verified File to BIOAS Vault</option><option value="ENCRYPTED_EMAIL_NOTICE">Encrypted File + Email Notice</option><option value="CERTIFIED_HARDCOPY">Certified Hard Copy</option></select><button type="submit" style="background:#0f766e;color:#fff;border:0;padding:8px 14px;border-radius:7px;font-weight:800;cursor:pointer;">Submit RA 10173 Request →</button></form></div><div style="background:#fff;border:1px solid #cbd5e1;border-top:4px solid #1d4ed8;border-radius:12px;padding:15px;"><strong style="font-size:.9rem;color:#1d4ed8;display:block;margin-bottom:6px;">✉️ Send Official Credential Activation Invite (48h Link)</strong><form method="post" style="display:grid;gap:8px;">{% csrf_token %}<input type="hidden" name="action" value="SEND_OFFICIAL_INVITE"><input name="inv_full_name" required placeholder="Official Full Name" style="padding:7px 9px;border:1px solid #cbd5e1;border-radius:7px;"><input type="email" name="inv_email" required placeholder="Official Email (.gov.ph)" style="padding:7px 9px;border:1px solid #cbd5e1;border-radius:7px;"><select name="inv_role" style="padding:7px 9px;border:1px solid #cbd5e1;border-radius:7px;"><option value="DILG_OFFICER">DILG Supervisory Officer (Tier 4)</option><option value="GOVERNOR_PROVINCE">Provincial Governor (Tier 3)</option><option value="MAYOR_LGU">City / Municipal Mayor (Tier 2)</option><option value="CAPTAIN">Punong Barangay (Tier 1)</option><option value="SECRETARY">Barangay Secretary (Tier 1)</option></select><select name="inv_jurisdiction" style="padding:7px 9px;border:1px solid #cbd5e1;border-radius:7px;"><option value="DILG">Tier 4: DILG</option><option value="PROVINCE">Tier 3: Province</option><option value="LGU_CITY">Tier 2: City / Muni LGU</option><option value="BARANGAY">Tier 1: Barangay</option></select><select name="inv_dilg_scope" style="padding:7px 9px;border:1px solid #cbd5e1;border-radius:7px;"><option value="NONE">DILG Scope: N/A</option><option value="CITY_MUNI">DILG City/Muni (CLGOO)</option><option value="PROVINCE">DILG Provincial</option><option value="REGION">DILG Regional</option><option value="NATIONAL">DILG National</option></select><select name="inv_barangay_id" style="padding:7px 9px;border:1px solid #cbd5e1;border-radius:7px;"><option value="">-- Target Brgy (If Tier 1) --</option>{% for br in barangays %}<option value="{{ br.id }}">{{ br.name }}</option>{% endfor %}</select><button type="submit" style="background:#1d4ed8;color:#fff;border:0;padding:8px 14px;border-radius:7px;font-weight:800;cursor:pointer;">Send One-Time Activation Email →</button></form></div></div>

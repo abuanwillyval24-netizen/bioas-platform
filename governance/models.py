@@ -903,3 +903,5 @@ class GeographicChangeRequest(models.Model):
         if not self.request_ref:
             self.request_ref = f"GEO-DILG-{timezone.now().year}-{self.id:04d}"
             type(self).objects.filter(pk=self.pk).update(request_ref=self.request_ref)
+
+from governance.geo_engine import GeographicUnit, GeoLineage, GeoAlias
