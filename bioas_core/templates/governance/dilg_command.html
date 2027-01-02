@@ -72,6 +72,16 @@ function dlgShow(k){
 }
 document.querySelectorAll('.dlg-tab').forEach(b=>b.addEventListener('click',()=>dlgShow(b.dataset.tab)));
 dlgShow('overview');
+window.addEventListener('pageshow', (e) => { if (e.persisted) window.location.reload(); });
+history.replaceState({bioasGuard: true, root: true}, '', window.location.href);
+history.pushState({bioasGuard: true, lock: true}, '', window.location.href);
+window.addEventListener('popstate', () => {
+  if (typeof window.__bioasStepBack === 'function' && window.__bioasStepBack()) {
+    history.pushState({bioasGuard: true, lock: true}, '', window.location.href);
+    return;
+  }
+  history.pushState({bioasGuard: true, lock: true}, '', window.location.href);
+});
 
 (function(){
   let stack = [], curItems = [], timer = null, mapZoom = 1, mapTx = 0, mapTy = 0, activeRr = '';
@@ -241,6 +251,16 @@ dlgShow('overview');
 
   function openUnit(u){
     dlgShow('overview');
+window.addEventListener('pageshow', (e) => { if (e.persisted) window.location.reload(); });
+history.replaceState({bioasGuard: true, root: true}, '', window.location.href);
+history.pushState({bioasGuard: true, lock: true}, '', window.location.href);
+window.addEventListener('popstate', () => {
+  if (typeof window.__bioasStepBack === 'function' && window.__bioasStepBack()) {
+    history.pushState({bioasGuard: true, lock: true}, '', window.location.href);
+    return;
+  }
+  history.pushState({bioasGuard: true, lock: true}, '', window.location.href);
+});
     if(u && u.psgc_code) phMapFocusRegion(u.psgc_code.slice(0,2), u.geo_level==='REGION' ? u.name : null);
     const idx = stack.findIndex(x => x.geo_id === u.geo_id);
     if(idx >= 0) stack = stack.slice(0, idx+1); else stack.push(u);
@@ -248,6 +268,13 @@ dlgShow('overview');
     if(u.geo_level === 'BARANGAY'){ drawSide(); drawFe(); } else { loadFolder(u.geo_id, ''); }
   }
 
+    window.__bioasStepBack = () => {
+    const activeTab = document.querySelector('.dlg-tab.on')?.dataset?.tab || 'overview';
+    if (activeTab !== 'overview') { dlgShow('overview'); return true; }
+    if (stack.length > 1) { openUnit(stack[stack.length - 2]); return true; }
+    if (stack.length === 1) { resetRoot(); return true; }
+    return false;
+  };
   function resetRoot(){ stack = []; phMapReset(); const inp = document.getElementById('feSearchInp'); if(inp) inp.value = ''; loadFolder('', ''); }
 
   function drawSide(){
@@ -341,5 +368,112 @@ dlgShow('overview');
 })();
 </script>
 
+<div class="dlg-panel" data-panel="psgc_struct" style="display:none">
+  <div class="card" style="border-top:4px solid #1e3a8a">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;padding-bottom:10px;border-bottom:1px solid #e2e8f0">
+      <div>
+        <h3 style="margin:0;font-size:16px;color:#0f172a">04. Philippine Geographic Hierarchy &amp; PSGC Restructuring Engine</h3>
+        <div style="font-size:12px;color:#64748b">Atomic 10-digit PSGC state machine (Split, Merge, Move, Rename, Upgrade/Downgrade, Urban/Rural) with immutable UUIDs &amp; lineage audit.</div>
+      </div>
+      <span style="background:#eff6ff;color:#1e3a8a;border:1px solid #bfdbfe;padding:5px 11px;border-radius:99px;font-size:11.5px;font-weight:800">43,766 PSA Q3-2026 Units Active</span>
+    </div>
+
+    <div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:12px;margin-bottom:16px">
+      <label style="display:block;font-size:11px;font-weight:800;color:#1e3a8a;margin-bottom:5px">1. SEARCH &amp; SELECT TARGET GEOGRAPHIC UNIT (BY NAME, 10-DIGIT PSGC, OR HISTORICAL ALIAS)</label>
+      <div style="display:grid;grid-template-columns:1fr auto;gap:8px">
+        <input type="text" id="psgcTargetSearch" placeholder="Type Region, Province, HUC, City, Municipality, or Barangay (e.g., Cabanatuan, Lagare, Pandacan)..." oninput="searchPsgcTarget(this.value)" style="padding:9px 12px;border:1px solid #94a3b8;border-radius:8px;font-size:13px;background:#fff">
+        <span id="psgcSelectedBadge" style="display:inline-flex;align-items:center;padding:0 12px;border-radius:8px;background:#e2e8f0;color:#334155;font-size:12px;font-weight:800">No unit selected</span>
+      </div>
+      <div id="psgcTargetResults" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px;margin-top:8px"></div>
+    </div>
+
+    <form method="post" action="/geo-restructure-action/" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;align-items:end">
+      {% csrf_token %}
+      <input type="hidden" name="tier" value="{{ tier }}">
+      <input type="hidden" name="source_geo_id" id="psgcSourceGeoId">
+      <input type="hidden" name="parent_id" id="psgcParentGeoId">
+
+      <div>
+        <label style="display:block;font-size:11.5px;font-weight:800;color:#334155;margin-bottom:5px">2. Restructuring Operation *</label>
+        <select name="op" id="psgcOpSelect" onchange="togglePsgcFields()" required style="width:100%;padding:9px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;background:#fff">
+          <option value="RENAME">Rename Unit (Preserve UUID &amp; Archive Old Name)</option>
+          <option value="SPLIT">Split Unit (1 &rarr; Many Child Units)</option>
+          <option value="MERGE">Merge Units (Many &rarr; 1 Surviving Unit)</option>
+          <option value="MOVE">Move / Boundary Transfer (Cascade PSGC Prefix)</option>
+          <option value="LEVEL_CHANGE">Upgrade / Downgrade (Mun &harr; City &harr; HUC/ICC)</option>
+          <option value="URBAN_RURAL">Toggle Urban / Rural Classification</option>
+          <option value="CREATE">Create New Child Unit Under Selected Parent</option>
+        </select>
+      </div>
+
+      <div id="fldNewName">
+        <label style="display:block;font-size:11.5px;font-weight:800;color:#334155;margin-bottom:5px">New / Resulting Official Name *</label>
+        <input type="text" name="new_name" id="inpNewName" placeholder="Enter new official name" style="width:100%;padding:9px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px">
+      </div>
+
+      <div id="fldSplitNames" style="display:none">
+        <label style="display:block;font-size:11.5px;font-weight:800;color:#334155;margin-bottom:5px">New Split Names (Comma-Separated) *</label>
+        <input type="text" name="new_names" placeholder="e.g., Barangay North Poblacion, Barangay South Poblacion" style="width:100%;padding:9px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px">
+      </div>
+
+      <div id="fldRetainMother" style="display:none">
+        <label style="display:block;font-size:11.5px;font-weight:800;color:#334155;margin-bottom:5px">Mother Unit Disposition</label>
+        <select name="retain_mother" style="width:100%;padding:9px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;background:#fff">
+          <option value="1">Retain Mother Unit (Keep Original PSGC)</option>
+          <option value="0">Archive Mother Unit (STATUS = ARCHIVED_SPLIT)</option>
+        </select>
+      </div>
+
+      <div id="fldMergeIds" style="display:none">
+        <label style="display:block;font-size:11.5px;font-weight:800;color:#334155;margin-bottom:5px">Source Geo UUIDs to Merge (Comma-Separated) *</label>
+        <input type="text" name="source_geo_ids" id="inpMergeIds" placeholder="Click units above to append UUIDs" style="width:100%;padding:9px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px">
+      </div>
+
+      <div id="fldMoveParent" style="display:none">
+        <label style="display:block;font-size:11.5px;font-weight:800;color:#334155;margin-bottom:5px">Destination Parent UUID (Province / Region) *</label>
+        <input type="text" name="new_parent_id" id="inpMoveParent" placeholder="Paste destination Province/Region UUID" style="width:100%;padding:9px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px">
+      </div>
+
+      <div id="fldLevelChange" style="display:none">
+        <label style="display:block;font-size:11.5px;font-weight:800;color:#334155;margin-bottom:5px">Target Geographic Level *</label>
+        <select name="new_level" style="width:100%;padding:9px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;background:#fff">
+          <option value="COMPONENT_CITY">Component City (Under Province)</option>
+          <option value="HUC">Highly Urbanized City — HUC (Detach to Region)</option>
+          <option value="ICC">Independent Component City — ICC (Detach to Region)</option>
+          <option value="MUNICIPALITY">Municipality (Under Province)</option>
+        </select>
+      </div>
+
+      <div id="fldCreateLevel" style="display:none">
+        <label style="display:block;font-size:11.5px;font-weight:800;color:#334155;margin-bottom:5px">New Child Level *</label>
+        <select name="geo_level" style="width:100%;padding:9px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;background:#fff">
+          <option value="BARANGAY">Barangay</option>
+          <option value="MUNICIPALITY">Municipality</option>
+          <option value="COMPONENT_CITY">Component City</option>
+          <option value="HUC">Highly Urbanized City (HUC)</option>
+          <option value="PROVINCE">Province</option>
+          <option value="REGION">Region</option>
+        </select>
+      </div>
+
+      <div id="fldUrbanRural" style="display:none">
+        <label style="display:block;font-size:11.5px;font-weight:800;color:#334155;margin-bottom:5px">PSA Urban / Rural Classification *</label>
+        <select name="urban_rural_class" style="width:100%;padding:9px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;background:#fff">
+          <option value="URBAN">URBAN</option>
+          <option value="RURAL">RURAL</option>
+        </select>
+      </div>
+
+      <div>
+        <label style="display:block;font-size:11.5px;font-weight:800;color:#334155;margin-bottom:5px">Legal / Resolution Reference (RA, Plebiscite, PSA)</label>
+        <input type="text" name="legal_ref" placeholder="e.g., RA 11982 / Sanggunian Res. No. 2026-14" style="width:100%;padding:9px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px">
+      </div>
+
+      <div>
+        <button type="submit" style="width:100%;background:#1e3a8a;color:#fff;border:0;border-radius:8px;padding:10px 16px;font-size:13px;font-weight:800;cursor:pointer">Execute Atomic PSGC Update &rarr;</button>
+      </div>
+    </form>
+  </div>
+</div>
 <div id="supAvatarModal" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,.65);backdrop-filter:blur(4px);z-index:9998;align-items:center;justify-content:center;padding:16px"><div style="background:#fff;border-radius:14px;padding:22px;max-width:380px;width:100%;border-top:5px solid #1e3a8a;box-shadow:0 20px 50px rgba(15,23,42,.35)"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><strong style="font-size:15px;color:#0f172a">Update Official Profile Photo</strong><button type="button" onclick="document.getElementById('supAvatarModal').style.display='none'" style="background:none;border:0;font-size:18px;font-weight:800;color:#64748b;cursor:pointer">&times;</button></div><form method="post" action="/staff/update-avatar/" enctype="multipart/form-data">{% csrf_token %}<input type="hidden" name="next" value="/?tier={{ tier }}"><input type="file" name="avatar" accept="image/*" required style="width:100%;margin:8px 0 14px;font-size:12.5px"><button type="submit" style="width:100%;background:#1e3a8a;color:#fff;border:0;padding:10px;border-radius:8px;font-weight:800;font-size:13px;cursor:pointer">Save Official Avatar &rarr;</button></form></div></div>
 {% include "governance/_bioas_submit_guard.html" %}</body></html>

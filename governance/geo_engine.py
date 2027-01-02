@@ -348,11 +348,12 @@ def api_geo_children(request):
     else:
         qs = qs.filter(parent__isnull=True, geo_level="REGION").order_by("psgc_code")
 
-    live_psgcs = list(GeographicUnit.objects.filter(status="ACTIVE").exclude(legacy_tenant_code="").values_list("psgc_code", flat=True))
+    active_t_codes = set(BarangayTenant.objects.filter(Q(staff_members__is_term_active=True) | Q(citizens__status="ACTIVE_RESIDENT")).distinct().values_list("tenant_code", flat=True))
+    live_psgcs = list(GeographicUnit.objects.filter(status="ACTIVE", legacy_tenant_code__in=active_t_codes).values_list("psgc_code", flat=True))
     items = []
     for u in qs:
         old_names = list(u.aliases.values_list("previous_name", flat=True)[:3])
-        is_live = bool(u.legacy_tenant_code)
+        is_live = bool(u.legacy_tenant_code and u.legacy_tenant_code in active_t_codes)
         if not is_live and u.geo_level != "BARANGAY":
             plen = 2 if u.geo_level == "REGION" else (5 if u.geo_level in ("PROVINCE", "HUC", "ICC") else 7)
             is_live = any(code.startswith(u.psgc_code[:plen]) for code in live_psgcs)

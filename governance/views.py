@@ -260,6 +260,7 @@ def staff_logout(request):
 
 @never_cache
 @login_required(login_url="/login/")
+@never_cache
 def command_dashboard(request):
     import uuid
     from datetime import date, timedelta
