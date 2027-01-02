@@ -37,7 +37,7 @@
           <div id="phMapTitle" style="font-size:12.5px;font-weight:800;color:#0f172a">Philippines (18 PSA Regions)</div>
         </div>
         <div style="display:flex;gap:4px">
-          <button type="button" onclick="phMapZoom(1.3)" title="Zoom In" style="background:#1e3a8a;color:#fff;border:1px solid #3b82f6;border-radius:6px;width:26px;height:26px;font-weight:900;cursor:pointer">+</button>
+          <button type="button" id="phPanBtn" onclick="phTogglePanMode()" title="Toggle Drag-to-Pan vs Click-to-Open" style="background:#1e293b;color:#fbbf24;border:1px solid #475569;border-radius:6px;padding:0 7px;height:26px;font-size:10px;font-weight:800;cursor:pointer">&#9995; Drag</button><button type="button" onclick="phMapZoom(1.3)" title="Zoom In" style="background:#1e3a8a;color:#fff;border:1px solid #3b82f6;border-radius:6px;width:26px;height:26px;font-weight:900;cursor:pointer">+</button>
           <button type="button" onclick="phMapZoom(0.77)" title="Zoom Out" style="background:#1e3a8a;color:#fff;border:1px solid #3b82f6;border-radius:6px;width:26px;height:26px;font-weight:900;cursor:pointer">&minus;</button>
           <button type="button" onclick="phMapReset()" title="Reset Philippines View" style="background:#eab308;color:#0f172a;border:0;border-radius:6px;padding:0 8px;height:26px;font-size:10.5px;font-weight:900;cursor:pointer">PH</button>
         </div>
@@ -92,10 +92,47 @@ dlgShow('overview');
     {rr:"19", lbl:"BARMM (Bangsamoro)", cx:168, cy:374, d:"M158,354 L188,350 L188,386 L156,384 Z M102,386 L138,372 L142,382 L106,396 Z"}
   ];
 
+  let panMode = false, isDragging = false, didDrag = false, dragStartX = 0, dragStartY = 0, baseTx = 0, baseTy = 0;
   function applyMapTransform(){
     const vp = document.getElementById('phMapViewport');
     if(vp) vp.style.transform = `translate(${mapTx}px, ${mapTy}px) scale(${mapZoom})`;
   }
+  window.phTogglePanMode = () => {
+    panMode = !panMode;
+    const btn = document.getElementById('phPanBtn');
+    const svg = document.getElementById('phArchSvg');
+    if(btn){ btn.style.background = panMode ? '#eab308' : '#1e293b'; btn.style.color = panMode ? '#0f172a' : '#fbbf24'; btn.textContent = panMode ? '\u270B Panning' : '\u270B Drag'; }
+    if(svg) svg.style.cursor = panMode ? 'grab' : 'default';
+  };
+  (function initMapDrag(){
+    const svg = document.getElementById('phArchSvg');
+    const vp = document.getElementById('phMapViewport');
+    if(!svg || !vp) return;
+    svg.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      phMapZoom(e.deltaY < 0 ? 1.18 : 0.85);
+    }, {passive: false});
+    svg.addEventListener('pointerdown', (e) => {
+      isDragging = true; didDrag = false;
+      dragStartX = e.clientX; dragStartY = e.clientY;
+      baseTx = mapTx; baseTy = mapTy;
+      vp.style.transition = 'none';
+      svg.style.cursor = 'grabbing';
+    });
+    window.addEventListener('pointermove', (e) => {
+      if(!isDragging) return;
+      const dx = e.clientX - dragStartX, dy = e.clientY - dragStartY;
+      if(Math.abs(dx) > 4 || Math.abs(dy) > 4) didDrag = true;
+      if(didDrag){ mapTx = Math.round(baseTx + dx); mapTy = Math.round(baseTy + dy); applyMapTransform(); }
+    });
+    window.addEventListener('pointerup', () => {
+      if(!isDragging) return;
+      isDragging = false;
+      vp.style.transition = 'transform .42s cubic-bezier(.22,1,.36,1)';
+      svg.style.cursor = panMode ? 'grab' : 'default';
+      setTimeout(() => { didDrag = false; }, 40);
+    });
+  })();
   window.phMapZoom = (f) => { mapZoom = Math.min(3.4, Math.max(1, +(mapZoom*f).toFixed(2))); if(mapZoom===1){mapTx=0;mapTy=0;} applyMapTransform(); };
   window.phMapReset = () => {
     mapZoom=1; mapTx=0; mapTy=0; activeRr='';
@@ -129,7 +166,7 @@ dlgShow('overview');
       path.style.cursor = 'pointer';
       path.onmouseenter = () => { if(!isSel) path.setAttribute('fill','rgba(37,99,235,0.22)'); const hn=document.getElementById('phHudName'); if(hn) hn.textContent=r.lbl+(isLive?' (✓ LIVE)':''); const hc=document.getElementById('phHudCode'); if(hc) hc.textContent=r.rr+'00000000'; };
       path.onmouseleave = () => path.setAttribute('fill', activeRr===r.rr ? 'rgba(234,179,8,0.38)' : (isLive ? 'rgba(22,163,74,0.18)' : 'rgba(30,58,138,0.06)'));
-      path.onclick = () => {
+      path.onclick = () => { if(didDrag || panMode) return;
         const m = curItems.find(it => it.geo_level==='REGION' && it.psgc_code.startsWith(r.rr));
         if(m) openUnit(m);
         else { phMapFocusRegion(r.rr, r.lbl); fetch('/api/geo-children/?q='+encodeURIComponent(r.rr+'00000000'),{credentials:'same-origin'}).then(x=>x.json()).then(d=>{const u=(d.items||[]).find(x=>x.geo_level==='REGION'); if(u) openUnit(u);}); }
