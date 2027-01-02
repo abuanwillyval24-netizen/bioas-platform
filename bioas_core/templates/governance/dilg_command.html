@@ -93,6 +93,7 @@
   window.filterPsgcDir = (q) => { clearTimeout(searchTimer); searchTimer = setTimeout(() => loadFolder(stack.length ? stack[stack.length-1].geo_id : '', q), 240); };
   window.openGeoById = (id, code, name) => openUnit({geo_id:id, psgc_code:code, name:name, geo_level:"REGION", level_label:"Region"}); window.renderFe = () => { const q = document.getElementById('feSearchInp')?.value || ''; loadFolder(stack.length ? stack[stack.length-1].geo_id : '', q); };
 
+  window.openGeoById = (id, code, name) => openUnit({geo_id:id, psgc_code:code, name:name, geo_level:'REGION', level_label:'Region'});
   function openUnit(u) {
     if(typeof dlgShow === 'function') dlgShow('overview');
     const idx = stack.findIndex(x => x.geo_id === u.geo_id);
@@ -281,6 +282,7 @@ loadFolder('', '');
   window.filterPsgcDir = (q) => { clearTimeout(timer); timer = setTimeout(() => loadFolder(stack.length ? stack[stack.length-1].geo_id : '', q), 240); };
   window.openGeoById = (id, code, name) => openUnit({geo_id:id, psgc_code:code, name:name, geo_level:"REGION", level_label:"Region"}); window.renderFe = () => { const q = document.getElementById('feSearchInp')?.value || ''; loadFolder(stack.length ? stack[stack.length-1].geo_id : '', q); };
 
+  window.openGeoById = (id, code, name) => openUnit({geo_id:id, psgc_code:code, name:name, geo_level:'REGION', level_label:'Region'});
   function openUnit(u) {
     if(typeof dlgShow === 'function') dlgShow('overview');
     const idx = stack.findIndex(x => x.geo_id === u.geo_id);
