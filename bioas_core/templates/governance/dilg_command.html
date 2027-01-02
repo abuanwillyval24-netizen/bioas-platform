@@ -43,7 +43,7 @@
         </div>
       </div>
       <div style="background:radial-gradient(#cbd5e1 1px, transparent 1px);background-size:14px 14px;border:1px dashed #94a3b8;border-radius:10px;height:430px;position:relative;overflow:hidden">
-        <svg id="phArchSvg" viewBox="0 0 320 460" style="width:100%;height:100%;display:block">
+        <svg id="phArchSvg" viewBox="0 0 320 460" style="width:100%;height:100%;display:block;touch-action:none;user-select:none;-webkit-user-select:none">
           <defs>
             <filter id="regGlow"><feGaussianBlur stdDeviation="2.5" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
           </defs>
@@ -95,7 +95,11 @@ dlgShow('overview');
   let panMode = false, isDragging = false, didDrag = false, dragStartX = 0, dragStartY = 0, baseTx = 0, baseTy = 0;
   function applyMapTransform(){
     const vp = document.getElementById('phMapViewport');
-    if(vp) vp.style.transform = `translate(${mapTx}px, ${mapTy}px) scale(${mapZoom})`;
+    if(vp){
+      const ox = 160 * (1 - mapZoom) + mapTx;
+      const oy = 230 * (1 - mapZoom) + mapTy;
+      vp.setAttribute('transform', 'translate(' + ox.toFixed(1) + ',' + oy.toFixed(1) + ') scale(' + mapZoom.toFixed(2) + ')');
+    }
   }
   window.phTogglePanMode = () => {
     panMode = !panMode;
@@ -112,7 +116,7 @@ dlgShow('overview');
       e.preventDefault();
       phMapZoom(e.deltaY < 0 ? 1.18 : 0.85);
     }, {passive: false});
-    svg.addEventListener('pointerdown', (e) => {
+    svg.addEventListener('pointerdown', (e) => { e.preventDefault();
       isDragging = true; didDrag = false;
       dragStartX = e.clientX; dragStartY = e.clientY;
       baseTx = mapTx; baseTy = mapTy;
