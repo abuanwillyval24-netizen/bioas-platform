@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
@@ -97,8 +97,7 @@
     </div>
     <div class="btn-group">
       <button type="button" onclick="document.getElementById('icnDeskModal').style.display='flex'" style="background:#b45309;color:#fff;border:0;padding:5px 11px;border-radius:6px;font-size:.8rem;font-weight:800;cursor:pointer;">&#127915; Incident Desk (ICN: {{ open_icns|length }})</button>
-      <a href="/citizen-home/">Citizen Login / Report</a>
-      <a href="/admin/">+ Admin Control Panel</a><a href="/logout/" style="background:#991b1b;">Logout</a>
+      {% if is_supervisory_readonly %}<a href="/?tier=DILG" style="background:#eab308;color:#0f172a;font-weight:900;">&larr; Return to DILG Workstation</a>{% else %}<a href="/citizen-home/">Citizen Login / Report</a><a href="/admin/">+ Admin Control Panel</a>{% endif %}<a href="/logout/" style="background:#991b1b;">Logout</a>
   </nav>
 
   <div class="layout">
@@ -122,7 +121,7 @@
         <div style="min-width:0;flex:1;">
           <div style="color:#fbbf24;font-weight:800;text-transform:uppercase;letter-spacing:.05em;font-size:.66rem;">Active Officer Seat</div>
           <div style="color:#fff;font-weight:700;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ staff_profile.full_name|default:request.user.username }}</div>
-          <div style="color:#94a3b8;font-size:.70rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ staff_profile.get_role_display|default:"System Administrator" }}</div><a href="/office/account/" style="display:inline-block;margin-top:6px;background:#fbbf24;color:#0f172a;padding:4px 9px;border-radius:6px;font-size:.69rem;font-weight:900;text-decoration:none;">My Workstation</a>
+          <div style="color:#94a3b8;font-size:.70rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ staff_profile.get_role_display|default:"System Administrator" }}</div>{% if is_supervisory_readonly %}<span style="display:inline-block;margin-top:6px;background:#f59e0b;color:#0f172a;padding:4px 9px;border-radius:6px;font-size:.69rem;font-weight:900;">DILG Read-Only Audit</span>{% else %}<a href="/office/account/" style="display:inline-block;margin-top:6px;background:#fbbf24;color:#0f172a;padding:4px 9px;border-radius:6px;font-size:.69rem;font-weight:900;text-decoration:none;">My Workstation</a>{% endif %}
           {% if staff_profile %}
           <div style="margin-top:4px;display:flex;gap:8px;align-items:center;">
             <span onclick="openOfficerLightbox()" style="color:#93c5fd;font-size:.67rem;cursor:pointer;text-decoration:underline;">Enlarge</span>
@@ -586,6 +585,14 @@ function openKpLastChanceModal(btn){
   m.style.display = 'flex';
 }
 </script>
+{% if is_supervisory_readonly %}
+<script>
+window.addEventListener('pageshow', (e) => { if (e.persisted) window.location.reload(); });
+history.replaceState({dilgInspect: true}, '', window.location.href);
+history.pushState({dilgInspect: true, lock: true}, '', window.location.href);
+window.addEventListener('popstate', () => { window.location.href = '/?tier=DILG'; });
+</script>
+{% endif %}
 </body></html>');w.document.close();w.focus();w.print();}</script>
 
         {% elif module == "HOUSEHOLDS" %}
@@ -1071,7 +1078,15 @@ async function printWalkinBlotterDraft(){
   var w = window.open('', '_blank', 'width=850,height=1050');
   if(!w) return;
   var escNarr = narr.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\n/g,'<br>');
-  w.document.write('<!doctype html><html><head><title>Official Walk-In Blotter Packet - ' + icn + '</title><style>@page{size:letter portrait;margin:0.45in;}*{box-sizing:border-box;}body{font-family:Segoe UI,Arial,sans-serif;color:#0f172a;margin:0;padding:0;line-height:1.55;width:100%;}.main-page{width:100%;min-height:9.6in;display:flex;flex-direction:column;}.annex-page{page-break-before:always;break-before:page;width:100%;height:9.85in;display:flex;flex-direction:column;overflow:hidden;}</style></head><body><div class="main-page"><div style="text-align:center;border-bottom:2.5px solid #1e3a8a;padding-bottom:10px;margin-bottom:14px;color:#1e3a8a;"><div style="font-size:10.5px;font-weight:800;letter-spacing:1px;">REPUBLIC OF THE PHILIPPINES &bull; KATARUNGANG PAMBARANGAY</div><div style="font-size:17px;font-weight:900;margin-top:2px;">OFFICIAL FORMAL BLOTTER &amp; WALK-IN INTAKE RECORD</div><div style="font-size:12px;font-weight:700;">Reference ICN: ' + icn + '</div></div><table style="width:100%;border-collapse:collapse;font-size:12px;margin-bottom:14px;"><tr><td style="border:1px solid #93c5fd;padding:8px 10px;width:50%;vertical-align:top;"><strong style="color:#1e3a8a;">Complainant(s):</strong> ' + comp + '</td><td style="border:1px solid #93c5fd;padding:8px 10px;width:50%;vertical-align:top;"><strong style="color:#1e3a8a;">Respondent(s):</strong> ' + resp + '</td></tr><tr><td style="border:1px solid #93c5fd;padding:8px 10px;"><strong style="color:#1e3a8a;">Incident Date:</strong> ' + dt + '</td><td style="border:1px solid #93c5fd;padding:8px 10px;"><strong style="color:#1e3a8a;">Location:</strong> ' + loc + '</td></tr></table><div style="flex:1;border:1.5px solid #93c5fd;border-radius:8px;padding:16px 18px;font-size:12.5px;background:#fff;line-height:1.65;">' + escNarr + '</div><div style="margin-top:24px;display:flex;justify-content:space-between;font-size:11.5px;color:#1e3a8a;padding-top:12px;"><div style="width:45%;border-top:1px solid #1e3a8a;padding-top:4px;text-align:center;font-weight:700;">Signature Over Printed Name of Complainant</div><div style="width:45%;border-top:1px solid #1e3a8a;padding-top:4px;text-align:center;font-weight:700;">Receiving Barangay Officer / Desk Clerk</div></div></div>' + annexBlocks.join('') + '<script>setTimeout(function(){window.print();},350);<\/script></body></html>');
+  w.document.write('<!doctype html><html><head><title>Official Walk-In Blotter Packet - ' + icn + '</title><style>@page{size:letter portrait;margin:0.45in;}*{box-sizing:border-box;}body{font-family:Segoe UI,Arial,sans-serif;color:#0f172a;margin:0;padding:0;line-height:1.55;width:100%;}.main-page{width:100%;min-height:9.6in;display:flex;flex-direction:column;}.annex-page{page-break-before:always;break-before:page;width:100%;height:9.85in;display:flex;flex-direction:column;overflow:hidden;}</style></head><body><div class="main-page"><div style="text-align:center;border-bottom:2.5px solid #1e3a8a;padding-bottom:10px;margin-bottom:14px;color:#1e3a8a;"><div style="font-size:10.5px;font-weight:800;letter-spacing:1px;">REPUBLIC OF THE PHILIPPINES &bull; KATARUNGANG PAMBARANGAY</div><div style="font-size:17px;font-weight:900;margin-top:2px;">OFFICIAL FORMAL BLOTTER &amp; WALK-IN INTAKE RECORD</div><div style="font-size:12px;font-weight:700;">Reference ICN: ' + icn + '</div></div><table style="width:100%;border-collapse:collapse;font-size:12px;margin-bottom:14px;"><tr><td style="border:1px solid #93c5fd;padding:8px 10px;width:50%;vertical-align:top;"><strong style="color:#1e3a8a;">Complainant(s):</strong> ' + comp + '</td><td style="border:1px solid #93c5fd;padding:8px 10px;width:50%;vertical-align:top;"><strong style="color:#1e3a8a;">Respondent(s):</strong> ' + resp + '</td></tr><tr><td style="border:1px solid #93c5fd;padding:8px 10px;"><strong style="color:#1e3a8a;">Incident Date:</strong> ' + dt + '</td><td style="border:1px solid #93c5fd;padding:8px 10px;"><strong style="color:#1e3a8a;">Location:</strong> ' + loc + '</td></tr></table><div style="flex:1;border:1.5px solid #93c5fd;border-radius:8px;padding:16px 18px;font-size:12.5px;background:#fff;line-height:1.65;">' + escNarr + '</div><div style="margin-top:24px;display:flex;justify-content:space-between;font-size:11.5px;color:#1e3a8a;padding-top:12px;"><div style="width:45%;border-top:1px solid #1e3a8a;padding-top:4px;text-align:center;font-weight:700;">Signature Over Printed Name of Complainant</div><div style="width:45%;border-top:1px solid #1e3a8a;padding-top:4px;text-align:center;font-weight:700;">Receiving Barangay Officer / Desk Clerk</div></div></div>' + annexBlocks.join('') + '<script>setTimeout(function(){window.print();},350);<\/script>{% if is_supervisory_readonly %}
+<script>
+window.addEventListener('pageshow', (e) => { if (e.persisted) window.location.reload(); });
+history.replaceState({dilgInspect: true}, '', window.location.href);
+history.pushState({dilgInspect: true, lock: true}, '', window.location.href);
+window.addEventListener('popstate', () => { window.location.href = '/?tier=DILG'; });
+</script>
+{% endif %}
+</body></html>');
   w.document.close();
 }
 </script>
@@ -1434,7 +1449,15 @@ function printKpForm7FromBtn(btn){
     + '<div style="border:1.5px solid #93c5fd;border-radius:10px;padding:14px;font-size:12.5px;background:#f8fafc;margin-bottom:24px;"><strong>SUMBONG / SALAYSAY:</strong><br><br>' + escNarr + '</div>'
     + '<div style="font-size:12px;margin-bottom:28px;">Ginawa ngayong <strong>' + today + '</strong>.</div>'
     + '<div style="display:flex;justify-content:space-between;margin-top:34px;font-size:12.5px;text-align:center;"><div style="width:45%;border-top:1.5px solid #1e3a8a;padding-top:6px;"><strong>' + comp.toUpperCase() + '</strong><br>Lagda ng Nagrereklamo (Complainant)</div><div style="width:45%;border-top:1.5px solid #1e3a8a;padding-top:6px;"><strong>PUNONG BARANGAY / LUPON SECRETARY</strong><br>Tinanggap at Pinatunayan (Desk Pre-Assessment)</div></div>'
-    + '<script>setTimeout(function(){window.print();},300);<\/script></body></html>');
+    + '<script>setTimeout(function(){window.print();},300);<\/script>{% if is_supervisory_readonly %}
+<script>
+window.addEventListener('pageshow', (e) => { if (e.persisted) window.location.reload(); });
+history.replaceState({dilgInspect: true}, '', window.location.href);
+history.pushState({dilgInspect: true, lock: true}, '', window.location.href);
+window.addEventListener('popstate', () => { window.location.href = '/?tier=DILG'; });
+</script>
+{% endif %}
+</body></html>');
   w.document.close();
 }
 </script>
@@ -2707,5 +2730,13 @@ function checkWkUserAvail(val) {
   });
 })();
 </script>
+{% if is_supervisory_readonly %}
+<script>
+window.addEventListener('pageshow', (e) => { if (e.persisted) window.location.reload(); });
+history.replaceState({dilgInspect: true}, '', window.location.href);
+history.pushState({dilgInspect: true, lock: true}, '', window.location.href);
+window.addEventListener('popstate', () => { window.location.href = '/?tier=DILG'; });
+</script>
+{% endif %}
 </body>
 </html>
