@@ -348,7 +348,7 @@ def api_geo_children(request):
     else:
         qs = qs.filter(parent__isnull=True, geo_level="REGION").order_by("psgc_code")
 
-    active_t_codes = set(BarangayTenant.objects.filter(Q(staff_members__is_term_active=True) | Q(citizens__status="ACTIVE_RESIDENT")).distinct().values_list("tenant_code", flat=True))
+    active_t_codes = set(BarangayTenant.objects.filter(Q(staff_profiles__is_term_active=True) | Q(citizens__status="ACTIVE_RESIDENT")).distinct().values_list("tenant_code", flat=True))
     live_psgcs = list(GeographicUnit.objects.filter(status="ACTIVE", legacy_tenant_code__in=active_t_codes).values_list("psgc_code", flat=True))
     items = []
     for u in qs:
