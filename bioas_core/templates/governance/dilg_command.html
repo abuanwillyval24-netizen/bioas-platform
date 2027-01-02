@@ -1,4 +1,65 @@
-<!DOCTYPE html><htn<script>
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>BIOAS Supervisory Command Workstation (Tier {{ tier }})</title><style>*{box-sizing:border-box}html,body{height:100%;margin:0;overflow:hidden}body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#eef2f6;color:#0f172a;display:flex;height:100vh}.sb{width:240px;height:100vh;overflow-y:auto;background:#0f172a;color:#e2e8f0;flex-shrink:0;display:flex;flex-direction:column;border-right:1px solid #1e293b}.sb-seat{padding:14px;background:#090d16;border-bottom:1px solid #1e293b}.sb-badge{display:inline-block;margin-top:8px;background:#eab308;color:#0f172a;font-size:11px;font-weight:800;padding:3px 10px;border-radius:6px}.sb-grp{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:#94a3b8;font-weight:800;padding:14px 14px 5px}.dlg-tab{width:100%;display:flex;justify-content:space-between;align-items:center;background:transparent;color:#cbd5e1;border:0;padding:9px 14px;font-size:12.5px;font-weight:700;cursor:pointer;text-align:left;border-left:3px solid transparent}.dlg-tab:hover{background:rgba(255,255,255,.06);color:#fff}.dlg-tab.on{background:#1e3a8a;color:#fff;border-left-color:#fbbf24}.pill-cnt{background:#eab308;color:#0f172a;font-size:10.5px;font-weight:900;padding:1px 7px;border-radius:999px}.main{flex:1;min-width:0;height:100vh;overflow-y:auto;display:flex;flex-direction:column}.top{position:sticky;top:0;z-index:20;flex-shrink:0;background:#0b132b;color:#fff;padding:10px 20px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;border-bottom:3px solid #1d4ed8}.top-pills{display:flex;gap:7px;flex-wrap:wrap;align-items:center}.tp{background:#1e293b;color:#e2e8f0;padding:4px 10px;border-radius:6px;font-size:11.5px;font-weight:700;text-decoration:none}.jur-banner{background:#fff;max-width:560px;margin:16px auto 6px;padding:12px 22px;border-radius:12px;box-shadow:0 4px 14px rgba(15,23,42,.08);border:1px solid #cbd5e1;text-align:center}.wrap{max-width:1380px;width:100%;margin:0 auto;padding:14px 20px}.kpi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin-bottom:16px}.kpi-card{background:#fff;border-radius:11px;padding:14px 16px;box-shadow:0 1px 4px rgba(15,23,42,.06);border:1px solid #e2e8f0;cursor:pointer;transition:transform .12s,border-color .12s}.kpi-card:hover{transform:translateY(-2px);border-color:#1d4ed8}.kpi-lbl{font-size:10.5px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:#475569}.kpi-val{font-size:1.55rem;font-weight:900;color:#0f172a;margin:4px 0 2px}.kpi-sub{font-size:11px;color:#64748b}.card{background:#fff;border-radius:11px;padding:16px;margin-bottom:14px;box-shadow:0 1px 4px rgba(15,23,42,.06);border:1px solid #e2e8f0}.section-title{font-weight:900;color:#1e3a8a;margin:14px 0 8px}table{width:100%;border-collapse:collapse;font-size:.82rem}th,td{padding:8px;border-bottom:1px solid #e2e8f0;text-align:left}th{background:#f8fafc}.badge{background:#e0e7ff;color:#1e3a8a;padding:2px 8px;border-radius:999px;font-size:.72rem;font-weight:800}@media(max-width:860px){html,body{height:auto;overflow:auto}body{flex-direction:column}.sb,.main{width:100%;height:auto;overflow:visible}}</style></head><body><aside class="sb"><div class="sb-seat"><div style="display:flex;align-items:center;gap:10px"><div onclick="document.getElementById('supAvatarModal').style.display='flex'" title="Click to change profile photo" style="width:44px;height:44px;border-radius:50%;border:2px solid #eab308;background:#1e3a8a;color:#fbbf24;font-weight:900;font-size:15px;display:flex;align-items:center;justify-content:center;cursor:pointer;overflow:hidden;flex-shrink:0">{% if staff_profile and staff_profile.avatar %}<img src="{{ staff_profile.avatar.url }}" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'" onerror="this.style.display='none';this.parentNode.textContent='{{ staff_profile.full_name|default:request.user.username|slice:":2"|upper }}'" style="width:100%;height:100%;object-fit:cover"><span style="display:none;width:100%;height:100%;align-items:center;justify-content:center">{{ staff_profile.full_name|default:request.user.username|slice:":2"|upper }}</span>{% else %}{{ staff_profile.full_name|default:request.user.username|slice:":2"|upper }}{% endif %}</div><div style="min-width:0"><div style="font-size:9.5px;letter-spacing:.08em;color:#fbbf24;font-weight:800">ACTIVE OFFICER SEAT</div><div style="font-size:13px;font-weight:800;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ staff_profile.full_name|default:request.user.username }}</div><div style="font-size:10.5px;color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ staff_profile.get_role_display|default:"Supervisory Official" }}</div></div></div><a href="javascript:void(0)" onclick="dlgShow(\'acct_settings\')" class="sb-badge" style="text-decoration:none">My Workstation &bull; Tier {{ tier }}</a></div><div class="sb-grp">Command</div><button type="button" class="dlg-tab on" data-tab="overview"><span>01. Command Overview</span></button><div class="sb-grp">Seat &amp; Credentials</div><button type="button" class="dlg-tab" data-tab="seats"><span>02. Seat &amp; Turnover</span><span class="pill-cnt">{{ seat_applications|length }}</span></button><div class="sb-grp">Compliance &amp; PSGC</div><button type="button" class="dlg-tab" data-tab="compliance"><span>03. LGU Compliance</span></button><button type="button" class="dlg-tab" data-tab="psgc_struct"><span>04. PSGC Structural</span></button><div class="sb-grp">Directives &amp; Audit</div><button type="button" class="dlg-tab" data-tab="directives"><span>05. Directives &amp; Vault</span></button><button type="button" class="dlg-tab" data-tab="intertier"><span>06. Inter-Tier &amp; Audit</span></button><button type="button" class="dlg-tab" data-tab="acct_settings"><span>07. Account &amp; Paper Trail</span></button><div class="sb-grp" style="margin-top:10px;border-top:1px solid #1e293b;padding-top:12px">Philippine Geography</div>
+<div style="padding:4px 12px 8px">
+  <input type="text" id="psgcSideSearch" placeholder="Quick find Region / Prov / LGU..." oninput="filterPsgcDir(this.value)" style="width:100%;padding:6px 9px;border-radius:7px;border:1px solid #334155;background:#1e293b;color:#f8fafc;font-size:11.5px;outline:none">
+</div>
+<div id="psgcSideTree" style="overflow-y:auto;max-height:48vh;padding:0 8px 16px;font-size:11.5px">{% for r in geo_regions %}<div onclick="openGeoById('{{ r.geo_id }}','{{ r.psgc_code }}','{{ r.name|escapejs }}')" style="display:flex;justify-content:space-between;align-items:center;padding:5px 8px;border-radius:6px;cursor:pointer;font-size:11.5px;margin-bottom:2px;color:#cbd5e1"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">&#9656; {{ r.name }}</span><span style="font-family:monospace;font-size:10px;background:#1e293b;color:#93c5fd;padding:1px 5px;border-radius:4px;flex-shrink:0;margin-left:4px">{{ r.psgc_code|slice:":2" }}</span></div>{% endfor %}</div>
+</aside><div class="main"><div class="top"><div><div style="display:flex;align-items:center;gap:11px"><div style="width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,#1d4ed8,#eab308);padding:2px;flex-shrink:0"><div style="width:100%;height:100%;border-radius:50%;background:#0b132b;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:900;color:#fbbf24;letter-spacing:.04em">DILG</div></div><div><div style="font-size:9.5px;letter-spacing:.08em;color:#93c5fd;font-weight:800">REPUBLIC OF THE PHILIPPINES &bull; UNIFIED SUPERVISORY WORKSTATION</div><strong style="font-size:13.5px;letter-spacing:.01em">{% if d_scope == "NATIONAL" or tier == "DILG" %}DEPARTMENT OF THE INTERIOR AND LOCAL GOVERNMENT (DILG){% elif tier == "CITY" %}{{ city.name|default:"CITY / MUNICIPAL GOVERNMENT" }}{% elif tier == "PROVINCE" %}{{ city.province.name|default:"PROVINCIAL GOVERNMENT" }}{% else %}DEPARTMENT OF THE INTERIOR AND LOCAL GOVERNMENT (DILG){% endif %} <span style="background:#1d4ed8;padding:2px 8px;border-radius:99px;font-size:10.5px;margin-left:6px">{{ d_scope|default:tier }}</span></strong></div></div></div><div class="top-pills">{% if request.user.is_superuser %}<a class="tp" href="?tier=BARANGAY">Tier 1</a><a class="tp" href="?tier=CITY">Tier 2</a><a class="tp" href="?tier=PROVINCE">Tier 3</a><a class="tp" style="background:#2563eb" href="?tier=DILG">Tier 4</a>{% endif %}<span class="tp">Barangays: {{ barangays|length }}</span><span class="tp">Pending Seats: {{ seat_applications|length }}</span><a class="tp" style="background:#991b1b;color:#fff" href="/logout/">Logout</a></div></div><div class="jur-banner"><div style="font-size:10px;letter-spacing:.08em;color:#64748b;font-weight:800">ACTIVE SUPERVISORY COMMAND JURISDICTION</div><div id="activeJurTitle" style="font-size:17px;font-weight:900;color:#1e3a8a;margin:2px 0">{% if d_scope == "NATIONAL" or tier == "DILG" %}DILG National &amp; Regional Oversight ({{ d_scope }}){% elif tier == "CITY" %}{{ city.name|default:"City / Municipal LGU" }}{% elif tier == "PROVINCE" %}{{ city.province.name|default:"Provincial Government" }}{% else %}DILG National &amp; Regional Oversight ({{ d_scope }}){% endif %}</div><div style="font-size:11.5px;color:#475569">Republic of the Philippines &bull; R.A. 7160 Oversight &bull; Live DB Verified</div></div><div class="wrap">{% if action_notice %}<div style="background:#dcfce7;color:#166534;padding:10px 14px;border-radius:9px;margin-bottom:12px;font-weight:700">{{ action_notice }}</div>{% endif %}{% if action_error %}<div style="background:#fee2e2;color:#991b1b;padding:10px 14px;border-radius:9px;margin-bottom:12px;font-weight:700">{{ action_error }}</div>{% endif %}
+
+<div class="dlg-panel" data-panel="overview">
+<div class="kpi-grid"><div class="kpi-card" onclick="dlgShow('overview')"><div class="kpi-lbl">01. Oversight Scope</div><div class="kpi-val">{{ d_scope|default:tier }}</div><div class="kpi-sub">Active Tier {{ tier }} Authority</div></div><div class="kpi-card" onclick="dlgShow('compliance')"><div class="kpi-lbl">02. Supervised Barangays</div><div class="kpi-val">{{ barangays|length }}</div><div class="kpi-sub">Click to inspect LGU compliance</div></div><div class="kpi-card" onclick="dlgShow('compliance')"><div class="kpi-lbl">03. Provinces Covered</div><div class="kpi-val">{{ all_provinces|length }}</div><div class="kpi-sub">PSGC Geographic Registry</div></div><div class="kpi-card" onclick="dlgShow('seats')"><div class="kpi-lbl">04. Seat &amp; Turnover Queue</div><div class="kpi-val">{{ seat_applications|length }}</div><div class="kpi-sub">Click to review &amp; endorse seats</div></div></div>
+        <style>
+@keyframes psgcSlide{from{opacity:0;transform:translateX(14px)}to{opacity:1;transform:translateX(0)}}
+.psgc-anim{animation:psgcSlide .22s ease-out}
+.fe-crumb{display:flex;align-items:center;flex-wrap:wrap;gap:6px;background:#f8fafc;border:1px solid #e2e8f0;padding:8px 12px;border-radius:9px;margin-bottom:14px;font-size:12px;font-weight:700}
+.fe-crumb button{background:none;border:0;color:#1e3a8a;font-weight:800;cursor:pointer;padding:2px 5px;border-radius:5px;font-size:12px}
+.fe-crumb button:hover{background:#dbeafe}
+.fe-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:12px}
+.fe-card{background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:14px 12px;cursor:pointer;transition:transform .14s,box-shadow .14s,border-color .14s;display:flex;flex-direction:column;justify-content:space-between}
+.fe-card:hover{transform:translateY(-2px);box-shadow:0 8px 20px rgba(15,23,42,.08);border-color:#2563eb}
+.fe-card.live{border-color:#86efac;background:#f0fdf4}
+.dir-row{display:flex;align-items:center;justify-content:space-between;padding:5px 8px;border-radius:6px;color:#cbd5e1;cursor:pointer;font-size:11.5px;margin-bottom:2px}
+.dir-row:hover,.dir-row.on{background:#1e3a8a;color:#fff}
+.dir-sub{padding-left:10px;border-left:1px solid #334155;margin:2px 0 4px 8px}
+</style>
+<div class="card" style="margin-top:14px">
+  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px">
+    <div>
+      <strong style="font-size:15px;color:#0f172a">01B. Philippine PSGC Geographic File Explorer</strong>
+      <div style="font-size:11.5px;color:#64748b">Select any Region, Province, LGU, or Barangay on the left sidebar or below to open its folder contents.</div>
+    </div>
+    <input type="text" id="feSearchInp" placeholder="Search inside current folder..." oninput="renderFe()" style="padding:7px 12px;border:1px solid #cbd5e1;border-radius:8px;font-size:12px;min-width:220px">
+  </div>
+  <div style="display:grid;grid-template-columns:minmax(310px,360px) 1fr;gap:16px;align-items:start">
+    <div id="phMapCard" style="background:linear-gradient(180deg,#0b132b 0%,#132043 100%);border:1px solid #1e3a8a;border-radius:14px;padding:12px;color:#f8fafc;position:relative;overflow:hidden">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+        <div>
+          <div style="font-size:9.5px;letter-spacing:.08em;color:#fbbf24;font-weight:800">INTERACTIVE PSGC ARCHIPELAGO</div>
+          <div id="phMapTitle" style="font-size:12.5px;font-weight:800;color:#fff">Philippines (18 PSA Regions)</div>
+        </div>
+        <div style="display:flex;gap:4px">
+          <button type="button" onclick="phMapZoom(1.3)" title="Zoom In" style="background:#1e3a8a;color:#fff;border:1px solid #3b82f6;border-radius:6px;width:26px;height:26px;font-weight:900;cursor:pointer">+</button>
+          <button type="button" onclick="phMapZoom(0.77)" title="Zoom Out" style="background:#1e3a8a;color:#fff;border:1px solid #3b82f6;border-radius:6px;width:26px;height:26px;font-weight:900;cursor:pointer">&minus;</button>
+          <button type="button" onclick="phMapReset()" title="Reset Philippines View" style="background:#eab308;color:#0f172a;border:0;border-radius:6px;padding:0 8px;height:26px;font-size:10.5px;font-weight:900;cursor:pointer">PH</button>
+        </div>
+      </div>
+      <div style="background:#070d1f;border:1px solid #1e293b;border-radius:10px;height:430px;position:relative;overflow:hidden">
+        <svg id="phArchSvg" viewBox="0 0 320 460" style="width:100%;height:100%;display:block">
+          <defs>
+            <filter id="regGlow"><feGaussianBlur stdDeviation="2.5" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+          </defs>
+          <g id="phMapViewport" style="transition:transform .42s cubic-bezier(.22,1,.36,1);transform-origin:160px 230px"></g>
+        </svg>
+        <div id="phMapHud" style="position:absolute;left:8px;right:8px;bottom:8px;background:rgba(15,23,42,.88);backdrop-filter:blur(6px);border:1px solid #334155;border-radius:8px;padding:7px 10px;font-size:11px;display:flex;justify-content:space-between;align-items:center">
+          <span id="phHudName" style="font-weight:800;color:#fbbf24">Click any region to zoom &amp; inspect</span>
+          <span id="phHudCode" style="font-family:monospace;color:#93c5fd;font-size:10.5px">PSGC 2026</span>
+        </div>
+      </div>
+    </div>
+    <div style="min-width:0">
+      <div id="feBreadcrumb" class="fe-crumb"></div>
+  <div id="feCanvas" class="psgc-anim"></div></div></div>
+</div>
+<script>
 function dlgShow(k){
   document.querySelectorAll('.dlg-tab').forEach(b=>b.classList.toggle('on',b.dataset.tab===k));
   document.querySelectorAll('.dlg-panel').forEach(p=>{p.style.display=p.dataset.panel===k?'block':'none';});
@@ -55,7 +116,7 @@ dlgShow('overview');
 
   function drawPhMap(){
     const vp = document.getElementById('phMapViewport'); if(!vp) return;
-    const NS = 'http://w3.org';
+    const NS = "http://" + "www.w3.org" + "/2000/svg";
     vp.innerHTML = '';
     PH_REGIONS_SVG.forEach(r => {
       const isSel = activeRr === r.rr, isLive = r.rr === '03';
@@ -146,83 +207,92 @@ dlgShow('overview');
     const h = document.getElementById('psgcSideTree'); if(!h) return; h.innerHTML = '';
     if(stack.length){
       const up = E('div','padding:6px 8px;border-radius:6px;cursor:pointer;font-size:11px;color:#fbbf24;font-weight:800;margin-bottom:4px;background:#1e293b','\u2190 Back to '+(stack.length>1 ? stack[stack.length-2].name : 'All 18 Regions'));
-up.onclick = () => { if(stack.length>1) openUnit(stack[stack.length-2]); else resetRoot(); };
-h.appendChild(up);
-}
-curItems.forEach(u => {
-const active = stack.length && stack[stack.length-1].geo_id === u.geo_id;
-const rw = E('div','display:flex;justify-content:space-between;align-items:center;padding:5px 8px;border-radius:6px;cursor:pointer;font-size:11.5px;margin-bottom:2px;color:'+(active?'#fff;background:#1e3a8a':'#cbd5e1'));
-rw.appendChild(E('span','overflow:hidden;text-overflow:ellipsis;white-space:nowrap', (u.geo_level==='BARANGAY'?'\u2022 ':'\u25B8 ')+u.name));
-const codeTag = u.geo_level==='REGION' ? u.psgc_code.slice(0,2) : (u.geo_level==='BARANGAY' ? u.psgc_code.slice(7,10) : u.psgc_code.slice(2,7));
-rw.appendChild(E('span','font-family:monospace;font-size:9.5px;background:'+(u.is_live?'#166534;color:#dcfce7':'#1e293b;color:#93c5fd')+';padding:1px 5px;border-radius:4px;flex-shrink:0;margin-left:4px', codeTag));
-rw.onclick = () => openUnit(u);
-h.appendChild(rw);
-});
-}
-function drawFe(){
-const bc = document.getElementById('feBreadcrumb'), cv = document.getElementById('feCanvas'); if(!bc || !cv) return;
-const jt = document.getElementById('activeJurTitle');
-if(jt) jt.textContent = stack.length ? stack.map(x=>x.name).join(' \u2022 ') : 'DILG National & Regional Oversight ({{ d_scope|default:"NATIONAL" }})';
-bc.innerHTML = '';
-const cb = (l, fn) => { const b = E('button','background:none;border:0;color:#1e3a8a;font-weight:800;cursor:pointer;padding:2px 5px;font-size:12px',l); b.type='button'; b.onclick=fn; bc.appendChild(b); };
-cb('\uD83C\uDDF5\uD83C\uDDED Philippines (43,766 PSGC Units)', resetRoot);
-stack.forEach((sItem, idx) => {
-bc.appendChild(E('span','','\u203A'));
-if(idx === stack.length-1) bc.appendChild(E('span','font-weight:800;color:#0f172a', sItem.name+' ['+sItem.psgc_code+']'));
-else cb(sItem.name, () => openUnit(sItem));
-});
-cv.innerHTML = ''; cv.classList.remove('psgc-anim'); void cv.offsetWidth; cv.classList.add('psgc-anim');
-const topUnit = stack.length ? stack[stack.length-1] : null;
-if(topUnit && topUnit.geo_level === 'BARANGAY'){
-const bx = E('div','background:#fff;border:1px solid '+(topUnit.is_live?'#86efac':'#cbd5e1')+';border-radius:12px;padding:18px');
-const hdr = E('div','display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid #e2e8f0');
-const lh = E('div');
-lh.appendChild(E('span','background:'+(topUnit.is_live?'#16a34a':'#475569')+';color:#fff;font-size:10px;font-weight:800;padding:3px 9px;border-radius:99px', topUnit.is_live ? '\u2713 LIVE BARANGAY RBI & OPERATIONS MIRROR' : 'PSA Q3-2026 BARANGAY REGISTRY (PRE-ONBOARD)'));
-lh.appendChild(E('h3','margin:6px 0 2px;font-size:18px;color:#0f172a', topUnit.name+' (PSGC: '+topUnit.psgc_code+')'));
-lh.appendChild(E('div','font-size:12px;color:#475569', '2024 PSA Pop: '+(topUnit.pop_2024?topUnit.pop_2024.toLocaleString():'N/A')+' \u2022 Class: '+topUnit.urban_rural+(topUnit.old_names?.length?' \u2022 f.k.a. '+topUnit.old_names.join(', '):'')));
-hdr.appendChild(lh);
-const acts = E('div','display:flex;gap:8px;flex-wrap:wrap');
-if(topUnit.is_live && topUnit.tenant_code){
-const a1 = E('a','background:#1e3a8a;color:#fff;padding:9px 14px;border-radius:8px;font-size:12px;font-weight:800;text-decoration:none','Inspect Full Barangay Workstation \u2192');
-a1.href='/?tier=BARANGAY&tenant='+encodeURIComponent(topUnit.tenant_code); a1.target='_blank'; acts.appendChild(a1);
-}
-const bRest = E('button','background:#eff6ff;color:#1e3a8a;border:1px solid #bfdbfe;padding:9px 14px;border-radius:8px;font-size:12px;font-weight:800;cursor:pointer','Restructure \u2699');
-bRest.type='button'; bRest.onclick=()=>selectGeoForRestructure(topUnit); acts.appendChild(bRest);
-hdr.appendChild(acts); bx.appendChild(hdr);
-const stB = topUnit.live_stats || {};
-const kg = E('div','display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin-bottom:14px');
-const addK = (lbl,val,sub)=>{const k=E('div','background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:11px 13px');k.appendChild(E('div','font-size:10px;font-weight:800;color:#475569;text-transform:uppercase',lbl));k.appendChild(E('div','font-size:20px;font-weight:900;color:#0f172a;margin:3px 0',String(val)));k.appendChild(E('div','font-size:10.5px;color:#64748b',sub));kg.appendChild(k);};
-addK('Total Active Residents',stB.residents||0,'Live RBI Population');
-addK('Households',stB.households||0,'Registered Families');
-addK('Male / Female',(stB.male||0)+' / '+(stB.female||0),'Sex Disaggregated');
-addK('Registered Voters',stB.voters||0,'COMELEC Verified');
-addK('Seniors / PWDs',(stB.seniors||0)+' / '+(stB.pwds||0),'OSCA & PDAO Sector');
-addK('Clearances & Blotters',(stB.certs||0)+' / '+(stB.blotters||0),'Certificates & KP Cases');
-bx.appendChild(kg); cv.appendChild(bx); return;
-}
+      up.onclick = () => { if(stack.length>1) openUnit(stack[stack.length-2]); else resetRoot(); };
+      h.appendChild(up);
+    }
+    curItems.forEach(u => {
+      const active = stack.length && stack[stack.length-1].geo_id === u.geo_id;
+      const rw = E('div','display:flex;justify-content:space-between;align-items:center;padding:5px 8px;border-radius:6px;cursor:pointer;font-size:11.5px;margin-bottom:2px;color:'+(active?'#fff;background:#1e3a8a':'#cbd5e1'));
+      rw.appendChild(E('span','overflow:hidden;text-overflow:ellipsis;white-space:nowrap', (u.geo_level==='BARANGAY'?'\u2022 ':'\u25B8 ')+u.name));
+      const codeTag = u.geo_level==='REGION' ? u.psgc_code.slice(0,2) : (u.geo_level==='BARANGAY' ? u.psgc_code.slice(7,10) : u.psgc_code.slice(2,7));
+      rw.appendChild(E('span','font-family:monospace;font-size:9.5px;background:'+(u.is_live?'#166534;color:#dcfce7':'#1e293b;color:#93c5fd')+';padding:1px 5px;border-radius:4px;flex-shrink:0;margin-left:4px', codeTag));
+      rw.onclick = () => openUnit(u);
+      h.appendChild(rw);
+    });
+  }
 
+  function drawFe(){
+    const bc = document.getElementById('feBreadcrumb'), cv = document.getElementById('feCanvas'); if(!bc || !cv) return;
+    const jt = document.getElementById('activeJurTitle');
+    if(jt) jt.textContent = stack.length ? stack.map(x=>x.name).join(' \u2022 ') : 'DILG National & Regional Oversight ({{ d_scope|default:"NATIONAL" }})';
+    bc.innerHTML = '';
+    const cb = (l, fn) => { const b = E('button','background:none;border:0;color:#1e3a8a;font-weight:800;cursor:pointer;padding:2px 5px;font-size:12px',l); b.type='button'; b.onclick=fn; bc.appendChild(b); };
+    cb('\uD83C\uDDF5\uD83C\uDDED Philippines (43,766 PSGC Units)', resetRoot);
+    stack.forEach((sItem, idx) => {
+      bc.appendChild(E('span','','\u203A'));
+      if(idx === stack.length-1) bc.appendChild(E('span','font-weight:800;color:#0f172a', sItem.name+' ['+sItem.psgc_code+']'));
+      else cb(sItem.name, () => openUnit(sItem));
+    });
 
+    cv.innerHTML = ''; cv.classList.remove('psgc-anim'); void cv.offsetWidth; cv.classList.add('psgc-anim');
+    const topUnit = stack.length ? stack[stack.length-1] : null;
 
+    if(topUnit && topUnit.geo_level === 'BARANGAY'){
+      const bx = E('div','background:#fff;border:1px solid '+(topUnit.is_live?'#86efac':'#cbd5e1')+';border-radius:12px;padding:18px');
+      const hdr = E('div','display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid #e2e8f0');
+      const lh = E('div');
+      lh.appendChild(E('span','background:'+(topUnit.is_live?'#16a34a':'#475569')+';color:#fff;font-size:10px;font-weight:800;padding:3px 9px;border-radius:99px', topUnit.is_live ? '\u2713 LIVE BARANGAY RBI & OPERATIONS MIRROR' : 'PSA Q3-2026 BARANGAY REGISTRY (PRE-ONBOARD)'));
+      lh.appendChild(E('h3','margin:6px 0 2px;font-size:18px;color:#0f172a', topUnit.name+' (PSGC: '+topUnit.psgc_code+')'));
+      lh.appendChild(E('div','font-size:12px;color:#475569', '2024 PSA Pop: '+(topUnit.pop_2024?topUnit.pop_2024.toLocaleString():'N/A')+' \u2022 Class: '+topUnit.urban_rural+(topUnit.old_names?.length?' \u2022 f.k.a. '+topUnit.old_names.join(', '):'')));
+      hdr.appendChild(lh);
+      const acts = E('div','display:flex;gap:8px;flex-wrap:wrap');
+      if(topUnit.is_live && topUnit.tenant_code){
+        const a1 = E('a','background:#1e3a8a;color:#fff;padding:9px 14px;border-radius:8px;font-size:12px;font-weight:800;text-decoration:none','Inspect Full Barangay Workstation \u2192');
+        a1.href='/?tier=BARANGAY&tenant='+encodeURIComponent(topUnit.tenant_code); a1.target='_blank'; acts.appendChild(a1);
+      }
+      const bRest = E('button','background:#eff6ff;color:#1e3a8a;border:1px solid #bfdbfe;padding:9px 14px;border-radius:8px;font-size:12px;font-weight:800;cursor:pointer','Restructure \u2699');
+      bRest.type='button'; bRest.onclick=()=>selectGeoForRestructure(topUnit); acts.appendChild(bRest);
+      hdr.appendChild(acts); bx.appendChild(hdr);
+      const stB = topUnit.live_stats || {};
+      const kg = E('div','display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin-bottom:14px');
+      const addK = (lbl,val,sub)=>{const k=E('div','background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:11px 13px');k.appendChild(E('div','font-size:10px;font-weight:800;color:#475569;text-transform:uppercase',lbl));k.appendChild(E('div','font-size:20px;font-weight:900;color:#0f172a;margin:3px 0',String(val)));k.appendChild(E('div','font-size:10.5px;color:#64748b',sub));kg.appendChild(k);};
+      addK('Total Active Residents',stB.residents||0,'Live RBI Population');
+      addK('Households',stB.households||0,'Registered Families');
+      addK('Male / Female',(stB.male||0)+' / '+(stB.female||0),'Sex Disaggregated');
+      addK('Registered Voters',stB.voters||0,'COMELEC Verified');
+      addK('Seniors / PWDs',(stB.seniors||0)+' / '+(stB.pwds||0),'OSCA & PDAO Sector');
+      addK('Clearances & Blotters',(stB.certs||0)+' / '+(stB.blotters||0),'Certificates & KP Cases');
+      bx.appendChild(kg); cv.appendChild(bx); return;
+    }
 
+    const g = E('div','display:grid;grid-template-columns:repeat(auto-fill,minmax(185px,1fr));gap:12px');
+    curItems.forEach(u => {
+      const c = E('div','background:'+(u.is_live?'#f0fdf4':'#fff')+';border:1px solid '+(u.is_live?'#86efac':'#e2e8f0')+';border-radius:12px;padding:13px 11px;cursor:pointer;display:flex;flex-direction:column;justify-content:space-between');
+      c.onclick = () => openUnit(u);
+      const t = E('div');
+      const topRow = E('div','display:flex;justify-content:space-between;align-items:center;margin-bottom:5px');
+      topRow.appendChild(E('span','font-size:19px', u.geo_level==='BARANGAY'?'\uD83D\uDCC4':(u.is_live?'\uD83D\uDCC2':'\uD83D\uDCC1')));
+      const rBtn = E('button','background:#eff6ff;color:#1e3a8a;border:1px solid #bfdbfe;border-radius:6px;padding:2px 6px;font-size:10px;font-weight:800;cursor:pointer','\u2699 Edit');
+      rBtn.type='button'; rBtn.onclick=(ev)=>{ev.stopPropagation();selectGeoForRestructure(u);};
+      topRow.appendChild(rBtn); t.appendChild(topRow);
+      t.appendChild(E('div','font-size:12.5px;font-weight:800;color:#0f172a', u.name));
+      const meta = [u.psgc_code, u.geo_level==='HUC'||u.geo_level==='ICC'?u.geo_level:'', u.income_class?u.income_class+' Class':'', u.is_capital?'Capital':'', u.geo_level==='BARANGAY'?u.urban_rural:''].filter(Boolean).join(' • ');
+      t.appendChild(E('div','font-size:10px;color:#64748b;margin-top:2px', meta));
+      if(u.pop_2024) t.appendChild(E('div','font-size:10px;color:#475569;margin-top:2px','2024 Pop: '+u.pop_2024.toLocaleString()));
+      if(u.old_names && u.old_names.length) t.appendChild(E('div','font-size:9.5px;color:#b45309;margin-top:2px','f.k.a. '+u.old_names.join(', ')));
+      const bt = E('div','margin-top:9px;display:flex;justify-content:space-between;align-items:center');
+      bt.appendChild(E('span','font-size:10.5px;color:#64748b;font-weight:700', u.geo_level==='BARANGAY'?'201 Registry':u.child_count+' Sub-unit(s)'));
+      bt.appendChild(E('span','font-size:9.5px;font-weight:800;padding:2px 7px;border-radius:99px;background:'+(u.is_live?'#dcfce7;color:#166534':'#f1f5f9;color:#64748b'), u.is_live?'\u2713 LIVE':'PSA 2026'));
+      c.appendChild(t); c.appendChild(bt); g.appendChild(c);
+    });
+    cv.appendChild(g);
+  }
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-togglePsgcFields();
-drawPhMap();
-loadFolder('', '');
+  togglePsgcFields();
+  drawPhMap();
+  loadFolder('', '');
 })();
-nUpdate Official Profile Photo×{% csrf_token %}Save Official Avatar →n{% include "governance/_bioas_submit_guard.html" %}n
+</script>
+
+<div id="supAvatarModal" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,.65);backdrop-filter:blur(4px);z-index:9998;align-items:center;justify-content:center;padding:16px"><div style="background:#fff;border-radius:14px;padding:22px;max-width:380px;width:100%;border-top:5px solid #1e3a8a;box-shadow:0 20px 50px rgba(15,23,42,.35)"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><strong style="font-size:15px;color:#0f172a">Update Official Profile Photo</strong><button type="button" onclick="document.getElementById('supAvatarModal').style.display='none'" style="background:none;border:0;font-size:18px;font-weight:800;color:#64748b;cursor:pointer">&times;</button></div><form method="post" action="/staff/update-avatar/" enctype="multipart/form-data">{% csrf_token %}<input type="hidden" name="next" value="/?tier={{ tier }}"><input type="file" name="avatar" accept="image/*" required style="width:100%;margin:8px 0 14px;font-size:12.5px"><button type="submit" style="width:100%;background:#1e3a8a;color:#fff;border:0;padding:10px;border-radius:8px;font-weight:800;font-size:13px;cursor:pointer">Save Official Avatar &rarr;</button></form></div></div>
+{% include "governance/_bioas_submit_guard.html" %}</body></html>
