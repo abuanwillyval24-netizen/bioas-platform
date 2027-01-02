@@ -123,3 +123,5 @@ X_FRAME_OPTIONS = "SAMEORIGIN"
 DILG_LIVE_DISPATCH = os.environ.get("DILG_LIVE_DISPATCH", "False").lower() in ("true", "1", "yes")
 SANDBOX_INTERCEPT_EMAIL = os.environ.get("SANDBOX_INTERCEPT_EMAIL", "Abuanwillyval24@gmail.com")
 EMAIL_BACKEND = "bioas_core.email_guard.SandboxGovGuardEmailBackend"
+
+CSRF_FAILURE_VIEW = 'governance.supervisory_auth.custom_csrf_failure'

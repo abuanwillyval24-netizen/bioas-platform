@@ -943,3 +943,6 @@ def download_profile_amendment_pdf(request):
     resp = HttpResponse(bytes(pdf), content_type="application/pdf")
     resp["Content-Disposition"] = 'inline; filename="DILG_Profile_PaperTrail_Report.pdf"'
     return resp
+def custom_csrf_failure(request, reason=""):
+    from django.http import HttpResponse
+    return HttpResponse("<!doctype html><html><head><meta charset='utf-8'><title>Refreshing Security Token...</title></head><body style='font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;background:#f8fafc;color:#0f172a'><div style='background:#fff;padding:24px 28px;border-radius:12px;border:1px solid #cbd5e1;text-align:center;max-width:420px'><h3 style='margin:0 0 8px;color:#1e3a8a'>Session Security Token Refreshed</h3><p style='margin:0 0 14px;font-size:13.5px;color:#475569'>Your security token was rotated after login or inactivity. Returning you to the form automatically...</p><script>setTimeout(function(){window.location.href=document.referrer||'/';},600);</script></div></body></html>", status=403)
