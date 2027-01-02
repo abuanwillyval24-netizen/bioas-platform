@@ -372,10 +372,10 @@ def api_geo_children(request):
             "child_count": u.child_count,
             "old_names": old_names,
             "is_live": is_live,
-            "tenant_code": u.legacy_tenant_code,
+            "tenant_code": matched_code,
         }
         if u.geo_level == "BARANGAY" and is_live:
-            bt = BarangayTenant.objects.filter(tenant_code=u.legacy_tenant_code).first()
+            bt = BarangayTenant.objects.filter(tenant_code=matched_code).first()
             if bt:
                 c_qs = CitizenProfile.objects.filter(barangay=bt, status="ACTIVE_RESIDENT")
                 item["live_stats"] = {
