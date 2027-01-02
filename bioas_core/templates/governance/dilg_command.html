@@ -301,7 +301,7 @@ loadFolder('', '');
   };
   function drawPhMap() {
     const vp = document.getElementById('phMapViewport'); if(!vp) return;
-    const NS = 'http://w3.org';
+    const NS = 'http://www.w3.org/2000/svg';
     vp.innerHTML = '';
     PH_REGIONS_SVG.forEach(r => {
       const isSel = activeRr === r.rr;
@@ -398,7 +398,7 @@ loadFolder('', '');
   };
   function drawPhMap() {
     const vp = document.getElementById('phMapViewport'); if(!vp) return;
-    const NS = 'http://w3.org';
+    const NS = 'http://www.w3.org/2000/svg';
     vp.innerHTML = '';
     PH_REGIONS_SVG.forEach(r => {
       const isSel = activeRr === r.rr;
