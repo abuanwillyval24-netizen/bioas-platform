@@ -72,24 +72,24 @@ dlgShow('overview');
   const E = (t, css, txt) => { const n = document.createElement(t); if(css) n.style.cssText = css; if(txt !== undefined) n.textContent = txt; return n; };
 
   const PH_REGIONS_SVG = [
-    {rr:"01", lbl:"Region I (Ilocos)", cx:108, cy:82, d:"M102,42 L114,42 L116,74 L106,108 L92,114 L96,84 Z"},
-    {rr:"14", lbl:"CAR (Cordillera)", cx:124, cy:76, d:"M114,44 L132,48 L136,92 L116,96 L116,74 Z"},
-    {rr:"02", lbl:"Region II (Cagayan Valley)", cx:146, cy:78, d:"M132,44 L158,48 L162,108 L138,112 L136,92 Z"},
-    {rr:"03", lbl:"Region III (Central Luzon)", cx:116, cy:134, d:"M94,114 L138,112 L144,146 L124,154 L96,148 L88,134 Z"},
-    {rr:"13", lbl:"NCR (Metro Manila)", cx:121, cy:157, d:"M117,151 L125,151 L126,163 L117,163 Z"},
-    {rr:"04", lbl:"Region IV-A (CALABARZON)", cx:134, cy:172, d:"M112,163 L146,154 L166,176 L146,188 L114,180 Z"},
-    {rr:"17", lbl:"MIMAROPA (Region IV-B)", cx:92, cy:228, d:"M96,192 L116,196 L114,224 L94,218 Z M62,238 L86,216 L94,224 L68,268 L54,262 Z"},
-    {rr:"05", lbl:"Region V (Bicol)", cx:178, cy:194, d:"M164,174 L196,186 L204,216 L176,218 L162,194 Z"},
-    {rr:"06", lbl:"Region VI (Western Visayas)", cx:152, cy:256, d:"M138,238 L166,238 L168,266 L142,272 Z"},
-    {rr:"18", lbl:"Negros Island Region (NIR)", cx:174, cy:284, d:"M166,268 L184,266 L182,302 L164,298 Z"},
-    {rr:"07", lbl:"Region VII (Central Visayas)", cx:196, cy:278, d:"M188,258 L206,256 L204,296 L188,294 Z"},
-    {rr:"08", lbl:"Region VIII (Eastern Visayas)", cx:226, cy:248, d:"M208,222 L242,226 L244,274 L214,272 Z"},
-    {rr:"09", lbl:"Region IX (Zamboanga)", cx:156, cy:348, d:"M136,336 L178,324 L182,346 L146,368 Z"},
-    {rr:"10", lbl:"Region X (Northern Mindanao)", cx:204, cy:334, d:"M182,320 L224,316 L224,348 L184,346 Z"},
-    {rr:"16", lbl:"Region XIII (Caraga)", cx:244, cy:326, d:"M226,296 L256,304 L258,354 L228,350 Z"},
-    {rr:"11", lbl:"Region XI (Davao Region)", cx:238, cy:374, d:"M224,352 L258,356 L252,404 L222,394 Z"},
-    {rr:"12", lbl:"Region XII (SOCCSKSARGEN)", cx:204, cy:384, d:"M188,366 L222,364 L222,404 L190,400 Z"},
-    {rr:"19", lbl:"BARMM (Bangsamoro)", cx:168, cy:374, d:"M158,354 L188,350 L188,386 L156,384 Z M102,386 L138,372 L142,382 L106,396 Z"}
+    {rr:"01", lbl:"Region I (Ilocos Region)", cx:108, cy:86, d:"M102,46 L114,46 L116,78 L106,112 L92,118 L96,88 Z"},
+    {rr:"14", lbl:"CAR (Cordillera Administrative Region)", cx:124, cy:80, d:"M114,48 L132,52 L136,96 L116,100 L116,78 Z"},
+    {rr:"02", lbl:"Region II (Cagayan Valley • incl. Batanes)", cx:146, cy:82, d:"M132,48 L158,52 L162,112 L138,116 L136,96 Z M136,28 L146,28 L146,36 L136,36 Z M139,12 L147,12 L147,20 L139,20 Z"},
+    {rr:"03", lbl:"Region III (Central Luzon)", cx:116, cy:138, d:"M94,118 L138,116 L144,150 L124,158 L96,152 L88,138 Z"},
+    {rr:"13", lbl:"National Capital Region (NCR)", cx:76, cy:156, d:"M117,154 L125,154 L126,164 L117,164 Z M54,146 L98,146 L98,166 L54,166 Z"},
+    {rr:"04", lbl:"Region IV-A (CALABARZON)", cx:136, cy:176, d:"M112,166 L146,158 L166,180 L146,192 L114,184 Z"},
+    {rr:"17", lbl:"MIMAROPA Region (incl. Palawan & Mindoro)", cx:88, cy:234, d:"M96,196 L116,200 L114,228 L94,222 Z M58,244 L86,220 L94,228 L66,276 L50,270 Z"},
+    {rr:"05", lbl:"Region V (Bicol Region)", cx:178, cy:198, d:"M164,178 L196,190 L204,220 L176,222 L162,198 Z"},
+    {rr:"06", lbl:"Region VI (Western Visayas)", cx:152, cy:260, d:"M138,242 L166,242 L168,270 L142,276 Z"},
+    {rr:"18", lbl:"Negros Island Region (NIR)", cx:174, cy:288, d:"M166,272 L184,270 L182,306 L164,302 Z"},
+    {rr:"07", lbl:"Region VII (Central Visayas)", cx:196, cy:282, d:"M188,262 L206,260 L204,300 L188,298 Z"},
+    {rr:"08", lbl:"Region VIII (Eastern Visayas)", cx:226, cy:252, d:"M208,226 L242,230 L244,278 L214,276 Z"},
+    {rr:"09", lbl:"Region IX (Zamboanga Peninsula)", cx:156, cy:352, d:"M136,340 L178,328 L182,350 L146,372 Z"},
+    {rr:"10", lbl:"Region X (Northern Mindanao)", cx:204, cy:338, d:"M182,324 L224,320 L224,352 L184,350 Z"},
+    {rr:"16", lbl:"Region XIII (Caraga)", cx:244, cy:330, d:"M226,300 L256,308 L258,358 L228,354 Z"},
+    {rr:"11", lbl:"Region XI (Davao Region)", cx:238, cy:378, d:"M224,356 L258,360 L252,408 L222,398 Z"},
+    {rr:"12", lbl:"Region XII (SOCCSKSARGEN)", cx:204, cy:388, d:"M188,370 L222,368 L222,408 L190,404 Z"},
+    {rr:"19", lbl:"BARMM (incl. Basilan, Sulu & Tawi-Tawi)", cx:168, cy:378, d:"M158,358 L188,354 L188,390 L156,388 Z M134,376 L146,373 L148,382 L136,385 Z M110,386 L128,380 L131,389 L113,395 Z M84,397 L104,390 L107,399 L87,406 Z"}
   ];
 
   let panMode = false, isDragging = false, didDrag = false, dragStartX = 0, dragStartY = 0, baseTx = 0, baseTy = 0;
@@ -179,7 +179,7 @@ dlgShow('overview');
       const txt = document.createElementNS(NS, 'text');
       txt.setAttribute('x', r.cx); txt.setAttribute('y', r.cy); txt.setAttribute('text-anchor','middle');
       txt.setAttribute('font-size','7.5'); txt.setAttribute('font-weight','800'); txt.setAttribute('fill', '#0f172a');
-      txt.style.pointerEvents='none'; txt.textContent=r.rr; vp.appendChild(txt);
+      txt.style.pointerEvents='none'; txt.textContent = r.rr==='13' ? 'NCR 13' : r.rr; vp.appendChild(txt);
     });
   }
 
